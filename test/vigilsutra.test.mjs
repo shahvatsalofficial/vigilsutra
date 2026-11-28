@@ -33,7 +33,8 @@ function project(files, name = "proj") {
 const ids = (r) => r.findings.map((f) => f.ruleId);
 /** The report may hold exactly one script, and only the hash in its policy lets it run. */
 function onlyHashedScript(html) {
-  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
+  // End tags may carry spaces or other text before `>`.
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)];
   assert.equal(scripts.length, 1);
   assert.equal((html.match(/<script/gi) ?? []).length, 1);
   assert.ok(html.includes(`script-src 'sha256-${createHash("sha256").update(scripts[0][1]).digest("base64")}'`));

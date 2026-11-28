@@ -14,6 +14,8 @@ export interface ScannedFile {
   ext: string;
   text: string;
   lines: string[];
+  /** For a version read from history: the oldest commit date seen holding it. */
+  firstSeen?: string;
   /** Context added to every finding in this file. */
   note?: string;
   /** Names in this file that trace to a request-like value, including through a relative import. */
@@ -28,6 +30,8 @@ export interface Hit {
   excerpt?: string;
   /** Offset of the match inside `excerpt`, used to show the right part of a long line. */
   at?: number;
+  /** The secret value this hit is about; used only to group repeats, never reported. */
+  value?: string;
   /** Every secret value on the line; the engine redacts each one from every excerpt of that line. */
   secrets?: string[];
   /** Overrides rule defaults when the hit is weaker/stronger than the rule baseline. */

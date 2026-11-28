@@ -64,21 +64,26 @@ export function toSarif(r: ScanResult): string {
       {
         tool: { driver: { name: "VigilSutra AI", version: r.tool.version, informationUri: "https://github.com/shahvatsalofficial/vigilsutra", rules } },
         automationDetails: { id: "vigilsutra/" },
-        results: r.findings.map((f: Finding) => ({
+        results: r.findings.map((f: Finding) => {
+          // `git-history/<commit>/<path>` is not a file code scanning can open: report the path and name the commit.
+          const past = /^git-history\/([0-9a-f]+)\/(.+)$/.exec(f.path);
+          const path = past ? past[2] : f.path;
+          return {
           ruleId: f.ruleId,
           level: level(f.severity),
-          message: { text: `${f.title} (${f.status}, confidence ${f.confidence})` },
+          message: { text: `${f.title} in ${path}:${f.startLine}${past ? `, Git history commit ${past[1]}` : ""} (${f.status}, confidence ${f.confidence})` },
           locations: [
             {
               physicalLocation: {
-                artifactLocation: { uri: f.path === "." ? "." : f.path.split("/").map(encodeURIComponent).join("/"), uriBaseId: "%SRCROOT%" },
+                artifactLocation: { uri: path === "." ? "." : path.split("/").map(encodeURIComponent).join("/"), uriBaseId: "%SRCROOT%" },
                 region: { startLine: f.startLine, endLine: f.endLine }
               }
             }
           ],
           partialFingerprints: { "vigilsutra/v1": f.fingerprint },
-          properties: { confidence: f.confidence, status: f.status, severity: f.severity }
-        }))
+          properties: { confidence: f.confidence, status: f.status, severity: f.severity, ...(past ? { historyCommit: past[1] } : {}) }
+          };
+        })
       }
     ]
   };

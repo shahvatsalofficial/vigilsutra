@@ -31,6 +31,14 @@ function project(files, name = "proj") {
   return root;
 }
 const ids = (r) => r.findings.map((f) => f.ruleId);
+/** The report may hold exactly one script, and only the hash in its policy lets it run. */
+function onlyHashedScript(html) {
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.equal(scripts.length, 1);
+  assert.equal((html.match(/<script/gi) ?? []).length, 1);
+  assert.ok(html.includes(`script-src 'sha256-${createHash("sha256").update(scripts[0][1]).digest("base64")}'`));
+  assert.doesNotMatch(scripts[0][1], /innerHTML|insertAdjacentHTML|\beval\b|fetch\(|XMLHttpRequest/);
+}
 const scan = (files) => audit({ root: project(files) });
 const cli = (args, cwd) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", cwd });
 
@@ -172,7 +180,7 @@ test("HTML severity badges meet 4.5:1 contrast in both themes and filter without
     assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${k} ${t[k]} on ${t["--on"]}`);
   }
   assert.match(html, /id="show-high" checked/);
-  assert.doesNotMatch(html, /<script/i);
+  onlyHashedScript(html);
 });
 
 test("egress rule resources are not open ingress", () => {
@@ -279,7 +287,7 @@ test("docs, rule counts and help match the code", () => {
   assert.ok(read("README.md").includes(`the ${ALL_RULES.length} implemented rules`), "README rule count");
   assert.ok(read("site/diagrams.mjs").includes(`"${ALL_RULES.length} rules per file"`), "site diagram rule count");
   const help = cli(["--help"]).stdout;
-  for (const command of ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  for (const command of ["waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
 });
 
 test("completion scripts list the commands and options", () => {
@@ -649,6 +657,80 @@ test("each document of a multi-document manifest is judged, and Bicep outbound r
 test("template and path text under a bare token name is not a secret", () => {
   for (const code of [`token = 'variable|default:"Default value"|date:"Y-m-d"'`, `token = "%HOMEPATH%\\\\" + token[2:]`, 'token = "makefile.bat"']) assert.ok(!ids(scan({ "a.py": code })).includes("VS-SECRET-004"), code);
   assert.ok(ids(scan({ "a.py": 'token = "Zq8xLm2p' + 'Qr7vT1"' })).includes("VS-SECRET-004"));
+});
+
+const gitIn = (root, date) => (...a) => assert.equal(spawnSync("git", ["-c", "user.name=Ada Example", "-c", "user.email=ada@example.invalid", ...a], { cwd: root, env: { ...process.env, ...(date ? { GIT_COMMITTER_DATE: date } : {}) } }).status, 0);
+
+test("angular caches are ignored while similarly named sources are read", () => {
+  const t = `const t = "${GH}";`;
+  const paths = scan({ ".angular/cache/a.js": t, "web/.angular/b.js": t, "dist/c.js": t, "src/angular/d.js": t, "builder/e.js": t }).findings.filter((f) => f.ruleId === "VS-SECRET-003").map((f) => f.path).sort();
+  assert.deepEqual(paths, ["builder/e.js", "dist/c.js", "src/angular/d.js"]);
+});
+
+test("baselines survive a rule revision and prune drops only what is gone", () => {
+  const root = project({ "a.js": "eval(x)", "b.js": "eval(y)" });
+  const base = join(root, "..", "b.json");
+  assert.equal(cli(["baseline", root, "--out", base]).status, 0);
+  const data = JSON.parse(readFileSync(base, "utf8"));
+  writeFileSync(base, JSON.stringify({ ...data, fingerprints: [] }));
+  assert.ok(!ids(audit({ root, baselineFile: base })).includes("VS-CODE-001"), "content entries alone still accept the same line");
+  writeFileSync(base, JSON.stringify(data));
+  rmSync(join(root, "b.js"));
+  writeFileSync(join(root, "c.js"), "eval(z)");
+  assert.equal(cli(["baseline", root, "--prune", "--out", base]).status, 0);
+  const pruned = JSON.parse(readFileSync(base, "utf8"));
+  assert.deepEqual(pruned.entries.filter((e) => e.path.endsWith(".js")).map((e) => e.path), ["a.js"]);
+});
+
+test("inline ignores need the policy, a matching rule, a date and a reason", () => {
+  const code = "// vigilsutra-ignore VS-CODE-001 until=2099-01-01 reviewed\neval(a)\neval(b) // vigilsutra-ignore VS-CODE-001 until=2000-01-01 old\neval(c) // vigilsutra-ignore VS-CODE-001 until=2099-01-01\n";
+  const lines = (files) => scan(files).findings.filter((f) => f.ruleId === "VS-CODE-001").map((f) => f.startLine).sort();
+  assert.deepEqual(lines({ "a.js": code }), [2, 3, 4]);
+  const r = scan({ "a.js": code, ".vigilsutra.yml": "allowInlineIgnores: true\n" });
+  assert.deepEqual(r.findings.filter((f) => f.ruleId === "VS-CODE-001").map((f) => f.startLine).sort(), [3, 4]);
+  assert.ok(r.limitations.some((l) => l.includes("inline vigilsutra-ignore")));
+});
+
+test("waivers are listed, and missing reasons and near expiry are reported", () => {
+  const soon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  const root = project({ "a.js": "1", ".vigilsutra.yml": `waivers:\n  - VS-CODE-001|a.js|ada|${soon}\n` });
+  const r = audit({ root });
+  assert.ok(r.limitations.some((l) => l.includes("no reason")) && r.limitations.some((l) => l.includes("expiring within 14 days")));
+  assert.match(cli(["waivers", root]).stdout, /VS-CODE-001.*ada.*expires in \d day\(s\).*\(no reason\)/);
+});
+
+test("history groups one secret across versions, says whether it is current and names the author only on request", () => {
+  const root = project({ "a.js": `const t = "${GH}";\n` });
+  const day = (d) => gitIn(root, `2020-0${d}-01T00:00:00Z`);
+  day(1)("init", "-q");
+  day(1)("add", "-A");
+  day(1)("commit", "-qm", `add ${GH}`);
+  writeFileSync(join(root, "a.js"), `const t = "${GH}"; // two\n`);
+  day(2)("commit", "-qam", "edit");
+  writeFileSync(join(root, "a.js"), "const t = process.env.T;\n");
+  day(3)("commit", "-qam", "remove");
+  const history = (r) => r.findings.filter((f) => f.ruleId === "VS-SECRET-003" && f.path.startsWith("git-history/"));
+  const plain = history(audit({ root }));
+  assert.equal(plain.length, 1);
+  for (const part of [/First seen 2020-01-01/, /1 older version/, /not found in the current files/, /GitHub: revoke/]) assert.match(plain[0].note, part);
+  assert.ok(!plain[0].note.includes("Ada Example"));
+  const named = history(audit({ root, authors: true }));
+  assert.match(named[0].note, /Author: Ada Example/);
+  const out = JSON.stringify(named);
+  assert.ok(!out.includes(GH) && !out.includes("ada@example.invalid"));
+  const sarif = JSON.parse(render(audit({ root }), "sarif")).runs[0].results.find((x) => x.ruleId === "VS-SECRET-003");
+  assert.equal(sarif.locations[0].physicalLocation.artifactLocation.uri, "a.js");
+  assert.match(sarif.properties.historyCommit, /^[0-9a-f]{12}$/);
+  writeFileSync(join(root, "b.js"), `const u = "${GH}";\n`);
+  assert.match(history(audit({ root }))[0].note, /still in the current files/);
+});
+
+test("the HTML report has search controls that stay hidden without the script", () => {
+  const html = render(scan({ "tests/a.js": "eval(x)", "b.js": "eval(y)" }), "html");
+  onlyHashedScript(html);
+  assert.match(html, /<div id="tools" class="filters" hidden>/);
+  assert.match(html, /data-path="tests\/a\.js" data-test="1"/);
+  assert.match(html, /data-copy="[0-9a-f]{32}"/);
 });
 
 test("every rule has metadata and unique id", () => {
@@ -1206,7 +1288,7 @@ test("report command writes Markdown, HTML, JSON and SARIF plus a .gitignore, wi
   assert.match(md, /## Next steps/);
   assert.match(html, /Content-Security-Policy/);
   assert.match(html, /<details/);
-  assert.doesNotMatch(html, /<script/i);
+  onlyHashedScript(html);
   assert.doesNotMatch(html, /https?:\/\//, "HTML report must not load or link remote resources");
   for (const f of ["report.md", "report.html", "results.json", "results.sarif"]) {
     const t = readFileSync(join(dir, f), "utf8");

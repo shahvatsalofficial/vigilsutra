@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { ALL_RULES, CWE_NOTE, RULES_VERSION, findRule } from "./rules/index.js";
+import { ROTATION } from "./rules/secrets.js";
 import { isTestPath } from "./rules/util.js";
 import { inventory, type Inventory } from "./scope.js";
 import { blobHash, headReader, locateGit, revisionTree, scanHistory, stagedBlobs } from "./git-objects.js";
@@ -37,6 +38,8 @@ export interface AuditOptions {
   advisoriesFile?: string;
   /** Skip advisory matching. */
   advisories?: boolean;
+  /** Put the commit author name and subject on history findings. */
+  authors?: boolean;
   /** Also read untracked .env files, and say which findings git does not have yet. */
   local?: boolean;
   /** Rules from a file the caller named; see custom-rules.ts. */
@@ -76,6 +79,8 @@ function spansOf(text: string, secrets: string[]): [number, number][] {
 
 /** Identity of a finding without its path, so a baseline can follow a moved file. */
 const contentKeys = new WeakMap<Finding, string>();
+/** Digest of the secret behind a finding, to group the same value across commits. Never reported. */
+const valueKeys = new WeakMap<Finding, string>();
 export const contentKey = (f: Finding): string | undefined => contentKeys.get(f);
 
 function fingerprint(rule: Rule, path: string, hit: Hit, occurrence: number, spans: [number, number][]): string {
@@ -83,8 +88,9 @@ function fingerprint(rule: Rule, path: string, hit: Hit, occurrence: number, spa
   return sha(`${rule.id}|${rule.version}|${path}|${basis}|${occurrence}`).slice(0, 32);
 }
 
+/** Without path and rule version, so a baseline can follow a moved file or a revised rule. */
 function pathless(rule: Rule, hit: Hit, occurrence: number, spans: [number, number][]): string {
-  return fingerprint(rule, "", hit, occurrence, spans);
+  return fingerprint({ ...rule, version: "" }, "", hit, occurrence, spans);
 }
 
 function toFinding(rule: Rule, file: { path: string }, hit: Hit, occurrence: number, secrets: string[] = hit.secrets ?? []): Finding {
@@ -128,6 +134,7 @@ function toFinding(rule: Rule, file: { path: string }, hit: Hit, occurrence: num
     ...(testCtx ? { pathContext: "test-or-example" as const } : {})
   };
   contentKeys.set(finding, pathless(rule, hit, occurrence, spans));
+  if (hit.value !== undefined) valueKeys.set(finding, sha(`${rule.id}|${hit.value}`));
   return finding;
 }
 
@@ -159,6 +166,46 @@ export function loadBaseline(file: string): Baseline {
     fingerprints: new Set(data.fingerprints.filter((x): x is string => typeof x === "string")),
     entries: entries.filter((e): e is { path: string; key: string } => typeof e?.path === "string" && typeof e.key === "string")
   };
+}
+
+/** One finding per secret and path across history, saying how far back it goes and whether it is still current. */
+function groupHistory(findings: Finding[], firstDates: Map<Finding, string>): Finding[] {
+  const inHistory = (f: Finding): boolean => f.path.startsWith("git-history/");
+  const current = new Set(findings.filter((f) => !inHistory(f)).map((f) => valueKeys.get(f)));
+  const kept = new Map<string, { finding: Finding; older: number; first?: string }>();
+  const out: Finding[] = [];
+  for (const f of findings) {
+    const value = valueKeys.get(f);
+    if (!inHistory(f) || value === undefined) {
+      out.push(f);
+      continue;
+    }
+    const key = `${value}|${f.path.split("/").slice(2).join("/")}`;
+    const group = kept.get(key);
+    const date = firstDates.get(f);
+    if (!group) {
+      kept.set(key, { finding: f, older: 0, first: date });
+      out.push(f);
+    } else {
+      group.older++;
+      if (date && (!group.first || date < group.first)) group.first = date;
+    }
+  }
+  for (const { finding, older, first } of kept.values()) {
+    const still = current.has(valueKeys.get(finding)) ? "The same value is still in the current files." : "The same value was not found in the current files.";
+    finding.note = [finding.note, first && `First seen ${first}.`, older ? `Also in ${older} older version(s).` : "", still, ROTATION[finding.ruleId]].filter(Boolean).join(" ");
+  }
+  return out;
+}
+
+/** A `vigilsutra-ignore RULE-ID until=YYYY-MM-DD reason` comment on the finding's line or the line above. */
+function inlineIgnore(f: Finding, lines: string[] | undefined): { until: string } | undefined {
+  for (const i of [f.startLine - 1, f.startLine - 2]) {
+    const m = /(?:\/\/|#|\/\*|<!--)\s*vigilsutra-ignore\s+(VS-[A-Z0-9]+-\d{3})\s+until=(\d{4}-\d{2}-\d{2})\s+\S/.exec(lines?.[i] ?? "");
+    // A comment on the line above counts only when that line holds nothing else.
+    if (m && m[1] === f.ruleId && (i === f.startLine - 1 || /^\s*(?:\/\/|#|\/\*|<!--)/.test(lines![i]))) return { until: m[2] };
+  }
+  return undefined;
 }
 
 /** Adds to each working-folder finding whether git has it. Returns how many it does not, or null without git. */
@@ -217,7 +264,7 @@ export function audit(opts: AuditOptions): ScanResult {
     extraNotes.push(`Diff scan kept worktree files that differ from ${opts.since}. Git history was not scanned. Run without --since to read history.`);
   } else if (opts.history !== false) {
     const current = new Map(files.map((f) => [f.path, f.text]));
-    const hist = scanHistory(root, policy.ignore, current, deadline);
+    const hist = scanHistory(root, policy.ignore, current, deadline, opts.authors);
     files = files.concat(hist.files);
     extraNotes.push(...hist.notes);
     if (hist.capped) {
@@ -241,6 +288,7 @@ export function audit(opts: AuditOptions): ScanResult {
   const baseline: Baseline = opts.baselineFile ? loadBaseline(opts.baselineFile) : { fingerprints: new Set(), entries: [] };
 
   let findings: Finding[] = [];
+  const firstDates = new Map<Finding, string>();
   for (const file of files) {
     if (Date.now() > deadline) {
       inv.stats.truncated = true;
@@ -285,7 +333,9 @@ export function audit(opts: AuditOptions): ScanResult {
         const n = seen.get(key) ?? 0;
         seen.set(key, n + 1);
         const noted = file.note ? { ...hit, note: [hit.note, file.note].filter(Boolean).join(" ") } : hit;
-        findings.push(toFinding(rule, file, noted, n, lineSecrets.get(hit.line) ?? []));
+        const finding = toFinding(rule, file, noted, n, lineSecrets.get(hit.line) ?? []);
+        if (file.firstSeen) firstDates.set(finding, file.firstSeen);
+        findings.push(finding);
       }
     }
   }
@@ -319,6 +369,8 @@ export function audit(opts: AuditOptions): ScanResult {
     }
   }
 
+  findings = groupHistory(findings, firstDates);
+
   if (opts.local) {
     const count = markLocal(root, findings, files);
     extraNotes.push(count === null ? "Local mode: no readable git repository, so findings were not classified." : `Local mode: ${count} finding(s) are not in the last commit (untracked file or uncommitted line).`);
@@ -328,14 +380,26 @@ export function audit(opts: AuditOptions): ScanResult {
   let waiversApplied = 0;
   let waiversExpired = 0;
   const today = new Date().toISOString().slice(0, 10);
+  const lineMap = new Map(files.map((f) => [f.path, f.lines]));
+  let inlineApplied = 0;
+  let inlineExpired = 0;
   findings = findings.filter((f) => {
-    // A moved file: same content, and the accepted path no longer exists. Each entry covers one finding, so a copy is still reported.
-    const moved = baseline.entries.findIndex((e) => e.key === contentKeys.get(f) && f.path !== "." && !f.path.startsWith("git-history/") && !existsSync(join(root, e.path)));
+    // Same content at the same path (the rule was revised), or the accepted path no longer exists (the file moved).
+    // Each entry covers one finding, so a copy is still reported.
+    const moved = baseline.entries.findIndex((e) => e.key === contentKeys.get(f) && f.path !== "." && !f.path.startsWith("git-history/") && (e.path === f.path || !existsSync(join(root, e.path))));
     const exact = baseline.fingerprints.has(f.fingerprint);
     if (!exact && moved >= 0) baseline.entries.splice(moved, 1);
     if (exact || moved >= 0) {
       suppressed++;
       return false;
+    }
+    const ignore = policy.allowInlineIgnores ? inlineIgnore(f, lineMap.get(f.path)) : undefined;
+    if (ignore) {
+      if (ignore.until >= today) {
+        inlineApplied++;
+        return false;
+      }
+      inlineExpired++;
     }
     const waiver = policy.waivers.filter((w) => waiverCovers(w, f.ruleId, f.path, f.startLine))
       // An expired waiver must not shadow a current one for the same finding.
@@ -380,12 +444,19 @@ export function audit(opts: AuditOptions): ScanResult {
   ];
   if (inv.stats.truncated) limitations.push(`Scan was truncated: ${inv.stats.truncatedReason}. Results are incomplete.`);
   const limitsOverridden = policy.maxFileSize !== DEFAULT_POLICY.maxFileSize || policy.maxFiles !== DEFAULT_POLICY.maxFiles || policy.timeLimitMs !== DEFAULT_POLICY.timeLimitMs;
-  const narrowed = (policy.userIgnores ?? 0) > 0 || policy.disableRules.length > 0 || policy.waivers.length > 0 || limitsOverridden;
+  const narrowed = (policy.userIgnores ?? 0) > 0 || policy.disableRules.length > 0 || policy.waivers.length > 0 || limitsOverridden || policy.allowInlineIgnores === true;
   if (narrowed) {
     limitations.push(
       `Scan scope was changed by ${policy.source}: ${policy.userIgnores ?? 0} extra ignore pattern(s), ${policy.disableRules.length} disabled rule(s), ${policy.waivers.length} waiver(s)${limitsOverridden ? ", custom limits" : ""}. If you did not write this policy (for example when auditing someone else's repository), re-run with --no-policy.`
     );
   }
+  if (inlineApplied) limitations.push(`${inlineApplied} finding(s) were hidden by inline vigilsutra-ignore comments, which the policy allows.`);
+  if (inlineExpired) limitations.push(`${inlineExpired} inline vigilsutra-ignore comment(s) have expired. Those findings stay in the report.`);
+  const unexplained = policy.waivers.filter((w) => !w.reason).length;
+  if (unexplained) limitations.push(`${unexplained} waiver(s) give no reason. Add one as the fifth part.`);
+  const soon = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  const expiring = policy.waivers.filter((w) => w.until >= today && w.until <= soon);
+  if (expiring.length) limitations.push(`Waiver(s) expiring within 14 days: ${expiring.map((w) => `${w.ruleId} ${w.path} (${w.until})`).join(", ")}.`);
   if (waiversExpired) limitations.push(`${waiversExpired} finding(s) matched a waiver whose until date has passed. Those findings stay in the report.`);
   if (capped > 0) limitations.push(`${capped} additional finding(s) were not listed because a rule exceeded ${MAX_PER_RULE_PER_FILE} matches in one file.`);
   inv.stats.policy = { source: policy.source ?? "built-in defaults", userIgnorePatterns: policy.userIgnores ?? 0, disabledRules: [...policy.disableRules], limitsOverridden };

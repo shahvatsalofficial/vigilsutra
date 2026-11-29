@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The bundled advisory snapshot (2026-11-29) now also covers Cargo, Composer, RubyGems, Maven and NuGet, so scans of those projects report new findings.
+- Withdrawn advisories are left out of the snapshot.
+- Worded versions such as `1.0.0.rc1` and `4.1.0.Final` compare correctly.
+- The SBOM is validated against the CycloneDX 1.6 JSON schema in tests.
+
 ## 0.10.0 - 2026-11-29
 
 ### Read before upgrading

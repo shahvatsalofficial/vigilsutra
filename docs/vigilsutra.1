@@ -31,7 +31,7 @@ Commands:
       \-\-verbose           Also print scope notes and timing
       \-\-debug             On failure print the stack; after a scan print diagnostics without paths or code
   report [path]           Same scan as audit. Always writes report.md and report.html (plus JSON and SARIF)
-  sbom [path]             Write a CycloneDX 1.6 JSON SBOM of pinned npm, PyPI and Go components
+  sbom [path]             Write a CycloneDX 1.6 JSON SBOM of pinned dependencies
       \-\-out <file>        Write the SBOM to a file instead of stdout
   fix [path]              Show deterministic safe edits (dry\-run). Secrets are never rewritten
       \-\-apply             Write those edits

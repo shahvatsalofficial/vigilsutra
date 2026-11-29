@@ -5,6 +5,10 @@ Created by Vatsal Shah. Licensed under the Apache License, Version 2.0.
 
 This product has no bundled third-party runtime dependencies. Development
 dependencies (TypeScript, @types/node) are used under their own licenses.
+The file advisories/db.json.gz is derived from the OSV database (https://osv.dev),
+which collects the GitHub Advisory Database (CC-BY 4.0) and other advisory
+sources under their own licences. Only identifiers, version ranges and severity
+are kept.
 CWE identifiers referenced in rule metadata are from MITRE's Common Weakness
 Enumeration (https://cwe.mitre.org/). VigilSutra is not affiliated with or
 endorsed by OWASP, NIST, MITRE or any standards body.

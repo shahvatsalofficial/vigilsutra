@@ -115,7 +115,7 @@ Full sample reports (labelled as samples, generated from the demo project): [HTM
 |---|---|
 | `vigilsutra report [path]` | Scan and write `report.md`, `report.html`, `results.json`, `results.sarif` to `./vigilsutra-report/` (or `--report-dir`). |
 | `vigilsutra audit [path]` | Read-only scan. Always writes `vigilsutra-report/report.md` and `report.html` (plus JSON and SARIF) unless `--no-report`. Also reads git history unless `--no-history`. `--since <rev>` keeps files that differ from that revision. `--staged` reads the index. `--no-advisories` skips the shipped snapshot. `--advisories <file>` selects another one. Other flags: `--fail-on`, `--baseline`, `--policy`, `--no-policy`, `--report-dir`, `--no-color`. |
-| `vigilsutra sbom [path]` | CycloneDX 1.6 JSON of pinned npm, PyPI, and Go components. `--out <file>` writes it. |
+| `vigilsutra sbom [path]` | CycloneDX 1.6 JSON of pinned npm, PyPI, Go, Cargo, Composer, RubyGems, Maven and NuGet components. `--out <file>` writes it. |
 | `vigilsutra fix [path]` | Dry-run deterministic edits. `--apply` writes them. Secrets are never rewritten. |
 | `vigilsutra baseline --out f.json` | Record current findings as accepted, so CI fails only on new ones. |
 | `vigilsutra verify --previous results.json` | Re-scan and show what is no longer detected, remaining, or new. |
@@ -142,7 +142,7 @@ It never rewrites secrets, and never changes a hash algorithm: protocols such as
 
 ## Advisory snapshot updates
 
-The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers npm, PyPI and Go.
+The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers all of these.
 
 ## Custom rules
 
@@ -198,7 +198,7 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | JS / TS / Python code patterns: eval, shell injection, deserialization, SQLi, TLS off, weak hash, HTML sinks | `VS-CODE-001..007` | **Implemented** (pattern-based). A request-like name is tracked through a relative import. Object fields, dynamic import, and call returns are not tracked. |
 | AI agents: prompt-injection phrases, disabled approvals, unpinned MCP servers | `VS-AGENT-001..003` | **Implemented** |
 | Privacy signals (PII in logs, trackers), missing `SECURITY.md` | `VS-PRIV-001..002`, `VS-PROC-001` | **Implemented** |
-| Manifest checks and an offline advisory snapshot (npm, PyPI, Go; built 2026-11-07) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
+| Manifest checks and an offline advisory snapshot (npm, PyPI, Go, Cargo, Composer, RubyGems, Maven, NuGet; built 2026-11-29) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
 | SARIF 2.1.0, JSON, Markdown, HTML, baselines, verify, dated waivers | | **Implemented** |
 | Claude, Cursor, Codex, Gemini CLI, and Copilot skill adapters | | **Implemented** as file copy. In-IDE behaviour is not automated-tested |
 | Diff scan (`--since`) and staged scan (`--staged`, pre-commit hook) | | **Implemented** |

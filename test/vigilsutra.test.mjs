@@ -12,6 +12,7 @@ import { parsePolicy } from "../dist/policy.js";
 import { createGitCache, gitTracks, parseGitIndex, sameIdentity } from "../dist/git-index.js";
 import { cmp, loadAdvisoryDb, matchAdvisories, defaultAdvisoryPath } from "../dist/advisories.js";
 import { cycloneDx, readComponents } from "../dist/components.js";
+import { validate } from "./json-schema.mjs";
 
 const CLI = resolve("dist/cli.js");
 // Secret-shaped strings are assembled at runtime so no scanner flags this test file.
@@ -891,6 +892,64 @@ test("a baseline key that includes the rule version still follows a moved file",
   writeFileSync(file, JSON.stringify({ fingerprints: [found.fingerprint], entries: [{ path: "src/a.js", key }] }));
   renameSync(join(root, "src/a.js"), join(root, "src/moved.js"));
   assert.ok(!audit({ root, baselineFile: file }).findings.some((f) => f.ruleId === "VS-CODE-001"));
+});
+
+test("the SBOM is valid against the CycloneDX 1.6 schema", () => {
+  const root = project({
+    "package-lock.json": JSON.stringify({ lockfileVersion: 3, packages: { "": { dependencies: { "@a/b": "1" } }, "node_modules/@a/b": { version: "1.0.0", license: "MIT OR Apache-2.0", integrity: `sha512-${Buffer.alloc(64, 1).toString("base64")}`, dependencies: { c: "1" } }, "node_modules/c": { version: "2.0.0", dev: true } } }),
+    "requirements.txt": "Django_x==4.2\n",
+    "go.mod": "require example.com/m v1.2.3\n",
+    "Cargo.lock": '[[package]]\nname = "time"\nversion = "0.1.0"\n',
+    "composer.lock": '{"packages":[{"name":"a/b","version":"v1.0.0"}]}',
+    "Gemfile.lock": "    rack (3.0.0)\n",
+    "gradle.lockfile": "g:a:1.0=runtimeClasspath\n",
+    "packages.lock.json": '{"dependencies":{"net8.0":{"N":{"type":"Direct","resolved":"1.0.0"}}}}'
+  });
+  const bom = JSON.parse(cycloneDx(readComponents(root), "0.0.0", { name: "@acme/app", version: "1.0.0" }));
+  assert.equal(new Set(bom.components.map((c) => c.purl.split("/")[0])).size, 8);
+  assert.deepEqual(validate(bom, "bom-1.6.schema.json"), []);
+  assert.deepEqual(validate(JSON.parse(cycloneDx([], "0.0.0")), "bom-1.6.schema.json"), []);
+  // The validator must be able to fail.
+  const broken = structuredClone(bom);
+  broken.components[0].scope = "sometimes";
+  broken.components[1].extra = true;
+  delete broken.components[2].name;
+  assert.equal(validate(broken, "bom-1.6.schema.json").length, 3);
+});
+
+test("worded versions of Maven, RubyGems, NuGet and Composer compare correctly", () => {
+  const db = new Map([["maven\0g:a", [{ id: "M", introduced: "2.0", fixed: "2.5.0", severity: "high" }]], ["gem\0r", [{ id: "G", introduced: "0", fixed: "5.0.0", severity: "high" }]]]);
+  const hit = (ecosystem, name, version) => matchAdvisories([{ ecosystem, name, version, path: "x" }], db).length;
+  assert.equal(hit("maven", "g:a", "2.0.Final"), 1);
+  assert.equal(hit("maven", "g:a", "2.5.0.RELEASE"), 0);
+  assert.equal(hit("maven", "g:a", "2.0-jre"), 1);
+  assert.equal(hit("gem", "r", "5.0.0.rc1"), 1);
+  assert.equal(hit("gem", "r", "5.0.0"), 0);
+});
+
+test("the snapshot builder leaves out withdrawn advisories", () => {
+  // A zip with stored entries, which is enough for the builder's reader.
+  const zip = (files) => {
+    const local = [], central = [];
+    let at = 0;
+    for (const [name, text] of Object.entries(files)) {
+      const data = Buffer.from(text), n = Buffer.from(name);
+      const l = Buffer.alloc(30), c = Buffer.alloc(46);
+      l.writeUInt32LE(0x04034b50, 0); l.writeUInt32LE(data.length, 18); l.writeUInt16LE(n.length, 26);
+      c.writeUInt32LE(0x02014b50, 0); c.writeUInt32LE(data.length, 20); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+      local.push(l, n, data); central.push(c, n);
+      at += 30 + n.length + data.length;
+    }
+    const dir = Buffer.concat(central), end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+    return Buffer.concat([...local, dir, end]);
+  };
+  const doc = (id, extra) => JSON.stringify({ id, ...extra, affected: [{ package: { ecosystem: "NuGet", name: id }, ranges: [{ type: "ECOSYSTEM", events: [{ introduced: "0" }] }] }] });
+  const root = project({ "scripts/build.mjs": readFileSync(new URL("../scripts/build-advisories.mjs", import.meta.url), "utf8") });
+  writeFileSync(join(root, "a.zip"), zip({ "KEPT.json": doc("KEPT"), "GONE.json": doc("GONE", { withdrawn: "2026-01-01T00:00:00Z" }) }));
+  const r = spawnSync(process.execPath, [join(root, "scripts/build.mjs"), join(root, "a.zip")], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, "advisories/db.json"), "utf8")).packages), ["nuget\0kept"]);
 });
 
 test("every rule has metadata and unique id", () => {

@@ -855,6 +855,33 @@ test("a snapshot's age is reported, and one obtained outside the tool can be ver
   assert.ok(audit({ root, advisoriesFile: db }).limitations.some((l) => l.includes("STALE")));
 });
 
+test("Gradle and NuGet lockfiles are read", () => {
+  const root = project({
+    "gradle.lockfile": "# comment\norg.a:run:1.2.3=compileClasspath,runtimeClasspath\norg.b:spec:4.5=testCompileClasspath\nempty=annotationProcessor\n",
+    "packages.lock.json": JSON.stringify({ version: 1, dependencies: { "net8.0": { "Newtonsoft.Json": { type: "Direct", resolved: "13.0.1" }, Local: { type: "Project" } } } })
+  });
+  const found = readComponents(root);
+  assert.deepEqual(found.map((c) => `${c.name}@${c.version}:${c.scope ?? "-"}`), ["org.a:run@1.2.3:required", "org.b:spec@4.5:excluded", "Newtonsoft.Json@13.0.1:-"]);
+  assert.ok(cycloneDx(found, "0").includes('"pkg:nuget/Newtonsoft.Json@13.0.1"'));
+});
+
+test("the SBOM states scope and the npm dependency graph", () => {
+  const lock = { lockfileVersion: 3, packages: {
+    "": { dependencies: { a: "1" }, devDependencies: { t: "1" } },
+    "node_modules/a": { version: "1.0.0", dependencies: { b: "2" } },
+    "node_modules/a/node_modules/b": { version: "2.0.0" },
+    "node_modules/b": { version: "1.0.0", dev: true },
+    "node_modules/t": { version: "1.0.0", dev: true, dependencies: { b: "1" } }
+  } };
+  const bom = JSON.parse(cycloneDx(readComponents(project({ "package-lock.json": JSON.stringify(lock) })), "0"));
+  assert.equal(bom.metadata.component["bom-ref"], "root-component");
+  const graph = Object.fromEntries(bom.dependencies.map((d) => [d.ref, d.dependsOn]));
+  assert.deepEqual(graph["root-component"], ["pkg:npm/a@1.0.0", "pkg:npm/t@1.0.0"]);
+  assert.deepEqual(graph["pkg:npm/a@1.0.0"], ["pkg:npm/b@2.0.0"]);
+  assert.deepEqual(graph["pkg:npm/t@1.0.0"], ["pkg:npm/b@1.0.0"]);
+  assert.deepEqual(bom.components.map((c) => c.scope), ["required", "required", "excluded", "excluded"]);
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

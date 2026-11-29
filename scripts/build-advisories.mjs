@@ -3,7 +3,7 @@ import { inflateRawSync, gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ECO = { npm: "npm", PyPI: "pypi", Go: "golang", "crates.io": "cargo", Packagist: "composer", RubyGems: "gem", Maven: "maven" };
+const ECO = { npm: "npm", PyPI: "pypi", Go: "golang", "crates.io": "cargo", Packagist: "composer", RubyGems: "gem", Maven: "maven", NuGet: "nuget" };
 const SEV = { CRITICAL: "critical", HIGH: "high", MODERATE: "medium", MEDIUM: "medium", LOW: "low" };
 
 const files = process.argv.slice(2);

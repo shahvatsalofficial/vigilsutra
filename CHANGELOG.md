@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `gradle.lockfile` and NuGet `packages.lock.json` are read for the SBOM and advisory matching.
+- The SBOM states component scope where a manifest does, and a dependency graph from npm lockfile versions 2 and 3.
 - Custom rules can be written in YAML, kept as a folder (rule pack), and use `exclude`, `message` and `examples`. Nested repetition is refused, slow patterns fail `rules test`, and a rule over its time budget makes the scan incomplete. SARIF describes custom rules.
 - `pom.xml` direct dependencies are read for the SBOM and advisory matching.
 - Reports state the advisory snapshot date and flag it as stale after 30 days. `advisories status` and `advisories verify` support updating it offline.

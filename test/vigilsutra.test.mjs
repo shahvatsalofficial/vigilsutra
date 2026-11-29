@@ -72,7 +72,7 @@ test("--staged honours ignore patterns and the size limit", () => {
 
 test("an incomplete scan cannot pass --fail-on", () => {
   const root = project({ "a.js": "1", "b.js": "2", ".vigilsutra.yml": "\uFEFFmaxFiles: 1\n" });
-  assert.equal(cli(["audit", root, "--no-report", "--fail-on", "high"]).status, 2);
+  assert.equal(cli(["audit", root, "--no-report", "--fail-on", "high"]).status, 3);
   assert.equal(cli(["audit", root, "--no-report"]).status, 0);
 });
 
@@ -104,7 +104,7 @@ test("the action reads the policy from the base commit", { skip: process.platfor
   const base = git("rev-parse", "HEAD");
   writeFileSync(join(root, "a.js"), `const t = "${GH}";`);
   writeFileSync(join(root, ".vigilsutra.yml"), "ignore:\n  - a.js\n");
-  const script = readFileSync("action.yml", "utf8").replace(/\r/g, "").split("      run: |\n")[1].replace(/^ {8}/gm, "");
+  const script = readFileSync("action.yml", "utf8").replace(/\r/g, "").split("      run: |\n")[1].split("\n    - name:")[0].replace(/^ {8}/gm, "");
   const outputs = join(root, "..", "out.txt");
   const run = (VS_BASE) => spawnSync(process.env.VS_BASH || "bash", ["-c", script], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_ACTION_PATH: resolve("."), VS_PATH: ".", VS_FAIL: "high", VS_HISTORY: "false", VS_BASE, GITHUB_OUTPUT: outputs } });
   assert.equal(run("").status, 0);
@@ -297,7 +297,7 @@ test("completion scripts list the commands and options", () => {
     assert.equal(r.status, 0, shell);
     assert.match(r.stdout, /audit .*--fail-on/);
   }
-  assert.equal(cli(["completion", "fish"]).status, 2);
+  assert.equal(cli(["completion", "tcsh"]).status, 2);
 });
 
 test("custom rules apply only with --rules, redact secrets and test their examples", () => {
@@ -732,6 +732,76 @@ test("the HTML report has search controls that stay hidden without the script", 
   assert.match(html, /<div id="tools" class="filters" hidden>/);
   assert.match(html, /data-path="tests\/a\.js" data-test="1"/);
   assert.match(html, /data-copy="[0-9a-f]{32}"/);
+});
+
+test("GitLab and Code Climate reports use real paths and carry no secrets", () => {
+  const r = scan({ "a.js": `const t = "${GH}"; eval(x)` });
+  const gl = JSON.parse(render(r, "gitlab"));
+  assert.equal(gl.scan.type, "sast");
+  assert.equal(gl.vulnerabilities.length, r.findings.length);
+  assert.ok(gl.vulnerabilities.every((v) => v.id && v.severity && v.location.file && v.identifiers[0].value));
+  const cc = JSON.parse(render(r, "codeclimate"));
+  assert.ok(cc.every((i) => i.type === "issue" && i.location.lines.begin >= 1 && ["blocker", "critical", "major", "minor", "info"].includes(i.severity)));
+  for (const format of ["gitlab", "codeclimate", "sarif"]) assert.ok(!render(r, format).includes(GH), format);
+});
+
+test("suppressed results appear in SARIF only on request", () => {
+  const root = project({ "a.js": "eval(x)", ".vigilsutra.yml": "waivers:\n  - VS-CODE-001|a.js|ada|2099-01-01|reviewed\n" });
+  const results = (opts) => JSON.parse(render(audit({ root, ...opts }), "sarif")).runs[0].results.filter((x) => x.ruleId === "VS-CODE-001");
+  assert.equal(results({}).length, 0);
+  assert.match(results({ includeSuppressed: true })[0].suppressions[0].justification, /waiver by ada.*reviewed/);
+  assert.ok(!("suppressed" in audit({ root, includeSuppressed: true })));
+});
+
+test("every error message names the problem and exits 2", () => {
+  const root = project({ "a.js": "1", "bad.yml": "nope: 1\n", "bad.json": "{" });
+  const cases = [
+    [["nope"], /unknown command "nope"/], [["audit", root, "--bogus"], /unknown option "--bogus"/], [["audit", root, "--out"], /--out needs a value/],
+    [["audit", root, "--no-report=1"], /does not take a value/], [["audit", join(root, "x")], /not a directory/], [["audit", root, "--format", "pdf"], /unknown format "pdf"/],
+    [["audit", root, "--fail-on", "x"], /--fail-on must be one of/], [["audit", root, "--policy", join(root, "bad.yml")], /unknown key "nope"/],
+    [["audit", root, "--baseline", join(root, "bad.json"), "--no-report"], /JSON/i], [["baseline", root], /needs --out/], [["verify", root], /needs --previous/],
+    [["explain", "VS-X"], /unknown rule/], [["completion"], /usage: vigilsutra completion/], [["rules", "x"], /usage: vigilsutra rules/],
+    [["adapters", "x"], /usage: vigilsutra adapters/], [["audit", root, "--staged", "--since", "HEAD"], /either --staged or --since/]
+  ];
+  for (const [args, message] of cases) {
+    const r = cli(args);
+    assert.equal(r.status, 2, `${args.join(" ")}: ${r.stderr}`);
+    assert.match(r.stderr, message, args.join(" "));
+    assert.doesNotMatch(r.stderr, /\n\s+at /);
+  }
+});
+
+test("malformed input files are usage errors", () => {
+  const root = project({ "a.js": "1", "null.json": "null", "items.json": '{"findings":[null]}', "rules.json": '{"rules":[null]}' });
+  for (const args of [["verify", root, "--previous", join(root, "null.json")], ["verify", root, "--previous", join(root, "items.json")], ["rules", "test", join(root, "null.json")], ["rules", "test", join(root, "rules.json")]])
+    assert.equal(cli(args).status, 2, args.join(" "));
+});
+
+test("quiet, verbose, debug, colour, next step and per-command help", () => {
+  const root = project({ "a.js": "eval(x)" });
+  const run = (args, env = {}) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, NO_COLOR: "", FORCE_COLOR: "", ...env } });
+  assert.match(run(["audit", root, "--no-report"]).stdout, /Next step: VS-CODE-001 at a\.js:1\./);
+  const quiet = run(["audit", root, "--quiet"]);
+  assert.equal(quiet.stdout.trim().split("\n").length, 1);
+  assert.equal(run(["audit", root, "--quiet", "--no-report"]).stderr, "");
+  assert.match(run(["audit", root, "--no-report", "--verbose"]).stderr, /Scanned 1 files in .* s\.[\s\S]*note: /);
+  const debug = run(["audit", root, "--no-report", "--debug"]).stderr;
+  assert.match(debug, /^debug: \{"version"/m);
+  assert.ok(!debug.includes("a.js") && !debug.includes(root));
+  assert.match(run(["audit", root, "--no-report"], { FORCE_COLOR: "1" }).stdout, /\x1b\[/);
+  assert.doesNotMatch(run(["audit", root, "--no-report"], { FORCE_COLOR: "1", NO_COLOR: "1" }).stdout, /\x1b\[/);
+  for (const args of [["help", "baseline"], ["baseline", "--help"]]) assert.match(run(args).stdout, /--prune[\s\S]*Examples:\n  vigilsutra baseline/);
+  assert.doesNotMatch(run(["help", "baseline"]).stdout, /--previous/);
+  assert.match(run([]).stdout, /Usage: vigilsutra/, "without a terminal, bare invocation prints help");
+  assert.match(run(["completion", "fish"]).stdout, /complete -c vigilsutra -l fail-on/);
+});
+
+test("the man page matches the help text and the first run is quick", () => {
+  const generated = spawnSync(process.execPath, ["docs/gen-man.mjs"], { encoding: "utf8" }).stdout.replace(/\r/g, "");
+  assert.equal(readFileSync("docs/vigilsutra.1", "utf8").replace(/\r/g, ""), generated, "run: node docs/gen-man.mjs > docs/vigilsutra.1");
+  const started = Date.now();
+  assert.equal(cli(["audit", resolve("examples/intentionally-insecure"), "--no-report", "--no-policy"]).status, 0);
+  assert.ok(Date.now() - started < 60000, "first findings in under a minute");
 });
 
 test("every rule has metadata and unique id", () => {

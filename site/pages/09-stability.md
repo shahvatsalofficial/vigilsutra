@@ -27,7 +27,9 @@ A fingerprint identifies a finding for baselines. It is built from the rule id, 
 |---|---|
 | `0` | Finished; nothing reached the `--fail-on` threshold |
 | `1` | A finding reached the threshold, or `verify` found new findings |
-| `2` | Usage or runtime error, or an incomplete scan with `--fail-on` |
+| `2` | Usage error, for example a bad flag or an invalid policy |
+| `3` | The scan did not finish and `--fail-on` was set |
+| `4` | Internal error: please report it |
 
 ## Reproducible output
 

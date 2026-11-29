@@ -19,13 +19,14 @@ const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) =
  * a pattern is code that runs against every line, and a slow one can stall the scan.
  */
 export function loadCustomRules(file: string): CustomRule[] {
-  const data = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")) as { rules?: unknown };
+  const data = (JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")) ?? {}) as { rules?: unknown };
   if (!Array.isArray(data.rules) || !data.rules.length) throw new Error(`${file}: expected {"rules": [ ... ]}`);
   const seen = new Set<string>();
   return (data.rules as Record<string, unknown>[]).map((raw, i) => {
     const bad = (why: string): never => {
       throw new Error(`${file}: rule ${i + 1}: ${why}`);
     };
+    if (typeof raw !== "object" || raw === null) bad("must be an object");
     for (const key of Object.keys(raw)) if (!KEYS.has(key)) bad(`unknown key "${key}"`);
     const { id, title, severity, pattern, flags = "", files, remediation, secretGroup, tests = {} } = raw;
     if (typeof id !== "string" || !/^VS-CUSTOM-\d{3}$/.test(id) || seen.has(id)) bad("id must be a unique VS-CUSTOM-000 style id");

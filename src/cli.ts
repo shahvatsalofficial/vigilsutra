@@ -20,7 +20,7 @@ Usage: vigilsutra <command> [options]
 
 Commands:
   audit [path]            Scan a project (default: .). Read-only; no network; no code execution.
-      --format <f>        text (default) | json | markdown | sarif | html | csv | junit
+      --format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
       --out <file>        Write the report to a file instead of stdout
       --fail-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
       --baseline <file>   Suppress findings whose fingerprints are in this baseline
@@ -39,6 +39,10 @@ Commands:
       --no-color          Plain output (also honours NO_COLOR)
       --rules <file>      Also apply custom rules from this JSON file (never read from the project on its own)
       --annotate          Also print GitHub Actions annotations; use with --out
+      --include-suppressed  Add baselined and waived findings to SARIF as suppressed results
+      --quiet             Print only the summary line
+      --verbose           Also print scope notes and timing
+      --debug             On failure print the stack; after a scan print diagnostics without paths or code
   report [path]           Same scan as audit. Always writes report.md and report.html (plus JSON and SARIF)
   sbom [path]             Write a CycloneDX 1.6 JSON SBOM of pinned npm, PyPI and Go components
       --out <file>        Write the SBOM to a file instead of stdout
@@ -51,7 +55,7 @@ Commands:
   rules test <file>       Run the examples in a custom rules file
   explain <RULE-ID>       Show rule details, fix and false-positive notes
   doctor                  Environment and offline-readiness check
-  completion <shell>      Print a completion script for bash, zsh or powershell
+  completion <shell>      Print a completion script for bash, zsh, fish or powershell
   waivers [path]          List waivers with owner, reason and days left
   init [path]             Create .vigilsutra.yml if absent (never overwrites)
       --hook              Also install templates/pre-commit as .git/hooks/pre-commit if that hook is absent
@@ -60,7 +64,8 @@ Commands:
   adapters uninstall <claude|cursor|codex|gemini|copilot> [--project <dir>]
   --help, --version
 
-Exit codes: 0 ok | 1 findings at/above --fail-on | 2 usage or runtime error, or an incomplete scan with --fail-on
+Exit codes: 0 ok | 1 findings at/above --fail-on | 2 usage error | 3 incomplete scan with --fail-on | 4 internal error
+Run "vigilsutra help <command>" for one command with examples. Colour follows NO_COLOR and FORCE_COLOR.
 `;
 
 interface Args {
@@ -72,7 +77,7 @@ const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules
 
 const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -106,6 +111,8 @@ function completion(shell: string): string | null {
   const words = [...COMMANDS, ...[...VALUE_FLAGS, ...BOOL_FLAGS].map((f) => `--${f}`)].join(" ");
   if (shell === "bash") return `complete -o default -W "${words}" vigilsutra\n`;
   if (shell === "zsh") return `autoload -U +X bashcompinit && bashcompinit\ncomplete -o default -W "${words}" vigilsutra\n`;
+  if (shell === "fish")
+    return [...COMMANDS.map((c) => `complete -c vigilsutra -n __fish_use_subcommand -a ${c}`), ...[...VALUE_FLAGS, ...BOOL_FLAGS].map((f) => `complete -c vigilsutra -l ${f}`)].join("\n") + "\n";
   if (shell === "powershell")
     return `Register-ArgumentCompleter -Native -CommandName vigilsutra -ScriptBlock {\n  param($word)\n  '${words}'.Split(' ') | Where-Object { $_ -like "$word*" }\n}\n`;
   return null;
@@ -128,15 +135,46 @@ function auditOpts(root: string, flags: Map<string, string | true>) {
     staged: flags.has("staged"),
     local: flags.has("local"),
     authors: flags.has("authors"),
+    includeSuppressed: flags.has("include-suppressed"),
     advisories: !flags.has("no-advisories"),
     advisoriesFile: typeof advisories === "string" ? resolve(advisories) : undefined,
     ...policyOpts(flags)
   };
 }
 
-function fail(msg: string): never {
+function fail(msg: string, code = 2): never {
   process.stderr.write(`vigilsutra: ${msg}\n`);
-  process.exit(2);
+  process.exit(code);
+}
+
+const EXAMPLES: Record<string, string[]> = {
+  audit: ["vigilsutra audit . --fail-on high", "vigilsutra audit . --format sarif --out vigilsutra.sarif --no-report", "vigilsutra audit . --local"],
+  report: ["vigilsutra report ."],
+  sbom: ["vigilsutra sbom . --out sbom.json"],
+  fix: ["vigilsutra fix .", "vigilsutra fix . --apply"],
+  baseline: ["vigilsutra baseline . --out .vigilsutra-baseline.json", "vigilsutra baseline . --prune --out .vigilsutra-baseline.json"],
+  verify: ["vigilsutra verify . --previous vigilsutra-report/results.json"],
+  rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
+  explain: ["vigilsutra explain VS-SECRET-001"],
+  doctor: ["vigilsutra doctor"],
+  completion: ["vigilsutra completion bash >> ~/.bashrc"],
+  waivers: ["vigilsutra waivers ."],
+  init: ["vigilsutra init . --hook"],
+  adapters: ["vigilsutra adapters list"]
+};
+
+/** The part of the help text about one command, with examples. */
+function commandHelp(command: string): string {
+  const lines = HELP.split("\n");
+  const out: string[] = [];
+  let inside = false;
+  for (const line of lines) {
+    if (/^ {2}\S/.test(line)) inside = line.trim().split(" ")[0] === command;
+    else if (!/^ {6}/.test(line)) inside = false;
+    if (inside) out.push(line);
+  }
+  // `report` takes the same flags as `audit`.
+  return [`vigilsutra ${command}`, "", ...out, "", "Examples:", ...(EXAMPLES[command] ?? []).map((e) => `  ${e}`), ""].join("\n");
 }
 
 function checkRoot(p: string): string {
@@ -189,7 +227,13 @@ function sev(v: string | true | undefined): Severity | undefined {
 }
 
 function main(): void {
-  const argv = process.argv.slice(2);
+  let argv = process.argv.slice(2);
+  // Bare `vigilsutra` in a terminal scans the current folder. Scripts and pipes still get the help text.
+  if (!argv.length && process.stdout.isTTY) argv = ["report"];
+  if (argv[0] === "help" && COMMANDS.includes(argv[1] ?? "")) {
+    process.stdout.write(commandHelp(argv[1]));
+    return;
+  }
   if (!argv.length || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
     process.stdout.write(HELP);
     return;
@@ -201,10 +245,11 @@ function main(): void {
   const cmd = argv[0];
   const { pos, flags } = parse(argv.slice(1));
   if (flags.has("help")) {
-    process.stdout.write(HELP);
+    process.stdout.write(COMMANDS.includes(cmd) ? commandHelp(cmd) : HELP);
     return;
   }
-  const color = !flags.has("no-color") && !process.env.NO_COLOR && !!process.stdout.isTTY;
+  const forced = !!process.env.FORCE_COLOR && process.env.FORCE_COLOR !== "0";
+  const color = !flags.has("no-color") && !process.env.NO_COLOR && (forced || !!process.stdout.isTTY);
 
   switch (cmd) {
     case "audit":
@@ -214,27 +259,41 @@ function main(): void {
       if (!FORMATS.includes(format as Format)) fail(`unknown format "${format}"`);
       const baselineFile = flags.get("baseline");
       const pol = policyOpts(flags);
+      const quiet = flags.has("quiet");
+      // Progress goes to a terminal only, so logs and pipes stay clean.
+      if (!quiet && process.stderr.isTTY) process.stderr.write("Scanning...\n");
+      const started = Date.now();
       const result = audit({
         ...auditOpts(root, flags),
         baselineFile: typeof baselineFile === "string" ? resolve(baselineFile) : undefined
       });
+      const took = ((Date.now() - started) / 1000).toFixed(1);
       const failOn = sev(flags.get("fail-on")) ?? loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy }).failOn;
       const out = flags.get("out");
       if (typeof out === "string") {
         writeOut(out, render(result, format as Format, false));
         process.stderr.write(`Report written to ${out} (${result.summary.total} findings)\n`);
-      } else process.stdout.write(render(result, format as Format, color));
+      } else if (quiet && format === "text") process.stdout.write(`${result.summary.total} finding(s): ${[...SEVERITY_ORDER].reverse().map((s) => `${result.summary.bySeverity[s]} ${s}`).join(", ")}\n`);
+      else {
+        process.stdout.write(render(result, format as Format, color));
+        const first = result.findings.find((f) => !f.pathContext) ?? result.findings[0];
+        if (format === "text" && first) process.stdout.write(`Next step: ${first.ruleId} at ${first.path}:${first.startLine}. ${first.remediation.split(". ")[0].replace(/\.$/, "")}.\n`);
+      }
       if (flags.has("annotate")) process.stdout.write(annotations(result));
       // Readable reports are files, not only a terminal scrollback. Stdout stays the chosen format.
       const dirFlag = flags.get("report-dir");
       if (!flags.has("no-report")) {
         const dir = resolve(typeof dirFlag === "string" ? dirFlag : "vigilsutra-report");
         writeReportFolder(dir, result, root);
-        process.stderr.write(`Reports written to ${dir}\n  report.html  open this in a browser\n  report.md    Markdown version\n  results.json, results.sarif  for tools and CI\n`);
+        if (!quiet) process.stderr.write(`Reports written to ${dir}\n  report.html  open this in a browser\n  report.md    Markdown version\n  results.json, results.sarif  for tools and CI\n`);
       }
+      if (!quiet && (process.stderr.isTTY || flags.has("verbose"))) process.stderr.write(`Scanned ${result.scope.filesScanned} files in ${took} s.\n`);
+      if (flags.has("verbose")) for (const note of result.limitations) process.stderr.write(`note: ${note}\n`);
+      // Safe to paste into a bug report: counts and versions only.
+      if (flags.has("debug")) process.stderr.write(`debug: ${JSON.stringify({ version: VERSION, node: process.version, platform: process.platform, flags: [...flags.keys()].sort(), seconds: Number(took), files: result.scope.filesScanned, bytes: result.scope.bytesScanned, findings: result.summary.total, truncated: result.scope.truncated })}\n`);
       if (failOn && exceeds(result, failOn)) process.exit(1);
       // A gate cannot pass on a scan that did not finish.
-      if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`);
+      if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;
     }
     case "baseline": {
@@ -261,7 +320,7 @@ function main(): void {
       } catch (e) {
         fail(`cannot read previous results: ${(e as Error).message}`);
       }
-      if (!Array.isArray(prev.findings)) fail("previous file is not a VigilSutra JSON result");
+      if (!Array.isArray(prev?.findings) || prev.findings.some((f) => typeof f?.fingerprint !== "string")) fail("previous file is not a VigilSutra JSON result");
       const now = audit(auditOpts(root, flags));
       const before = new Map(prev.findings.map((f) => [f.fingerprint, f]));
       const after = new Map(now.findings.map((f) => [f.fingerprint, f]));
@@ -352,7 +411,7 @@ function main(): void {
     }
     case "completion": {
       const script = completion(pos[0] ?? "");
-      if (!script) fail("usage: vigilsutra completion <bash|zsh|powershell>");
+      if (!script) fail("usage: vigilsutra completion <bash|zsh|fish|powershell>");
       process.stdout.write(script);
       return;
     }
@@ -445,5 +504,9 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
 try {
   main();
 } catch (e) {
-  fail((e as Error).message);
+  const error = e as Error;
+  if (process.argv.includes("--debug")) process.stderr.write(`${error.stack}\n`);
+  // A TypeError or similar is a defect in this tool, not in the request.
+  const defect = error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError;
+  fail(defect ? `internal error: ${error.message}. Run again with --debug and report it.` : error.message, defect ? 4 : 2);
 }

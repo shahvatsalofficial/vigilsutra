@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Exit codes: an incomplete scan with `--fail-on` now exits 3 (was 2), and internal errors exit 4.
+- Bare `vigilsutra` in a terminal scans the current folder. `help <command>` shows examples; `--quiet`, `--verbose`, `--debug`, `FORCE_COLOR`, a next-step line, fish completion and a man page.
+- `--format gitlab` and `--format codeclimate`. SARIF carries the evidence snippet; `--include-suppressed` adds accepted findings as suppressed results.
+- The Action can upload SARIF (`upload: "true"`) and stops early on Node below 20.
 - HTML report: text search, hide test paths, group by file, copy fingerprint and a baseline snippet. One inline script, allowed only by its hash; nothing is loaded from the network.
 - Git history findings group the same secret across versions, say when it was first seen and whether it is still current, and give rotation steps. `--authors` adds author name and commit subject.
 - SARIF reports history findings at the real file path, names the commit, and states the place in each message.

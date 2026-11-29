@@ -122,4 +122,6 @@ Use `disableRules` only for a rule that is wrong for your whole project. The rep
 |---|---|
 | `0` | The scan finished and nothing reached the `--fail-on` threshold |
 | `1` | At least one finding reached the threshold (or `verify` found new findings) |
-| `2` | Usage or runtime error, for example a bad flag or an invalid policy, or an incomplete scan with `--fail-on` |
+| `2` | Usage error, for example a bad flag or an invalid policy |
+| `3` | The scan did not finish and `--fail-on` was set |
+| `4` | Internal error: please report it |

@@ -164,7 +164,7 @@ Check the examples with `vigilsutra rules test rules.json`. Set `secretGroup` fo
 
 Set `SOURCE_DATE_EPOCH` (seconds) to get byte-identical reports and SBOM from the same input.
 
-Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `verify`) · `2` usage or runtime error, or an incomplete scan with `--fail-on`.
+Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `verify`) · `2` usage error · `3` incomplete scan with `--fail-on` · `4` internal error.
 
 ## What it checks (feature matrix)
 

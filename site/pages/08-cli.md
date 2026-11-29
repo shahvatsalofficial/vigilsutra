@@ -23,7 +23,7 @@
 
 | Flag | Meaning |
 |---|---|
-| `--format <f>` | `text` (default), `json`, `markdown`, `sarif`, `html`, `csv`, `junit` |
+| `--format <f>` | `text` (default), `json`, `markdown`, `sarif`, `html`, `csv`, `junit`, `gitlab`, `codeclimate` |
 | `--out <file>` | Write that format to a file instead of the screen |
 | `--fail-on <sev>` | Exit 1 if any finding is at or above `critical`, `high`, `medium`, `low` or `info` |
 | `--baseline <file>` | Hide findings recorded in the baseline; the count is still shown |
@@ -50,6 +50,11 @@
 
 | Flag or command | Meaning |
 |---|---|
+| `--include-suppressed` | Add baselined and waived findings to SARIF as suppressed results. Some viewers still show them |
+| `--quiet` / `--verbose` | Summary line only / also scope notes and timing |
+| `--debug` | Stack on failure; after a scan, diagnostics with no paths or code |
+| `vigilsutra help <command>` | One command with examples |
+| bare `vigilsutra` | In a terminal, scans the current folder and writes reports |
 | `--authors` | Add commit author name and subject to Git history findings. Off by default, because reports are shared |
 | `--prune` | `baseline`: drop entries that no longer match |
 | `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
@@ -60,7 +65,9 @@
 |---|---|
 | `0` | Finished; nothing reached the `--fail-on` threshold |
 | `1` | A finding reached the threshold, or `verify` found new findings |
-| `2` | Usage or runtime error, or an incomplete scan with `--fail-on` |
+| `2` | Usage error, for example a bad flag or an invalid policy |
+| `3` | The scan did not finish and `--fail-on` was set |
+| `4` | Internal error: please report it |
 
 ## Files it reads and writes
 

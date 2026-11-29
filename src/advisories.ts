@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import type { Component } from "./components.js";
+import { stamp } from "./clock.js";
 import type { Severity } from "./types.js";
 
 export interface Advisory {
@@ -23,14 +24,35 @@ export function defaultAdvisoryPath(): string {
   return existsSync(json) ? json : join(dir, "db.json.gz");
 }
 
+export interface SnapshotInfo {
+  generated?: string;
+  ecosystems: string[];
+  packages: number;
+}
+
+const info = new WeakMap<AdvisoryDb, SnapshotInfo>();
+export const STALE_DAYS = 30;
+
+/** Date, ecosystems and size of a loaded snapshot, with its age in days at the report time. */
+export function snapshotInfo(db: AdvisoryDb): SnapshotInfo & { ageDays?: number } {
+  const known = info.get(db) ?? { ecosystems: [], packages: db.size };
+  const age = known.generated ? Math.floor((Date.parse(stamp()) - Date.parse(`${known.generated}T00:00:00Z`)) / 86400000) : NaN;
+  return { ...known, ...(Number.isFinite(age) ? { ageDays: Math.max(0, age) } : {}) };
+}
+
 export function loadAdvisoryDb(file: string): AdvisoryDb {
   let buf = readFileSync(file);
   if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) buf = gunzipSync(buf);
-  const raw = JSON.parse(buf.toString("utf8")) as { packages?: Record<string, Advisory[]> };
+  const raw = JSON.parse(buf.toString("utf8")) as { generated?: unknown; packages?: Record<string, Advisory[]> };
   const db: AdvisoryDb = new Map();
   for (const [key, list] of Object.entries(raw.packages ?? {})) {
     if (Array.isArray(list)) db.set(key, list);
   }
+  info.set(db, {
+    generated: typeof raw.generated === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.generated) ? raw.generated : undefined,
+    ecosystems: [...new Set([...db.keys()].map((k) => k.split("\0")[0]))].sort(),
+    packages: db.size
+  });
   return db;
 }
 
@@ -50,7 +72,9 @@ export function openAdvisoryDb(file = defaultAdvisoryPath()): { db: AdvisoryDb |
 }
 
 function advisoryNote(file: string, db: AdvisoryDb): string {
-  return `Advisory database ${basename(file)} (${db.size} package names). Match is name and version against recorded ranges. It is a snapshot, not a live feed.`;
+  const { generated, ageDays, ecosystems } = snapshotInfo(db);
+  const age = generated ? ` dated ${generated}${ageDays === undefined ? "" : `, ${ageDays} day(s) old${ageDays > STALE_DAYS ? ": STALE, newer vulnerabilities are missing" : ""}`}` : " with no date";
+  return `Advisory database ${basename(file)}${age}, ecosystems ${ecosystems.join(", ") || "none"} (${db.size} package names). Match is name and version against recorded ranges. It is a snapshot, not a live feed.`;
 }
 
 export interface AdvisoryMatch {

@@ -24,7 +24,7 @@ Commands:
       \-\-no\-advisories     Do not match the shipped advisory snapshot
       \-\-advisories <file> Match this advisory snapshot instead of the shipped one
       \-\-no\-color          Plain output (also honours NO_COLOR)
-      \-\-rules <file>      Also apply custom rules from this JSON file (never read from the project on its own)
+      \-\-rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
       \-\-annotate          Also print GitHub Actions annotations; use with \-\-out
       \-\-include\-suppressed  Add baselined and waived findings to SARIF as suppressed results
       \-\-quiet             Print only the summary line
@@ -39,11 +39,16 @@ Commands:
       \-\-prune             Drop entries that no longer match; add nothing new
   verify [path] \-\-previous <results.json>   Re\-scan and compare with an earlier JSON result
   rules list              List implemented rules
-  rules test <file>       Run the examples in a custom rules file
+  rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE\-ID>       Show rule details, fix and false\-positive notes
   doctor                  Environment and offline\-readiness check
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
   waivers [path]          List waivers with owner, reason and days left
+  advisories status [file]      Date, age and ecosystems of an advisory snapshot
+  advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
+      \-\-sha256 <hex>      Expected SHA\-256 of the file
+      \-\-signature <file>  Detached Ed25519 signature, with \-\-public\-key <file>
+      \-\-public\-key <file> Public key in PEM form
   init [path]             Create .vigilsutra.yml if absent (never overwrites)
       \-\-hook              Also install templates/pre\-commit as .git/hooks/pre\-commit if that hook is absent
   adapters list           Show adapter status

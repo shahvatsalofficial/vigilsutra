@@ -140,27 +140,36 @@ In the GitHub Action, pull request and merge queue runs read `.vigilsutra.yml` f
 
 It never rewrites secrets, and never changes a hash algorithm: protocols such as the WebSocket handshake and published checksums need the old one.
 
+## Advisory snapshot updates
+
+The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems and Maven. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers npm, PyPI and Go.
+
 ## Custom rules
 
-Keep project-specific patterns in a JSON file and name it with `--rules`. The file is never read from the scanned project on its own, because a slow regular expression can stall a scan. In CI, take it from a trusted branch.
+Keep project-specific patterns in YAML or JSON files and name a file, or a folder of files (a rule pack), with `--rules`. Rules are never read from the scanned project on their own, because a slow regular expression can stall a scan. In CI, take them from a trusted branch.
 
-```json
-{
-  "rules": [
-    {
-      "id": "VS-CUSTOM-001",
-      "title": "Internal service token",
-      "severity": "high",
-      "pattern": "\\b(itk_[a-z0-9]{20})\\b",
-      "secretGroup": 1,
-      "files": ["src/**"],
-      "tests": { "match": ["t = itk_aaaaaaaaaaaaaaaaaaaa"], "noMatch": ["t = itk_short"] }
-    }
-  ]
-}
+```yaml
+id: VS-CUSTOM-001
+title: Internal service token
+severity: high
+pattern: '\b(itk_[a-z0-9]{20})\b'
+exclude: 'example only'
+secretGroup: 1
+files:
+  - src/**
+message: An internal token gives access to our services.
+remediation: Revoke the token and load it from the secret manager.
+examples:
+  bad:
+    - 't = itk_aaaaaaaaaaaaaaaaaaaa'
+  good:
+    - 't = itk_short'
 ```
 
-Check the examples with `vigilsutra rules test rules.json`. Set `secretGroup` for secrets so the value is redacted. Custom findings appear in every report; the SARIF rule descriptions cover built-in rules only.
+- A YAML file holds one rule, or a `rules:` list. The supported YAML is maps, lists, quoted and plain values; anchors, block text and tabs are refused.
+- `vigilsutra rules test <path>` fails when a bad example is missed, a good one is flagged, or a pattern is slow on long lines.
+- Nested repetition such as `(a+)+` is refused. A custom rule that uses more than 5 seconds in total is stopped after the current file, and the scan counts as incomplete. These checks do not catch every slow pattern, and one running match cannot be interrupted, so review rules before using them.
+- Set `secretGroup` for secrets so the value is redacted.
 
 Set `SOURCE_DATE_EPOCH` (seconds) to get byte-identical reports and SBOM from the same input.
 

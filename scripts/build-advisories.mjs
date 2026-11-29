@@ -3,7 +3,7 @@ import { inflateRawSync, gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ECO = { npm: "npm", PyPI: "pypi", Go: "golang" };
+const ECO = { npm: "npm", PyPI: "pypi", Go: "golang", "crates.io": "cargo", Packagist: "composer", RubyGems: "gem", Maven: "maven" };
 const SEV = { CRITICAL: "critical", HIGH: "high", MODERATE: "medium", MEDIUM: "medium", LOW: "low" };
 
 const files = process.argv.slice(2);
@@ -25,7 +25,7 @@ for (const file of files) {
 
 const out = {
   generated: new Date().toISOString().slice(0, 10),
-  source: "OSV snapshots for npm, PyPI and Go. Ranges only. Not a live feed.",
+  source: "OSV snapshots for the ecosystems given. Ranges only. Not a live feed.",
   documents: docs,
   packages: Object.fromEntries([...packages.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)))
 };

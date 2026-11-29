@@ -63,6 +63,20 @@ export function toSarif(r: ScanResult): string {
     defaultConfiguration: { level: level(x.severity) },
     properties: { tags: ["security", x.category, ...(x.cwe ?? [])], precision: x.confidence, "security-severity": SCORE[x.severity] }
   }));
+  // Rules from a rules file are not in the built-in list; describe them from their findings.
+  for (const f of all) {
+    if (rules.some((x) => x.id === f.ruleId)) continue;
+    rules.push({
+      id: f.ruleId,
+      name: f.ruleId,
+      shortDescription: { text: f.title },
+      fullDescription: { text: f.description },
+      help: { text: `${f.remediation}\nVerify: ${f.verification}` },
+      helpUri: "https://github.com/shahvatsalofficial/vigilsutra#custom-rules",
+      defaultConfiguration: { level: level(f.severity) },
+      properties: { tags: ["security", f.category, ...f.cwe], precision: f.confidence, "security-severity": SCORE[f.severity] }
+    });
+  }
   const sarif = {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",

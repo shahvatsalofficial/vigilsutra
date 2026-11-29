@@ -12,6 +12,8 @@ import { applyFixes, planFixes } from "./fix.js";
 import { closest } from "./suggest.js";
 import { loadCustomRules, testCustomRules } from "./custom-rules.js";
 import { annotations } from "./reporters/annotations.js";
+import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
+import { verifyFile } from "./verify-file.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
@@ -37,7 +39,7 @@ Commands:
       --no-advisories     Do not match the shipped advisory snapshot
       --advisories <file> Match this advisory snapshot instead of the shipped one
       --no-color          Plain output (also honours NO_COLOR)
-      --rules <file>      Also apply custom rules from this JSON file (never read from the project on its own)
+      --rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
       --annotate          Also print GitHub Actions annotations; use with --out
       --include-suppressed  Add baselined and waived findings to SARIF as suppressed results
       --quiet             Print only the summary line
@@ -52,11 +54,16 @@ Commands:
       --prune             Drop entries that no longer match; add nothing new
   verify [path] --previous <results.json>   Re-scan and compare with an earlier JSON result
   rules list              List implemented rules
-  rules test <file>       Run the examples in a custom rules file
+  rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE-ID>       Show rule details, fix and false-positive notes
   doctor                  Environment and offline-readiness check
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
   waivers [path]          List waivers with owner, reason and days left
+  advisories status [file]      Date, age and ecosystems of an advisory snapshot
+  advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
+      --sha256 <hex>      Expected SHA-256 of the file
+      --signature <file>  Detached Ed25519 signature, with --public-key <file>
+      --public-key <file> Public key in PEM form
   init [path]             Create .vigilsutra.yml if absent (never overwrites)
       --hook              Also install templates/pre-commit as .git/hooks/pre-commit if that hook is absent
   adapters list           Show adapter status
@@ -73,9 +80,9 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion", "waivers"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "sha256", "signature", "public-key"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "quiet", "verbose", "debug"]);
 
@@ -159,6 +166,7 @@ const EXAMPLES: Record<string, string[]> = {
   doctor: ["vigilsutra doctor"],
   completion: ["vigilsutra completion bash >> ~/.bashrc"],
   waivers: ["vigilsutra waivers ."],
+  advisories: ["vigilsutra advisories status", "vigilsutra advisories verify db.json.gz --sha256 <hex>"],
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
 };
@@ -393,6 +401,22 @@ function main(): void {
           .filter((l, i, a) => l !== "" || a[i - 1] !== "")
           .join("\n") + "\n"
       );
+      return;
+    }
+    case "advisories": {
+      const file = pos[1] ? resolve(pos[1]) : undefined;
+      if (pos[0] === "verify" && file) {
+        const value = (name: string): string | undefined => flags.get(name) as string | undefined;
+        const passed = verifyFile(file, { sha256: value("sha256"), signature: value("signature"), publicKey: value("public-key") });
+        // Reading it proves it is a usable snapshot, not only the expected bytes.
+        const { generated, packages, ecosystems } = snapshotInfo(loadAdvisoryDb(file));
+        if (!packages) fail("the file verifies but holds no advisories");
+        process.stdout.write(`Verified ${passed.join(" and ")}. Snapshot ${generated ?? "undated"}, ${packages} packages (${ecosystems.join(", ")}).\nUse it with: vigilsutra audit --advisories "${pos[1]}"\n`);
+        return;
+      }
+      if (pos[0] !== "status") fail("usage: vigilsutra advisories status [file] | advisories verify <file> --sha256 <hex>");
+      const { generated, ageDays, packages, ecosystems } = snapshotInfo(loadAdvisoryDb(file ?? defaultAdvisoryPath()));
+      process.stdout.write(`Snapshot dated ${generated ?? "unknown"}${ageDays === undefined ? "" : ` (${ageDays} day(s) old)`}\nPackages: ${packages}\nEcosystems: ${ecosystems.join(", ")}\n`);
       return;
     }
     case "waivers": {

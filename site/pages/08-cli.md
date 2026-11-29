@@ -57,6 +57,8 @@
 | bare `vigilsutra` | In a terminal, scans the current folder and writes reports |
 | `--authors` | Add commit author name and subject to Git history findings. Off by default, because reports are shared |
 | `--prune` | `baseline`: drop entries that no longer match |
+| `vigilsutra advisories status [file]` | Date, age and ecosystems of a snapshot |
+| `vigilsutra advisories verify <file>` | Check a snapshot with `--sha256 <hex>`, or `--signature <file>` with `--public-key <file>`. Nothing is downloaded |
 | `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
 
 ## Exit codes

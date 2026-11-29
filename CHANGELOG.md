@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Custom rules can be written in YAML, kept as a folder (rule pack), and use `exclude`, `message` and `examples`. Nested repetition is refused, slow patterns fail `rules test`, and a rule over its time budget makes the scan incomplete. SARIF describes custom rules.
+- `pom.xml` direct dependencies are read for the SBOM and advisory matching.
+- Reports state the advisory snapshot date and flag it as stale after 30 days. `advisories status` and `advisories verify` support updating it offline.
 - Exit codes: an incomplete scan with `--fail-on` now exits 3 (was 2), and internal errors exit 4.
 - Bare `vigilsutra` in a terminal scans the current folder. `help <command>` shows examples; `--quiet`, `--verbose`, `--debug`, `FORCE_COLOR`, a next-step line, fish completion and a man page.
 - `--format gitlab` and `--format codeclimate`. SARIF carries the evidence snippet; `--include-suppressed` adds accepted findings as suppressed results.

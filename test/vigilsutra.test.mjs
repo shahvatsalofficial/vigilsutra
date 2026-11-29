@@ -288,7 +288,7 @@ test("docs, rule counts and help match the code", () => {
   assert.ok(read("README.md").includes(`the ${ALL_RULES.length} implemented rules`), "README rule count");
   assert.ok(read("site/diagrams.mjs").includes(`"${ALL_RULES.length} rules per file"`), "site diagram rule count");
   const help = cli(["--help"]).stdout;
-  for (const command of ["waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  for (const command of ["advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
 });
 
 test("completion scripts list the commands and options", () => {
@@ -519,14 +519,14 @@ test("nested lockfiles give advisory findings with their paths, and unread files
     "services/api/package-lock.json": JSON.stringify({ packages: { "node_modules/lodash": { version: "4.17.15" } } }),
     "services/py/Pipfile.lock": JSON.stringify({ default: { django: { version: "==2.0.0" } } }),
     "services/uv/uv.lock": '[[package]]\nname = "flask"\nversion = "1.0.0"\n',
-    "java/pom.xml": "<project/>"
+    "java/build.gradle": "plugins {}"
   });
   const r = audit({ root });
   const paths = new Set(r.findings.filter((f) => f.ruleId === "VS-SUPPLY-004").map((f) => f.path));
   assert.ok(paths.has("services/api/package-lock.json") && paths.has("services/py/Pipfile.lock"), [...paths].join());
   const bom = cycloneDx(readComponents(root), "0");
   for (const p of ["pkg:npm/lodash@4.17.15", "pkg:pypi/django@2.0.0", "pkg:pypi/flask@1.0.0"]) assert.ok(bom.includes(p), p);
-  assert.ok(r.limitations.some((l) => l.includes("not read") && l.includes("java/pom.xml")));
+  assert.ok(r.limitations.some((l) => l.includes("not read") && l.includes("java/build.gradle")));
 });
 
 test("a secret far along a minified line shows its key name, redacted", () => {
@@ -802,6 +802,57 @@ test("the man page matches the help text and the first run is quick", () => {
   const started = Date.now();
   assert.equal(cli(["audit", resolve("examples/intentionally-insecure"), "--no-report", "--no-policy"]).status, 0);
   assert.ok(Date.now() - started < 60000, "first findings in under a minute");
+});
+
+test("YAML rule packs with exclude, message and examples; SARIF describes them", () => {
+  const rule = (n, extra = "") => `id: VS-CUSTOM-00${n}\ntitle: Banned call ${n}\nseverity: high\npattern: 'banned${n}\\('  # call\nexclude: 'allowed'\nmessage: Do not call it.\nfiles: [src/**]\nexamples:\n  bad:\n    - 'banned${n}()'\n  good:\n    - 'banned${n}() // allowed'\n${extra}`;
+  const root = project({ "pack/a.yml": rule(1), "pack/b.yaml": `rules:\n  - ${rule(2).trim().replace(/\n/g, "\n    ")}\n`, "src/x.js": "banned1(); \nbanned2()\nbanned1() // allowed\n", "bad.yml": rule(3, "typo: 1\n") });
+  const pack = join(root, "pack");
+  assert.equal(cli(["rules", "test", pack]).status, 0, cli(["rules", "test", pack]).stdout + cli(["rules", "test", pack]).stderr);
+  const r = cli(["audit", root, "--rules", pack, "--no-report", "--format", "sarif"]);
+  const run = JSON.parse(r.stdout).runs[0];
+  const mine = run.results.filter((x) => x.ruleId.startsWith("VS-CUSTOM"));
+  assert.deepEqual(mine.map((x) => `${x.ruleId}:${x.locations[0].physicalLocation.region.startLine}`).sort(), ["VS-CUSTOM-001:1", "VS-CUSTOM-002:2"]);
+  assert.equal(run.tool.driver.rules.find((x) => x.id === "VS-CUSTOM-001").fullDescription.text, "Do not call it.");
+  assert.match(cli(["rules", "test", join(root, "bad.yml")]).stderr, /unknown key "typo"/);
+});
+
+test("unsafe patterns and unsupported YAML are refused", () => {
+  const root = project({
+    "slow.yml": "id: VS-CUSTOM-001\ntitle: t\nseverity: low\npattern: '(a+)+$'\n",
+    "anchor.yml": "id: &x VS-CUSTOM-001\n",
+    "tabs.yml": "id: VS-CUSTOM-001\n\ttitle: t\n",
+    "dup.yml": "id: VS-CUSTOM-001\nid: VS-CUSTOM-002\n"
+  });
+  for (const [file, message] of [["slow.yml", /nests one repetition/], ["anchor.yml", /unsupported YAML/], ["tabs.yml", /tabs/], ["dup.yml", /duplicate key/]]) {
+    const r = cli(["rules", "test", join(root, file)]);
+    assert.equal(r.status, 2, file);
+    assert.match(r.stderr, message, file);
+  }
+});
+
+test("pom.xml dependencies are read, with properties resolved", () => {
+  const root = project({ "pom.xml": "<project><properties><log4j.version>2.14.1</log4j.version></properties><dependencies><!-- <dependency><groupId>x</groupId><artifactId>y</artifactId><version>9</version></dependency> --><dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>${log4j.version}</version></dependency><dependency><groupId>a</groupId><artifactId>managed</artifactId></dependency></dependencies></project>" });
+  assert.deepEqual(readComponents(root).map((c) => `${c.name}@${c.version}`), ["org.apache.logging.log4j:log4j-core@2.14.1"]);
+  assert.ok(cycloneDx(readComponents(root), "0").includes('"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"'));
+});
+
+test("a snapshot's age is reported, and one obtained outside the tool can be verified", async () => {
+  const { generateKeyPairSync, sign } = await import("node:crypto");
+  const body = JSON.stringify({ generated: "2000-01-01", packages: { "npm\u0000left-pad": [{ id: "T-1", introduced: "0", severity: "high" }] } });
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const root = project({ "db.json": body, "a.js": "1", "pub.pem": publicKey.export({ type: "spki", format: "pem" }) });
+  const db = join(root, "db.json");
+  writeFileSync(join(root, "db.sig"), sign(null, Buffer.from(body), privateKey));
+  const sha = createHash("sha256").update(body).digest("hex");
+  assert.equal(cli(["advisories", "verify", db, "--sha256", sha]).status, 0);
+  assert.equal(cli(["advisories", "verify", db, "--signature", join(root, "db.sig"), "--public-key", join(root, "pub.pem")]).status, 0);
+  assert.match(cli(["advisories", "verify", db, "--sha256", "0".repeat(64)]).stderr, /does not match/);
+  assert.equal(cli(["advisories", "verify", db]).status, 2);
+  writeFileSync(db, body + " ");
+  assert.match(cli(["advisories", "verify", db, "--signature", join(root, "db.sig"), "--public-key", join(root, "pub.pem")]).stderr, /signature does not match/);
+  assert.match(cli(["advisories", "status", db]).stdout, /2000-01-01 \(\d+ day\(s\) old\)/);
+  assert.ok(audit({ root, advisoriesFile: db }).limitations.some((l) => l.includes("STALE")));
 });
 
 test("every rule has metadata and unique id", () => {

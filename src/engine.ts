@@ -288,6 +288,10 @@ export function audit(opts: AuditOptions): ScanResult {
   const rules = ALL_RULES.concat(opts.extraRules ?? []).filter((r) => !disabled.has(r.id));
   if (opts.extraRules?.length) extraNotes.push(`${opts.extraRules.length} custom rule(s) from --rules were applied.`);
   const generated = makeIgnoreMatcher(SECRETS_ONLY);
+  // shortcut: the budget is checked between files, so one catastrophic match cannot be interrupted; move custom rules to a worker with a timeout if that happens.
+  const custom = new Set((opts.extraRules ?? []).map((r) => r.id));
+  const spent = new Map<string, number>();
+  const stopped = new Set<string>();
   const baseline: Baseline = opts.baselineFile ? loadBaseline(opts.baselineFile) : { fingerprints: new Set(), entries: [] };
 
   let findings: Finding[] = [];
@@ -311,13 +315,24 @@ export function audit(opts: AuditOptions): ScanResult {
       } catch {
         applies = false;
       }
-      if (!applies) continue;
+      if (!applies || stopped.has(rule.id)) continue;
       let hits: Hit[] = [];
+      const before = custom.has(rule.id) ? Date.now() : 0;
       try {
         hits = rule.check(file);
       } catch {
         // A faulty rule must never abort the scan; it simply yields no findings.
         continue;
+      }
+      if (before) {
+        const total = (spent.get(rule.id) ?? 0) + Date.now() - before;
+        spent.set(rule.id, total);
+        if (total > 5000) {
+          stopped.add(rule.id);
+          inv.stats.truncated = true;
+          inv.stats.truncatedReason = inv.stats.truncatedReason ?? `custom rule ${rule.id} exceeded its time budget`;
+          extraNotes.push(`Custom rule ${rule.id} used more than 5 seconds and was stopped. Results for it are incomplete.`);
+        }
       }
       raw.push({ rule, hits });
       for (const h of hits) {

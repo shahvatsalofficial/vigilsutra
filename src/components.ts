@@ -61,7 +61,11 @@ interface V1Dependency {
 /** Resolved components from lockfiles and pinned manifests. Ranges are skipped. Lockfiles are read even when the scan ignores them. */
 /** Direct dependencies of a pom.xml whose version is written out or is a property of the same file. */
 function mavenComponents(xml: string): { name: string; version: string }[] {
-  const text = xml.replace(/<!--[\s\S]*?-->/g, "");
+  // Drop comments, including one that is never closed.
+  const text = xml
+    .split("<!--")
+    .map((part, i) => (i === 0 ? part : part.includes("-->") ? part.slice(part.indexOf("-->") + 3) : ""))
+    .join("");
   const properties = new Map<string, string>();
   for (const block of text.match(/<properties>[\s\S]*?<\/properties>/g) ?? []) {
     for (const m of block.matchAll(/<([\w.-]+)>\s*([^<]*?)\s*<\/\1>/g)) properties.set(m[1], m[2]);

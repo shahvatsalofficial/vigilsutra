@@ -2,7 +2,8 @@
 import { spawnSync } from "node:child_process";
 
 const help = spawnSync(process.execPath, ["dist/cli.js", "--help"], { encoding: "utf8" }).stdout;
-const roff = (s) => s.replace(/\\/g, "\\e").replace(/^([.'])/gm, "\\&$1").replace(/-/g, "\\-");
+// One pass, so no escape is escaped again: backslash, hyphen, and a leading roff control character.
+const roff = (s) => s.replace(/[\\-]|^[.']/gm, (c) => (c === "\\" ? "\\e" : c === "-" ? "\\-" : `\\&${c}`));
 const [, ...rest] = help.split("\n");
 process.stdout.write(`.TH VIGILSUTRA 1 "" "VigilSutra AI" "User Commands"
 .SH NAME

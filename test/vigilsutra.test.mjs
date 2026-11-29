@@ -832,7 +832,7 @@ test("unsafe patterns and unsupported YAML are refused", () => {
 });
 
 test("pom.xml dependencies are read, with properties resolved", () => {
-  const root = project({ "pom.xml": "<project><properties><log4j.version>2.14.1</log4j.version></properties><dependencies><!-- <dependency><groupId>x</groupId><artifactId>y</artifactId><version>9</version></dependency> --><dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>${log4j.version}</version></dependency><dependency><groupId>a</groupId><artifactId>managed</artifactId></dependency></dependencies></project>" });
+  const root = project({ "pom.xml": "<project><properties><log4j.version>2.14.1</log4j.version></properties><dependencies><!-- <dependency><groupId>x</groupId><artifactId>y</artifactId><version>9</version></dependency> --><dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>${log4j.version}</version></dependency><dependency><groupId>a</groupId><artifactId>managed</artifactId></dependency></dependencies><!-- <dependency><groupId>x</groupId><artifactId>open</artifactId><version>1</version></dependency></project>" });
   assert.deepEqual(readComponents(root).map((c) => `${c.name}@${c.version}`), ["org.apache.logging.log4j:log4j-core@2.14.1"]);
   assert.ok(cycloneDx(readComponents(root), "0").includes('"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"'));
 });

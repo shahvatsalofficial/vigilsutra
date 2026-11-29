@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { stamp } from "./clock.js";
 
 export interface Component {
-  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven";
+  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven" | "nuget";
   name: string;
   version: string;
   path: string;
@@ -12,6 +12,12 @@ export interface Component {
   integrity?: string;
   /** Licence text as the lockfile states it. */
   license?: string;
+  /** Only when the manifest says so. `excluded` means development or test use. */
+  scope?: "required" | "optional" | "excluded";
+  /** A dependency of the project itself, where the manifest says so. */
+  direct?: boolean;
+  /** `name@version` of the packages this one depends on (npm lockfile version 2 and 3). */
+  requires?: string[];
 }
 
 const MAX = 20 * 1024 * 1024;
@@ -28,9 +34,9 @@ function readText(root: string, rel: string): string | null {
   }
 }
 
-const MANIFESTS = new Set(["package-lock.json", "npm-shrinkwrap.json", "requirements.txt", "yarn.lock", "pnpm-lock.yaml", "go.mod", "Cargo.lock", "poetry.lock", "composer.lock", "Gemfile.lock", "Pipfile.lock", "uv.lock", "pom.xml"]);
+const MANIFESTS = new Set(["package-lock.json", "npm-shrinkwrap.json", "requirements.txt", "yarn.lock", "pnpm-lock.yaml", "go.mod", "Cargo.lock", "poetry.lock", "composer.lock", "Gemfile.lock", "Pipfile.lock", "uv.lock", "pom.xml", "gradle.lockfile", "packages.lock.json"]);
 /** Dependency files this version recognises but cannot read. */
-const UNREAD = new Set(["build.gradle", "build.gradle.kts", "gradle.lockfile", "packages.lock.json", "Package.resolved", "pubspec.lock", "mix.lock", "bun.lockb", "bun.lock", "conda-lock.yml"]);
+const UNREAD = new Set(["build.gradle", "build.gradle.kts", "Package.resolved", "pubspec.lock", "mix.lock", "bun.lockb", "bun.lock", "conda-lock.yml"]);
 
 export const unreadManifests = (root: string, skip: (rel: string) => boolean = () => false): string[] => findManifests(root, skip, UNREAD);
 const SKIP_DIRS = new Set([".angular", ".git", "node_modules", "dist", "build", "out", "vendor", ".venv", "venv", "__pycache__", "coverage", ".next", "target", "vigilsutra-report"]);
@@ -53,12 +59,36 @@ function findManifests(root: string, skip: (rel: string) => boolean, names: Set<
   return out;
 }
 
+interface LockPackage {
+  version?: string;
+  name?: string;
+  integrity?: string;
+  license?: unknown;
+  dev?: boolean;
+  optional?: boolean;
+  devOptional?: boolean;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+}
+
+/** The lockfile entry Node would load when the package at `from` asks for `name`. */
+function resolveNpm(packages: Record<string, LockPackage>, from: string, name: string): LockPackage | undefined {
+  for (let at = from; ; ) {
+    const found = packages[at ? `${at}/node_modules/${name}` : `node_modules/${name}`];
+    if (found) return found;
+    if (!at) return undefined;
+    const up = at.lastIndexOf("/node_modules/");
+    at = up < 0 ? "" : at.slice(0, up);
+  }
+}
+
 interface V1Dependency {
   version?: string;
   dependencies?: Record<string, V1Dependency>;
 }
 
-/** Resolved components from lockfiles and pinned manifests. Ranges are skipped. Lockfiles are read even when the scan ignores them. */
 /** Direct dependencies of a pom.xml whose version is written out or is a property of the same file. */
 function mavenComponents(xml: string): { name: string; version: string }[] {
   // Drop comments, including one that is never closed.
@@ -78,14 +108,23 @@ function mavenComponents(xml: string): { name: string; version: string }[] {
   });
 }
 
+/** Resolved components from lockfiles and pinned manifests. Ranges are skipped. Lockfiles are read even when the scan ignores them. */
 export function readComponents(root: string, skip: (rel: string) => boolean = () => false): Component[] {
   const out: Component[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, Component>();
+  const RANK = { excluded: 0, optional: 1, required: 2 };
   const add = (c: Component) => {
     if (!c.version || !/^\d/.test(c.version.replace(/^v/, ""))) return;
     const key = `${c.ecosystem}\0${c.name.toLowerCase()}\0${c.version}`;
-    if (seen.has(key)) return;
-    seen.add(key);
+    const first = seen.get(key);
+    if (first) {
+      // The strongest use wins: a package needed at run time anywhere is required.
+      if (c.scope && (!first.scope || RANK[c.scope] > RANK[first.scope])) first.scope = c.scope;
+      if (c.direct) first.direct = true;
+      if (c.requires) first.requires = [...new Set([...(first.requires ?? []), ...c.requires])].sort();
+      return;
+    }
+    seen.set(key, c);
     out.push(c);
   };
   for (const path of findManifests(root, skip)) {
@@ -95,12 +134,30 @@ export function readComponents(root: string, skip: (rel: string) => boolean = ()
     const lines = text.split(/\r?\n/);
     if (file === "package-lock.json" || file === "npm-shrinkwrap.json") {
       try {
-        const json = JSON.parse(text) as { packages?: Record<string, { version?: string; name?: string; integrity?: string; license?: unknown }>; dependencies?: Record<string, V1Dependency> };
-        for (const [at, meta] of Object.entries(json.packages ?? {})) {
+        const json = JSON.parse(text) as { packages?: Record<string, LockPackage>; dependencies?: Record<string, V1Dependency> };
+        const packages = json.packages ?? {};
+        const nameAt = (at: string, meta: LockPackage): string => meta.name ?? at.split("node_modules/").pop()!;
+        const edges = (from: string, meta: LockPackage, dev = false): string[] =>
+          Object.keys({ ...meta.dependencies, ...meta.optionalDependencies, ...meta.peerDependencies, ...(dev ? meta.devDependencies : {}) }).flatMap((dep) => {
+            const to = resolveNpm(packages, from, dep);
+            return to?.version ? [`${to.name ?? dep}@${to.version}`] : [];
+          });
+        const direct = new Set(packages[""] ? edges("", packages[""], true) : []);
+        for (const [at, meta] of Object.entries(packages)) {
           if (!at || !meta.version) continue;
           const name = meta.name ?? at.split("node_modules/").pop();
           if (!name || name === at) continue;
-          add({ ecosystem: "npm", name, version: meta.version, path, integrity: meta.integrity, license: typeof meta.license === "string" ? meta.license : undefined });
+          add({
+            ecosystem: "npm",
+            name,
+            version: meta.version,
+            path,
+            integrity: meta.integrity,
+            license: typeof meta.license === "string" ? meta.license : undefined,
+            scope: meta.dev ? "excluded" : meta.optional || meta.devOptional ? "optional" : "required",
+            direct: direct.has(`${nameAt(at, meta)}@${meta.version}`),
+            requires: edges(at, meta).sort()
+          });
         }
         // Lockfile version 1 has only a nested dependency tree.
         const walk = (deps: Record<string, V1Dependency>) => {
@@ -133,12 +190,30 @@ export function readComponents(root: string, skip: (rel: string) => boolean = ()
       }
     } else if (file === "pom.xml") {
       for (const c of mavenComponents(text)) add({ ecosystem: "maven", ...c, path });
+    } else if (file === "gradle.lockfile") {
+      for (const line of lines) {
+        const m = /^([^#:=\s]+:[^:=\s]+):([^:=\s]+)=(\S*)$/.exec(line);
+        if (!m) continue;
+        const testOnly = m[3] !== "" && m[3].split(",").every((c) => /test/i.test(c));
+        add({ ecosystem: "maven", name: m[1], version: m[2], path, scope: testOnly ? "excluded" : "required" });
+      }
+    } else if (file === "packages.lock.json") {
+      try {
+        const json = JSON.parse(text) as { dependencies?: Record<string, Record<string, { type?: string; resolved?: string }>> };
+        for (const framework of Object.values(json.dependencies ?? {})) {
+          for (const [name, meta] of Object.entries(framework)) {
+            if (meta.type !== "Project" && typeof meta.resolved === "string") add({ ecosystem: "nuget", name, version: meta.resolved, path, direct: meta.type === "Direct" });
+          }
+        }
+      } catch {
+        /* not a lockfile */
+      }
     } else if (file === "Pipfile.lock") {
       try {
         const json = JSON.parse(text) as Record<string, Record<string, { version?: unknown }>>;
-        for (const group of ["default", "develop"]) {
+        for (const group of ["default", "develop"] as const) {
           for (const [name, meta] of Object.entries(json[group] ?? {})) {
-            if (typeof meta.version === "string") add({ ecosystem: "pypi", name, version: meta.version.replace(/^==/, ""), path });
+            if (typeof meta.version === "string") add({ ecosystem: "pypi", name, version: meta.version.replace(/^==/, ""), path, scope: group === "develop" ? "excluded" : "required" });
           }
         }
       } catch {
@@ -156,8 +231,10 @@ export function readComponents(root: string, skip: (rel: string) => boolean = ()
     } else if (file === "composer.lock") {
       try {
         const json = JSON.parse(text) as Record<string, { name?: string; version?: string }[]>;
-        for (const p of [...(json.packages ?? []), ...(json["packages-dev"] ?? [])]) {
-          if (p.name) add({ ecosystem: "composer", name: p.name, version: (p.version ?? "").replace(/^v/, ""), path });
+        for (const [group, scope] of [["packages", "required"], ["packages-dev", "excluded"]] as const) {
+          for (const p of json[group] ?? []) {
+            if (p.name) add({ ecosystem: "composer", name: p.name, version: (p.version ?? "").replace(/^v/, ""), path, scope });
+          }
         }
       } catch {
         /* not a lockfile */
@@ -210,6 +287,26 @@ export function cycloneDx(components: Component[], version: string, project: { n
     refs.set(id, n + 1);
     return n ? `${id}#${n}` : id;
   };
+  const items = components.map((c) => ({
+    type: "library",
+    "bom-ref": ref(c),
+    name: c.name,
+    version: c.version,
+    purl: purl(c),
+    ...(c.scope ? { scope: c.scope } : {}),
+    ...hashes(c.integrity),
+    ...(c.license ? { licenses: [{ license: { name: c.license } }] } : {}),
+    properties: [{ name: "vigilsutra:manifest", value: c.path }]
+  }));
+  const byName = new Map(components.map((c, i) => [`${c.ecosystem}\0${c.name}@${c.version}`, items[i]["bom-ref"]]));
+  const direct = components.flatMap((c, i) => (c.direct ? [items[i]["bom-ref"]] : []));
+  // The graph lists only what a manifest states. A component without an entry has unknown dependencies.
+  const graph = [
+    ...(direct.length ? [{ ref: "root-component", dependsOn: direct }] : []),
+    ...components.flatMap((c, i) =>
+      c.requires ? [{ ref: items[i]["bom-ref"], dependsOn: [...new Set(c.requires.flatMap((r) => byName.get(`${c.ecosystem}\0${r}`) ?? []))] }] : []
+    )
+  ];
   const bom = {
     bomFormat: "CycloneDX",
     specVersion: "1.6",
@@ -218,18 +315,10 @@ export function cycloneDx(components: Component[], version: string, project: { n
     metadata: {
       timestamp: stamp(),
       tools: { components: [{ type: "application", name: "vigilsutra", version }] },
-      component: { type: "application", ...project }
+      component: { type: "application", ...(direct.length ? { "bom-ref": "root-component" } : {}), ...project }
     },
-    components: components.map((c) => ({
-      type: "library",
-      "bom-ref": ref(c),
-      name: c.name,
-      version: c.version,
-      purl: purl(c),
-      ...hashes(c.integrity),
-      ...(c.license ? { licenses: [{ license: { name: c.license } }] } : {}),
-      properties: [{ name: "vigilsutra:manifest", value: c.path }]
-    }))
+    components: items,
+    ...(graph.length ? { dependencies: graph } : {})
   };
   return JSON.stringify(bom, null, 2) + "\n";
 }

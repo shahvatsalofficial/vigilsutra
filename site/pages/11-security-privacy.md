@@ -16,7 +16,7 @@ trust
 | **Never runs your code** | No subprocess is started by the scan, enforced by the same test |
 | **Stays inside the folder** | Links and junctions are never followed; each file is opened once and checked to be the same file that was listed |
 | **Secrets are never printed** | Planted secrets are searched for in every output format and must not appear |
-| **Reports cannot attack the reader** | HTML is escaped with a strict content-security policy and no scripts or remote links; Markdown and terminal output neutralise hostile file names |
+| **Reports cannot attack the reader** | HTML is escaped under a strict content-security policy that allows only the report's own search script, identified by its hash, and no remote links; Markdown and terminal output neutralise hostile file names |
 | **Hostile input cannot hang it** | Fuzzing and timing tests on every rule; size, file-count and time limits |
 | **A project cannot quietly narrow the scan** | A project policy that narrows scope is disclosed in the report; `--no-policy` ignores it |
 | **Installs are safe** | Adapters and `init` never overwrite existing files and create new ones atomically |

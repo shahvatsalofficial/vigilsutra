@@ -11,7 +11,7 @@ reportFiles
 
 | File | Who it is for | Use it to |
 |---|---|---|
-| `report.html` | People | Read in a browser. Self-contained: one file, light and dark mode, prints cleanly, loads nothing from the network |
+| `report.html` | People | Read in a browser. Self-contained: one file, light and dark mode, search and grouping, prints cleanly, loads nothing from the network |
 | `report.md` | People | Paste into a pull request, ticket or wiki |
 | `results.json` | Scripts | Feed dashboards, `vigilsutra verify`, and your own tooling |
 | `results.sarif` | Tools | Upload to GitHub code scanning (SARIF 2.1.0) |

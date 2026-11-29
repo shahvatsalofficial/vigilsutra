@@ -33,7 +33,7 @@ const MANIFESTS = new Set(["package-lock.json", "npm-shrinkwrap.json", "requirem
 const UNREAD = new Set(["pom.xml", "build.gradle", "build.gradle.kts", "gradle.lockfile", "packages.lock.json", "Package.resolved", "pubspec.lock", "mix.lock", "bun.lockb", "bun.lock", "conda-lock.yml"]);
 
 export const unreadManifests = (root: string, skip: (rel: string) => boolean = () => false): string[] => findManifests(root, skip, UNREAD);
-const SKIP_DIRS = new Set([".git", "node_modules", "dist", "build", "out", "vendor", ".venv", "venv", "__pycache__", "coverage", ".next", "target", "vigilsutra-report"]);
+const SKIP_DIRS = new Set([".angular", ".git", "node_modules", "dist", "build", "out", "vendor", ".venv", "venv", "__pycache__", "coverage", ".next", "target", "vigilsutra-report"]);
 
 /** Relative paths of manifests at any depth. Symlinks are not followed. */
 function findManifests(root: string, skip: (rel: string) => boolean, names: Set<string> = MANIFESTS, dir = "", depth = 0): string[] {

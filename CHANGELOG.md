@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- HTML report: text search, hide test paths, group by file, copy fingerprint and a baseline snippet. One inline script, allowed only by its hash; nothing is loaded from the network.
+- Git history findings group the same secret across versions, say when it was first seen and whether it is still current, and give rotation steps. `--authors` adds author name and commit subject.
+- SARIF reports history findings at the real file path, names the commit, and states the place in each message.
+- Baselines survive rule revisions. `baseline --prune` removes entries that no longer match.
+- Optional inline `vigilsutra-ignore` comments with expiry and reason (`allowInlineIgnores: true`). `vigilsutra waivers` lists waivers; reports warn about missing reasons and near expiry.
+- `.angular` caches are ignored.
+
 ## 0.9.0 - 2026-11-29
 
 ### Read before upgrading

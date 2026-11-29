@@ -20,6 +20,19 @@ const base = {
     "Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history."
 };
 
+/** What to do at the provider, by rule. */
+export const ROTATION: Record<string, string> = {
+  "VS-SECRET-001": "AWS: create a new access key, move workloads to it, then deactivate and delete the old key and review CloudTrail.",
+  "VS-SECRET-002": "Private key: issue a new key pair, remove the old public key or certificate everywhere it is trusted, and revoke the certificate.",
+  "VS-SECRET-003": "GitHub: revoke the token under developer settings, create a replacement with the least scopes, and review the security log.",
+  "VS-SECRET-005": "Slack: revoke the token in the app settings, reinstall to issue a new one, and review access logs.",
+  "VS-SECRET-008": "npm: delete the token on npmjs.com, create a granular replacement, and review recent package versions.",
+  "VS-SECRET-009": "Stripe: roll the key in the dashboard and review recent API requests.",
+  "VS-SECRET-010": "Google: create a new API key with restrictions, switch to it, then delete the old key.",
+  "VS-SECRET-011": "Azure Storage: rotate the account key and update every consumer.",
+  "VS-SECRET-012": "GitLab: revoke the token, create a replacement and review audit events."
+};
+
 export const secretRules: Rule[] = [
   {
     ...base,

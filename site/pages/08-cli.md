@@ -46,6 +46,14 @@
 | `--dry-run` | `adapters install`: show the plan only |
 | `--annotate` | Also print GitHub Actions annotations |
 
+## Newer flags and commands
+
+| Flag or command | Meaning |
+|---|---|
+| `--authors` | Add commit author name and subject to Git history findings. Off by default, because reports are shared |
+| `--prune` | `baseline`: drop entries that no longer match |
+| `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
+
 ## Exit codes
 
 | Code | Meaning |

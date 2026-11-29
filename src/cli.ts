@@ -33,6 +33,7 @@ Commands:
       --since <rev>       Scan only worktree files that differ from this git revision (skips history)
       --staged            Scan the git index (what a commit would record) instead of the worktree
       --local             Also read untracked .env files and mark findings that are not committed
+      --authors           Add commit author name and subject to Git history findings
       --no-advisories     Do not match the shipped advisory snapshot
       --advisories <file> Match this advisory snapshot instead of the shipped one
       --no-color          Plain output (also honours NO_COLOR)
@@ -44,12 +45,14 @@ Commands:
   fix [path]              Show deterministic safe edits (dry-run). Secrets are never rewritten
       --apply             Write those edits
   baseline [path] --out <file>   Record current findings as an accepted baseline
+      --prune             Drop entries that no longer match; add nothing new
   verify [path] --previous <results.json>   Re-scan and compare with an earlier JSON result
   rules list              List implemented rules
   rules test <file>       Run the examples in a custom rules file
   explain <RULE-ID>       Show rule details, fix and false-positive notes
   doctor                  Environment and offline-readiness check
   completion <shell>      Print a completion script for bash, zsh or powershell
+  waivers [path]          List waivers with owner, reason and days left
   init [path]             Create .vigilsutra.yml if absent (never overwrites)
       --hook              Also install templates/pre-commit as .git/hooks/pre-commit if that hook is absent
   adapters list           Show adapter status
@@ -65,11 +68,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion", "waivers"];
 
 const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -124,6 +127,7 @@ function auditOpts(root: string, flags: Map<string, string | true>) {
     since: typeof since === "string" ? since : undefined,
     staged: flags.has("staged"),
     local: flags.has("local"),
+    authors: flags.has("authors"),
     advisories: !flags.has("no-advisories"),
     advisoriesFile: typeof advisories === "string" ? resolve(advisories) : undefined,
     ...policyOpts(flags)
@@ -237,7 +241,12 @@ function main(): void {
       const root = checkRoot(pos[0] ?? ".");
       const out = flags.get("out");
       if (typeof out !== "string") fail("baseline needs --out <file>");
-      const result = audit(auditOpts(root, flags));
+      let result = audit(auditOpts(root, flags));
+      if (flags.has("prune")) {
+        // Keep only what the existing file already accepts; new findings are not added.
+        const remaining = new Set(audit({ ...auditOpts(root, flags), baselineFile: resolve(out) }).findings.map((f) => f.fingerprint));
+        result = { ...result, findings: result.findings.filter((f) => !remaining.has(f.fingerprint)) };
+      }
       writeOut(out, JSON.stringify({ tool: "vigilsutra", version: VERSION, createdAt: result.generatedAt, fingerprints: result.findings.map((f) => f.fingerprint).sort(), entries: result.findings.filter((f) => f.path !== "." && !f.path.startsWith("git-history/")).map((f) => ({ path: f.path, key: contentKey(f) })) }, null, 2) + "\n");
       process.stdout.write(`Baseline of ${result.findings.length} finding(s) written to ${out}\n`);
       return;
@@ -325,6 +334,20 @@ function main(): void {
           .filter((l, i, a) => l !== "" || a[i - 1] !== "")
           .join("\n") + "\n"
       );
+      return;
+    }
+    case "waivers": {
+      const root = checkRoot(pos[0] ?? ".");
+      const { waivers } = loadPolicy(root, policyOpts(flags));
+      if (!waivers.length) {
+        process.stdout.write("No waivers in the policy.\n");
+        return;
+      }
+      for (const w of waivers) {
+        const days = Math.ceil((Date.parse(`${w.until}T23:59:59Z`) - Date.now()) / 86400000);
+        const state = days <= 0 ? "expired" : days <= 14 ? `expires in ${days} day(s)` : `until ${w.until}`;
+        process.stdout.write(`${w.ruleId.padEnd(15)} ${w.path}${w.line ? `:${w.line}` : ""}  ${w.owner}  ${state}  ${w.reason ?? "(no reason)"}\n`);
+      }
       return;
     }
     case "completion": {

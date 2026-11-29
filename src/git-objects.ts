@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { scrubTokens, tidy } from "./redact.js";
 import { decodeText } from "./decode.js";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, extname, basename, isAbsolute } from "node:path";
@@ -346,6 +347,14 @@ function commitDate(obj: GitObj): string | null {
   return m ? new Date(Number(m[1]) * 1000).toISOString().slice(0, 10) : null;
 }
 
+/** Author name and subject, for people who ask for them. The address is never read into a report. */
+function commitAuthor(obj: GitObj): string {
+  const text = obj.data.toString("utf8");
+  const name = /^author ([^<\n]*?) *</m.exec(text)?.[1] ?? "";
+  const subject = text.slice(text.indexOf("\n\n") + 2).split("\n")[0] ?? "";
+  return [name && `Author: ${tidy(name, 60)}.`, subject && `Subject: "${tidy(scrubTokens(subject), 80)}".`].filter(Boolean).join(" ");
+}
+
 function commitParents(obj: GitObj): string[] {
   const out: string[] = [];
   for (const line of obj.data.toString("utf8").split("\n")) {
@@ -377,7 +386,7 @@ export interface HistoryScan {
 }
 
 /** Blobs reachable from HEAD, newest commits first, skipping paths still identical in the worktree. */
-export function scanHistory(scanRoot: string, ignore: string[], current: Map<string, string>, deadline: number): HistoryScan {
+export function scanHistory(scanRoot: string, ignore: string[], current: Map<string, string>, deadline: number, authors = false): HistoryScan {
   const located = locateGit(scanRoot);
   const empty: HistoryScan = { files: [], commitsSeen: 0, blobsRead: 0, capped: false, notes: [] };
   if (!located) {
@@ -400,6 +409,9 @@ export function scanHistory(scanRoot: string, ignore: string[], current: Map<str
   }
   const seenCommits = new Set<string>();
   const seenBlobs = new Set<string>();
+  /** Oldest commit date seen for each file version. */
+  const firstSeen = new Map<string, string>();
+  const versions = new Map<string, ScannedFile>();
   const queue = [head];
   let inHead: Map<string, string> | undefined;
   const files: ScannedFile[] = [];
@@ -424,6 +436,8 @@ export function scanHistory(scanRoot: string, ignore: string[], current: Map<str
       const rel = prefix ? path.slice(prefix.length) : path;
       if (!rel || ignored(rel)) continue;
       const key = `${rel}\0${blobSha}`;
+      const when = commitDate(commit);
+      if (when && (!firstSeen.has(key) || when < firstSeen.get(key)!)) firstSeen.set(key, when);
       if (seenBlobs.has(key)) continue;
       seenBlobs.add(key);
       if (current.get(rel) !== undefined && createHash(store.hashAlgo).update(`blob ${Buffer.byteLength(current.get(rel)!)}\0${current.get(rel)}`).digest("hex") === blobSha) continue;
@@ -433,9 +447,12 @@ export function scanHistory(scanRoot: string, ignore: string[], current: Map<str
       if (text === null || text === current.get(rel)) continue; // UTF-16 files do not match by blob hash
       const date = commitDate(commit);
       const note = `Newest commit holding this version: ${sha.slice(0, 12)}${date ? `, ${date}` : ""}. The file ${inHead.has(path) ? "still exists" : "no longer exists"} in HEAD. Deleting does not remove history: rotate any secret at the provider.`;
-      files.push({ ...virtualFile(`git-history/${sha.slice(0, 12)}/${rel}`, text), note });
+      const file = { ...virtualFile(`git-history/${sha.slice(0, 12)}/${rel}`, text), note: authors ? `${note} ${commitAuthor(commit)}` : note };
+      versions.set(key, file);
+      files.push(file);
     }
   }
+  for (const [key, file] of versions) if (firstSeen.has(key)) file.firstSeen = firstSeen.get(key);
   const notes = [...store.notes];
   if (existsSync(join(located.gitDir, "shallow"))) notes.push("This is a shallow clone, so older commits are missing and history results are incomplete. Fetch the full history to scan it.");
   notes.push("Only commits reachable from HEAD are read. Other branches and tags are not.");

@@ -47,6 +47,10 @@ The parser is strict on purpose: an unknown key is an error, so a typo can never
 
 `.git`, `node_modules`, virtual environments, cache folders such as `__pycache__`, `.cache` and `.turbo`, `coverage`, `.next`, `target`, `vigilsutra-report` and common lockfiles for content scanning (lockfiles are still read for dependency checks). **`dist`, `build`, `out`, `vendor` and `*.min.js` are read by secret rules only**, because they ship to users. **`.env` files are not ignored**: a committed `.env` is exactly the kind of thing the scan should catch. An untracked local `.env` in a git repository is skipped and its contents are not read.
 
+### Generated folders
+
+Caches such as `.angular`, `.cache` and `.next` are never read. Folders that ship to users (`dist`, `build`, `out`, `vendor`, `*.min.js`) are read **by secret rules only**: a key in a bundle is a real exposure, while code-pattern findings there repeat the source. To ignore them completely, add them to `ignore`.
+
 ## Silencing a finding on purpose
 
 Pick the narrowest tool.
@@ -71,6 +75,18 @@ waivers:
 ```
 
 The parts are `rule id | path[:line] | owner | last day (UTC, inclusive) | reason (optional)`. A path with `*` or `**` is a wildcard; any other path must match exactly. The report counts active waivers and says that the policy narrowed the scan.
+
+`vigilsutra waivers` lists them with days left; reports warn 14 days before one expires and when a waiver has no reason.
+
+### Inline comments
+
+Off by default. With `allowInlineIgnores: true` in the policy, a comment on the line, or alone on the line above, hides one rule until a date. The reason is required:
+
+```js
+// vigilsutra-ignore VS-CODE-001 until=2026-12-31 constant expression, reviewed
+```
+
+Enable it only where the policy comes from a trusted branch, as the GitHub Action does for pull requests. `vigilsutra baseline --prune --out <file>` drops baseline entries that no longer match and adds nothing.
 
 ### Disable a rule
 

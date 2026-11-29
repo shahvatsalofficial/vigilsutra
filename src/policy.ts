@@ -21,6 +21,8 @@ export interface Policy {
   failOn?: Severity;
   disableRules: string[];
   waivers: Waiver[];
+  /** Honour `vigilsutra-ignore` comments. Off by default: a pull request could add one. */
+  allowInlineIgnores?: boolean;
   /** Where the policy came from; reported so a hostile project policy cannot silently narrow a scan. */
   source?: string;
   userIgnores?: number;
@@ -36,6 +38,7 @@ export const DEFAULT_IGNORE = [
   "**/.next/**",
   "**/target/**",
   "**/.cache/**",
+  "**/.angular/**",
   "**/.turbo/**",
   "**/.nuxt/**",
   "**/.svelte-kit/**",
@@ -88,7 +91,7 @@ export function parsePolicy(text: string): Partial<Policy> {
       out[kv[1]] = stripQuotes(kv[2].trim());
     }
   }
-  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version"]);
+  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores"]);
   for (const k of Object.keys(out)) if (!known.has(k)) throw new Error(`.vigilsutra.yml: unknown key "${k}"`);
   const p: Partial<Policy> = {};
   if (Array.isArray(out.ignore)) p.ignore = out.ignore;
@@ -100,6 +103,10 @@ export function parsePolicy(text: string): Partial<Policy> {
       if (!Number.isInteger(n) || n <= 0) throw new Error(`.vigilsutra.yml: ${k} must be a positive integer`);
       p[k] = n;
     }
+  }
+  if (typeof out.allowInlineIgnores === "string") {
+    if (!["true", "false"].includes(out.allowInlineIgnores)) throw new Error(`.vigilsutra.yml: allowInlineIgnores must be true or false`);
+    p.allowInlineIgnores = out.allowInlineIgnores === "true";
   }
   if (typeof out.failOn === "string") {
     if (!["critical", "high", "medium", "low", "info"].includes(out.failOn)) throw new Error(`.vigilsutra.yml: invalid failOn`);

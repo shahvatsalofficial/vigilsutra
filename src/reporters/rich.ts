@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Finding, ScanResult, Severity } from "../types.js";
 
 const SEV: Severity[] = ["critical", "high", "medium", "low", "info"];
@@ -129,16 +130,57 @@ pre,code{font-family:ui-monospace,Consolas,monospace}pre{background:#0f1424;colo
 code{background:color-mix(in srgb,var(--line) 55%,transparent);padding:.1em .35em;border-radius:5px;font-size:.88em}table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{border-bottom:1px solid var(--line);padding:.45rem .5rem;text-align:left;vertical-align:top}th{color:var(--muted);font-size:.75rem;text-transform:uppercase}.tw{overflow-x:auto}
 a{color:var(--accent)}dt{font-weight:700;margin-top:.5rem}dd{margin:0 0 .3rem 0;color:var(--muted)}footer{color:var(--muted);font-size:.85rem;margin-top:2.5rem}
+#tools[hidden]{display:none}input[type=search]{font:inherit;padding:.3rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}button.copy{font:inherit;font-size:.8rem;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
 @media print{details{break-inside:avoid}details>*{display:block}}`;
 
+/** Enhances the report; everything stays readable without it. It only reads text and never builds markup from data. */
+const SCRIPT = `
+(() => {
+  const byId = (id) => document.getElementById(id);
+  const cards = [...document.querySelectorAll("details.finding")];
+  const rows = [...document.querySelectorAll("tbody tr")];
+  const holder = byId("findings");
+  const home = holder ? [...holder.childNodes] : [];
+  const apply = () => {
+    const words = byId("q").value.toLowerCase().split(/\\s+/).filter(Boolean);
+    const hideTests = byId("notest").checked;
+    const match = (el) => !(hideTests && el.dataset.test) && words.every((w) => el.textContent.toLowerCase().includes(w));
+    let shown = 0;
+    for (const el of cards) { el.hidden = !match(el); if (!el.hidden) shown++; }
+    for (const el of rows) el.hidden = !match(el);
+    byId("count").textContent = shown + " of " + cards.length + " findings shown";
+  };
+  const group = () => {
+    if (!byId("byfile").checked) { holder.replaceChildren(...home); return; }
+    const files = new Map();
+    for (const el of cards) files.set(el.dataset.path, [...(files.get(el.dataset.path) || []), el]);
+    holder.replaceChildren(...[...files.keys()].sort().flatMap((path) => {
+      const title = document.createElement("h3");
+      title.textContent = path;
+      return [title, ...files.get(path)];
+    }));
+  };
+  for (const button of document.querySelectorAll("button.copy")) {
+    button.hidden = false;
+    button.addEventListener("click", () => navigator.clipboard.writeText(button.dataset.copy).then(() => { button.textContent = "Copied"; }));
+  }
+  if (!holder) return;
+  byId("tools").hidden = false;
+  byId("q").addEventListener("input", apply);
+  byId("notest").addEventListener("change", apply);
+  byId("byfile").addEventListener("change", group);
+})();
+`;
+const SCRIPT_HASH = createHash("sha256").update(SCRIPT).digest("base64");
+
 function findingHtml(f: Finding, i: number): string {
-  return `<details class="f-${f.severity}" id="f-${htmlEsc(f.fingerprint.slice(0, 12))}"${f.severity === "critical" || f.severity === "high" ? " open" : ""}>
+  return `<details class="finding f-${f.severity}" data-path="${htmlEsc(f.path)}"${f.pathContext ? ' data-test="1"' : ""} id="f-${htmlEsc(f.fingerprint.slice(0, 12))}"${(f.severity === "critical" || f.severity === "high") && !f.pathContext ? " open" : ""}>
 <summary><span class="sev ${f.severity}">${f.severity}</span> ${htmlEsc(f.ruleId)}: ${htmlEsc(f.title)}</summary>
 <p class="where">${htmlEsc(f.path)}:${f.startLine}</p>
 <p><span class="chip">${htmlEsc(f.status)}</span><span class="chip">confidence ${htmlEsc(f.confidence)}</span>${f.pathContext ? '<span class="chip">test, example or vendored path</span>' : ""}${f.cwe.map((c) => `<span class="chip">${htmlEsc(c)}</span>`).join("")}</p>
 <p><strong>Evidence${f.redacted ? " (redacted)" : ""}</strong></p><pre>${htmlEsc(f.excerpt)}</pre>${f.note ? `\n<p><strong>Note</strong> ${htmlEsc(f.note)}</p>` : ""}
 <dl><dt>Why it matters</dt><dd>${htmlEsc(f.description)}</dd><dt>Fix</dt><dd>${htmlEsc(f.remediation)}</dd><dt>Verify</dt><dd>${htmlEsc(f.verification)}</dd><dt>May be a false positive when</dt><dd>${htmlEsc(f.falsePositives)}</dd></dl>
-<p class="meta">Finding ${i}. Fingerprint <code>${htmlEsc(f.fingerprint)}</code></p>
+<p class="meta">Finding ${i}. Fingerprint <code>${htmlEsc(f.fingerprint)}</code> <button type="button" class="copy" data-copy="${htmlEsc(f.fingerprint)}" hidden>Copy</button></p>
 </details>`;
 }
 
@@ -154,10 +196,10 @@ export function toHtml(r: ScanResult): string {
     if (!g.length) return "";
     return `<h3 class="f-${s}">${SEV_LABEL[s]} (${g.length})</h3>\n${g.map((f) => findingHtml(f, ++n)).join("\n")}`;
   }).join("\n");
-  const rows = r.findings.map((f, i) => `<tr class="f-${f.severity}"><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
+  const rows = r.findings.map((f, i) => `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${SCRIPT_HASH}'">
 <meta name="color-scheme" content="light dark">
 <title>VigilSutra AI audit report - ${htmlEsc(r.project.name)}</title>
 <style>${CSS}</style></head><body><main>
@@ -171,16 +213,18 @@ ${top.length ? `<h2>Top priorities</h2><ol>${top.map((f) => `<li><a href="#f-${h
 <h2>How to read this report</h2>
 <dl>${READING_GUIDE.map(([k, v]) => `<dt>${htmlEsc(k)}</dt><dd>${md(v)}</dd>`).join("")}</dl>
 <h2>All findings</h2>
+${r.findings.length ? `<div id="tools" class="filters" hidden><label>Search <input type="search" id="q" placeholder="rule, path or text"></label><label><input type="checkbox" id="notest"> Hide test and example paths</label><label><input type="checkbox" id="byfile"> Group details by file</label><span id="count" class="meta" aria-live="polite"></span></div>` : ""}
 ${r.findings.length ? `<fieldset class="filters"><legend class="meta">Show severities</legend>${SEV.filter((s) => r.summary.bySeverity[s]).map((s) => `<label><input type="checkbox" id="show-${s}" checked> ${SEV_LABEL[s]} (${r.summary.bySeverity[s]})</label>`).join("")}</fieldset>` : ""}
 ${r.findings.length ? `<div class="tw card"><table><thead><tr><th>#</th><th>Severity</th><th>Rule</th><th>What</th><th>Where</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : "<p>No findings from the implemented rules. This is not proof of security.</p>"}
 <h2>Details</h2>
-${groups || "<p>Nothing to show.</p>"}
+${groups ? `<div id="findings">\n${groups}\n</div>` : "<p>Nothing to show.</p>"}
 <h2>Next steps</h2><ol>${NEXT_STEPS.map((t) => `<li>${md(t)}</li>`).join("")}</ol>
+${r.findings.length ? `<div class="card"><p>Accept what exists today and fail only on new findings:</p><pre>vigilsutra baseline --out .vigilsutra-baseline.json\nvigilsutra audit --baseline .vigilsutra-baseline.json --fail-on high</pre></div>` : ""}
 <h2>Scope and limits</h2>
 <div class="card"><p>Scanned ${r.scope.filesScanned} files. Skipped: ${r.scope.skippedIgnored} ignored, ${r.scope.skippedSymlinks} symlinks (never followed), ${r.scope.skippedTooLarge} too large, ${r.scope.skippedBinary} binary.</p>
 <p><strong>Checked:</strong> ${htmlEsc(r.categoriesAssessed.join(", "))}.</p><p><strong>Not checked:</strong> ${htmlEsc(r.notAssessed.join("; "))}.</p>
 <ul>${r.limitations.map((l) => `<li>${htmlEsc(l)}</li>`).join("")}</ul></div>
 <footer>Created by Vatsal Shah. VigilSutra reports engineering evidence, not certification or legal advice. This file is self-contained and loads nothing from the network.</footer>
-</main></body></html>
+</main><script>${SCRIPT}</script></body></html>
 `;
 }

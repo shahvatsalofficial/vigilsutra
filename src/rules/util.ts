@@ -58,7 +58,7 @@ export function lineRule(file: ScannedFile, re: RegExp, opts: { skipComments?: b
           const here: Hit = { line: i + 1, excerpt: part.text, at: m.index };
           hit ??= here;
           const value = opts.secretGroup === undefined ? undefined : (m[opts.secretGroup] ?? m[0]);
-          if (value !== undefined && !found.has(value)) found.set(value, here);
+          if (value !== undefined && !found.has(value)) found.set(value, Object.assign(here === hit ? { ...here } : here, { value }));
           matched.add(p * 1900 + m.index);
         }
         if (!m[0]) g.lastIndex++;

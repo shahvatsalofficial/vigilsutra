@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Baselines written by 0.9.0 or earlier keep following moved files.
 - `gradle.lockfile` and NuGet `packages.lock.json` are read for the SBOM and advisory matching.
 - The SBOM states component scope where a manifest does, and a dependency graph from npm lockfile versions 2 and 3.
 - Custom rules can be written in YAML, kept as a folder (rule pack), and use `exclude`, `message` and `examples`. Nested repetition is refused, slow patterns fail `rules test`, and a rule over its time budget makes the scan incomplete. SARIF describes custom rules.

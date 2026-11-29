@@ -16,7 +16,7 @@ import { stamp } from "./clock.js";
 import { keepSuppressed, type Suppressed } from "./suppressed.js";
 import { SEVERITY_ORDER, type Finding, type Hit, type Rule, type ScanResult, type ScannedFile, type Severity } from "./types.js";
 
-export const VERSION = "0.9.0";
+export const VERSION = "0.10.0";
 
 /** Per rule, per file. Keeps one noisy file from producing an unbounded report. */
 export const MAX_PER_RULE_PER_FILE = 200;
@@ -85,6 +85,8 @@ const contentKeys = new WeakMap<Finding, string>();
 /** Digest of the secret behind a finding, to group the same value across commits. Never reported. */
 const valueKeys = new WeakMap<Finding, string>();
 export const contentKey = (f: Finding): string | undefined => contentKeys.get(f);
+/** The key as 0.9.0 and earlier wrote it, rule version included, so their baselines still follow moved files. */
+const oldKeys = new WeakMap<Finding, string>();
 
 function fingerprint(rule: Rule, path: string, hit: Hit, occurrence: number, spans: [number, number][]): string {
   const basis = redactAll(hit.excerpt ?? "", spans).replace(/\s+/g, " ").trim();
@@ -137,6 +139,7 @@ function toFinding(rule: Rule, file: { path: string }, hit: Hit, occurrence: num
     ...(testCtx ? { pathContext: "test-or-example" as const } : {})
   };
   contentKeys.set(finding, pathless(rule, hit, occurrence, spans));
+  oldKeys.set(finding, fingerprint(rule, "", hit, occurrence, spans));
   if (hit.value !== undefined) valueKeys.set(finding, sha(`${rule.id}|${hit.value}`));
   return finding;
 }
@@ -409,7 +412,7 @@ export function audit(opts: AuditOptions): ScanResult {
   findings = findings.filter((f) => {
     // Same content at the same path (the rule was revised), or the accepted path no longer exists (the file moved).
     // Each entry covers one finding, so a copy is still reported.
-    const moved = baseline.entries.findIndex((e) => e.key === contentKeys.get(f) && f.path !== "." && !f.path.startsWith("git-history/") && (e.path === f.path || !existsSync(join(root, e.path))));
+    const moved = baseline.entries.findIndex((e) => (e.key === contentKeys.get(f) || e.key === oldKeys.get(f)) && f.path !== "." && !f.path.startsWith("git-history/") && (e.path === f.path || !existsSync(join(root, e.path))));
     const exact = baseline.fingerprints.has(f.fingerprint);
     if (!exact && moved >= 0) baseline.entries.splice(moved, 1);
     if (exact || moved >= 0) {

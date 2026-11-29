@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync, readdirSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -880,6 +880,17 @@ test("the SBOM states scope and the npm dependency graph", () => {
   assert.deepEqual(graph["pkg:npm/a@1.0.0"], ["pkg:npm/b@2.0.0"]);
   assert.deepEqual(graph["pkg:npm/t@1.0.0"], ["pkg:npm/b@1.0.0"]);
   assert.deepEqual(bom.components.map((c) => c.scope), ["required", "required", "excluded", "excluded"]);
+});
+
+test("a baseline key that includes the rule version still follows a moved file", () => {
+  const root = project({ "src/a.js": "eval(userInput);\n" });
+  const file = join(root, "..", `bl-${Date.now()}.json`);
+  const [found] = audit({ root }).findings.filter((f) => f.ruleId === "VS-CODE-001");
+  const rule = ALL_RULES.find((r) => r.id === "VS-CODE-001");
+  const key = createHash("sha256").update(`${rule.id}|${rule.version}||eval(userInput);|0`).digest("hex").slice(0, 32);
+  writeFileSync(file, JSON.stringify({ fingerprints: [found.fingerprint], entries: [{ path: "src/a.js", key }] }));
+  renameSync(join(root, "src/a.js"), join(root, "src/moved.js"));
+  assert.ok(!audit({ root, baselineFile: file }).findings.some((f) => f.ruleId === "VS-CODE-001"));
 });
 
 test("every rule has metadata and unique id", () => {

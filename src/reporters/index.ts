@@ -1,12 +1,14 @@
 import { ALL_RULES } from "../rules/index.js";
 import type { Finding, ScanResult, Severity } from "../types.js";
 import { toHtml, toMarkdown, htmlEsc } from "./rich.js";
-import { toCsv, toJunit } from "./tables.js";
+import { toCodeClimate, toCsv, toGitlab, toJunit } from "./tables.js";
+import { realPath } from "./paths.js";
+import { suppressedOf } from "../suppressed.js";
 
 export { toHtml, toMarkdown, htmlEsc };
 
-export type Format = "text" | "json" | "markdown" | "sarif" | "html" | "csv" | "junit";
-export const FORMATS: Format[] = ["text", "json", "markdown", "sarif", "html", "csv", "junit"];
+export type Format = "text" | "json" | "markdown" | "sarif" | "html" | "csv" | "junit" | "gitlab" | "codeclimate";
+export const FORMATS: Format[] = ["text", "json", "markdown", "sarif", "html", "csv", "junit", "gitlab", "codeclimate"];
 
 const SEV: Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -46,7 +48,11 @@ const RULE_DOCS = "https://github.com/shahvatsalofficial/vigilsutra/blob/main/do
 const anchor = (heading: string): string => heading.toLowerCase().replace(/[^a-z0-9 _-]/g, "").replace(/ /g, "-");
 
 export function toSarif(r: ScanResult): string {
-  const used = new Set(r.findings.map((f) => f.ruleId));
+  // Present only when the scan was asked to keep them: some viewers open alerts for suppressed results.
+  const suppressed = suppressedOf(r);
+  const reasons = new Map(suppressed.map((s) => [s.finding, s.reason]));
+  const all = r.findings.concat(suppressed.map((s) => s.finding));
+  const used = new Set(all.map((f) => f.ruleId));
   const rules = ALL_RULES.filter((x) => used.has(x.id)).map((x) => ({
     id: x.id,
     name: x.title.replace(/[^A-Za-z0-9]+/g, " ").trim().replace(/ (\w)/g, (_m, ch: string) => ch.toUpperCase()),
@@ -57,6 +63,20 @@ export function toSarif(r: ScanResult): string {
     defaultConfiguration: { level: level(x.severity) },
     properties: { tags: ["security", x.category, ...(x.cwe ?? [])], precision: x.confidence, "security-severity": SCORE[x.severity] }
   }));
+  // Rules from a rules file are not in the built-in list; describe them from their findings.
+  for (const f of all) {
+    if (rules.some((x) => x.id === f.ruleId)) continue;
+    rules.push({
+      id: f.ruleId,
+      name: f.ruleId,
+      shortDescription: { text: f.title },
+      fullDescription: { text: f.description },
+      help: { text: `${f.remediation}\nVerify: ${f.verification}` },
+      helpUri: "https://github.com/shahvatsalofficial/vigilsutra#custom-rules",
+      defaultConfiguration: { level: level(f.severity) },
+      properties: { tags: ["security", f.category, ...f.cwe], precision: f.confidence, "security-severity": SCORE[f.severity] }
+    });
+  }
   const sarif = {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
@@ -64,24 +84,24 @@ export function toSarif(r: ScanResult): string {
       {
         tool: { driver: { name: "VigilSutra AI", version: r.tool.version, informationUri: "https://github.com/shahvatsalofficial/vigilsutra", rules } },
         automationDetails: { id: "vigilsutra/" },
-        results: r.findings.map((f: Finding) => {
-          // `git-history/<commit>/<path>` is not a file code scanning can open: report the path and name the commit.
-          const past = /^git-history\/([0-9a-f]+)\/(.+)$/.exec(f.path);
-          const path = past ? past[2] : f.path;
+        results: all.map((f: Finding) => {
+          const { path, commit } = realPath(f.path);
+          const reason = reasons.get(f);
           return {
+          ...(reason ? { suppressions: [{ kind: "external", justification: reason }] } : {}),
           ruleId: f.ruleId,
           level: level(f.severity),
-          message: { text: `${f.title} in ${path}:${f.startLine}${past ? `, Git history commit ${past[1]}` : ""} (${f.status}, confidence ${f.confidence})` },
+          message: { text: `${f.title} in ${path}:${f.startLine}${commit ? `, Git history commit ${commit}` : ""} (${f.status}, confidence ${f.confidence})` },
           locations: [
             {
               physicalLocation: {
                 artifactLocation: { uri: path === "." ? "." : path.split("/").map(encodeURIComponent).join("/"), uriBaseId: "%SRCROOT%" },
-                region: { startLine: f.startLine, endLine: f.endLine }
+                region: { startLine: f.startLine, endLine: f.endLine, snippet: { text: f.excerpt } }
               }
             }
           ],
           partialFingerprints: { "vigilsutra/v1": f.fingerprint },
-          properties: { confidence: f.confidence, status: f.status, severity: f.severity, ...(past ? { historyCommit: past[1] } : {}) }
+          properties: { confidence: f.confidence, status: f.status, severity: f.severity, ...(commit ? { historyCommit: commit } : {}) }
           };
         })
       }
@@ -96,6 +116,10 @@ export function render(r: ScanResult, f: Format, color = false): string {
       return toJson(r);
     case "markdown":
       return toMarkdown(r);
+    case "gitlab":
+      return toGitlab(r);
+    case "codeclimate":
+      return toCodeClimate(r);
     case "csv":
       return toCsv(r);
     case "junit":

@@ -13,6 +13,7 @@ import { propagateTaint } from "./taint.js";
 import { DEFAULT_POLICY, loadPolicy, makeIgnoreMatcher, SECRETS_ONLY, waiverCovers, type Policy } from "./policy.js";
 import { redactSpan, scrubTokens, tidy } from "./redact.js";
 import { stamp } from "./clock.js";
+import { keepSuppressed, type Suppressed } from "./suppressed.js";
 import { SEVERITY_ORDER, type Finding, type Hit, type Rule, type ScanResult, type ScannedFile, type Severity } from "./types.js";
 
 export const VERSION = "0.9.0";
@@ -38,6 +39,8 @@ export interface AuditOptions {
   advisoriesFile?: string;
   /** Skip advisory matching. */
   advisories?: boolean;
+  /** Keep what a baseline, waiver or inline comment hid, for SARIF suppressions. */
+  includeSuppressed?: boolean;
   /** Put the commit author name and subject on history findings. */
   authors?: boolean;
   /** Also read untracked .env files, and say which findings git does not have yet. */
@@ -159,7 +162,7 @@ export interface Baseline {
 }
 
 export function loadBaseline(file: string): Baseline {
-  const data = JSON.parse(readFileSync(file, "utf8")) as { fingerprints?: unknown; entries?: unknown };
+  const data = (JSON.parse(readFileSync(file, "utf8")) ?? {}) as { fingerprints?: unknown; entries?: unknown };
   if (!Array.isArray(data.fingerprints)) throw new Error("baseline file has no fingerprints array");
   const entries = Array.isArray(data.entries) ? (data.entries as { path?: unknown; key?: unknown }[]) : [];
   return {
@@ -285,6 +288,10 @@ export function audit(opts: AuditOptions): ScanResult {
   const rules = ALL_RULES.concat(opts.extraRules ?? []).filter((r) => !disabled.has(r.id));
   if (opts.extraRules?.length) extraNotes.push(`${opts.extraRules.length} custom rule(s) from --rules were applied.`);
   const generated = makeIgnoreMatcher(SECRETS_ONLY);
+  // shortcut: the budget is checked between files, so one catastrophic match cannot be interrupted; move custom rules to a worker with a timeout if that happens.
+  const custom = new Set((opts.extraRules ?? []).map((r) => r.id));
+  const spent = new Map<string, number>();
+  const stopped = new Set<string>();
   const baseline: Baseline = opts.baselineFile ? loadBaseline(opts.baselineFile) : { fingerprints: new Set(), entries: [] };
 
   let findings: Finding[] = [];
@@ -308,13 +315,24 @@ export function audit(opts: AuditOptions): ScanResult {
       } catch {
         applies = false;
       }
-      if (!applies) continue;
+      if (!applies || stopped.has(rule.id)) continue;
       let hits: Hit[] = [];
+      const before = custom.has(rule.id) ? Date.now() : 0;
       try {
         hits = rule.check(file);
       } catch {
         // A faulty rule must never abort the scan; it simply yields no findings.
         continue;
+      }
+      if (before) {
+        const total = (spent.get(rule.id) ?? 0) + Date.now() - before;
+        spent.set(rule.id, total);
+        if (total > 5000) {
+          stopped.add(rule.id);
+          inv.stats.truncated = true;
+          inv.stats.truncatedReason = inv.stats.truncatedReason ?? `custom rule ${rule.id} exceeded its time budget`;
+          extraNotes.push(`Custom rule ${rule.id} used more than 5 seconds and was stopped. Results for it are incomplete.`);
+        }
       }
       raw.push({ rule, hits });
       for (const h of hits) {
@@ -383,6 +401,11 @@ export function audit(opts: AuditOptions): ScanResult {
   const lineMap = new Map(files.map((f) => [f.path, f.lines]));
   let inlineApplied = 0;
   let inlineExpired = 0;
+  const hidden: Suppressed[] = [];
+  const hide = (finding: Finding, reason: string): false => {
+    hidden.push({ finding, reason });
+    return false;
+  };
   findings = findings.filter((f) => {
     // Same content at the same path (the rule was revised), or the accepted path no longer exists (the file moved).
     // Each entry covers one finding, so a copy is still reported.
@@ -391,13 +414,13 @@ export function audit(opts: AuditOptions): ScanResult {
     if (!exact && moved >= 0) baseline.entries.splice(moved, 1);
     if (exact || moved >= 0) {
       suppressed++;
-      return false;
+      return hide(f, "accepted in the baseline");
     }
     const ignore = policy.allowInlineIgnores ? inlineIgnore(f, lineMap.get(f.path)) : undefined;
     if (ignore) {
       if (ignore.until >= today) {
         inlineApplied++;
-        return false;
+        return hide(f, "inline vigilsutra-ignore comment");
       }
       inlineExpired++;
     }
@@ -410,7 +433,7 @@ export function audit(opts: AuditOptions): ScanResult {
       return true;
     }
     waiversApplied++;
-    return false;
+    return hide(f, `waiver by ${waiver.owner} until ${waiver.until}${waiver.reason ? `: ${waiver.reason}` : ""}`);
   });
 
   findings.sort((a, b) => {
@@ -462,7 +485,7 @@ export function audit(opts: AuditOptions): ScanResult {
   inv.stats.policy = { source: policy.source ?? "built-in defaults", userIgnorePatterns: policy.userIgnores ?? 0, disabledRules: [...policy.disableRules], limitsOverridden };
   if (capped > 0) inv.stats.cappedFindings = capped;
 
-  return {
+  const result: ScanResult = {
     schemaVersion: "1.0",
     tool: { name: "vigilsutra", version: VERSION, rulesVersion: RULES_VERSION },
     generatedAt: stamp(),
@@ -482,6 +505,8 @@ export function audit(opts: AuditOptions): ScanResult {
     limitations,
     findings
   };
+  if (opts.includeSuppressed) keepSuppressed(result, hidden);
+  return result;
 }
 
 export function exceeds(result: ScanResult, failOn: Severity): boolean {

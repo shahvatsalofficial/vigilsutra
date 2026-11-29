@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { stamp } from "./clock.js";
 
 export interface Component {
-  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem";
+  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven";
   name: string;
   version: string;
   path: string;
@@ -28,9 +28,9 @@ function readText(root: string, rel: string): string | null {
   }
 }
 
-const MANIFESTS = new Set(["package-lock.json", "npm-shrinkwrap.json", "requirements.txt", "yarn.lock", "pnpm-lock.yaml", "go.mod", "Cargo.lock", "poetry.lock", "composer.lock", "Gemfile.lock", "Pipfile.lock", "uv.lock"]);
+const MANIFESTS = new Set(["package-lock.json", "npm-shrinkwrap.json", "requirements.txt", "yarn.lock", "pnpm-lock.yaml", "go.mod", "Cargo.lock", "poetry.lock", "composer.lock", "Gemfile.lock", "Pipfile.lock", "uv.lock", "pom.xml"]);
 /** Dependency files this version recognises but cannot read. */
-const UNREAD = new Set(["pom.xml", "build.gradle", "build.gradle.kts", "gradle.lockfile", "packages.lock.json", "Package.resolved", "pubspec.lock", "mix.lock", "bun.lockb", "bun.lock", "conda-lock.yml"]);
+const UNREAD = new Set(["build.gradle", "build.gradle.kts", "gradle.lockfile", "packages.lock.json", "Package.resolved", "pubspec.lock", "mix.lock", "bun.lockb", "bun.lock", "conda-lock.yml"]);
 
 export const unreadManifests = (root: string, skip: (rel: string) => boolean = () => false): string[] => findManifests(root, skip, UNREAD);
 const SKIP_DIRS = new Set([".angular", ".git", "node_modules", "dist", "build", "out", "vendor", ".venv", "venv", "__pycache__", "coverage", ".next", "target", "vigilsutra-report"]);
@@ -59,6 +59,25 @@ interface V1Dependency {
 }
 
 /** Resolved components from lockfiles and pinned manifests. Ranges are skipped. Lockfiles are read even when the scan ignores them. */
+/** Direct dependencies of a pom.xml whose version is written out or is a property of the same file. */
+function mavenComponents(xml: string): { name: string; version: string }[] {
+  // Drop comments, including one that is never closed.
+  const text = xml
+    .split("<!--")
+    .map((part, i) => (i === 0 ? part : part.includes("-->") ? part.slice(part.indexOf("-->") + 3) : ""))
+    .join("");
+  const properties = new Map<string, string>();
+  for (const block of text.match(/<properties>[\s\S]*?<\/properties>/g) ?? []) {
+    for (const m of block.matchAll(/<([\w.-]+)>\s*([^<]*?)\s*<\/\1>/g)) properties.set(m[1], m[2]);
+  }
+  const field = (block: string, name: string): string => new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`).exec(block)?.[1] ?? "";
+  return [...text.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)].flatMap(([, block]) => {
+    const group = field(block, "groupId"), artifact = field(block, "artifactId");
+    const version = field(block, "version").replace(/^\$\{([\w.-]+)\}$/, (whole, key: string) => properties.get(key) ?? whole);
+    return group && artifact && /^\d/.test(version) ? [{ name: `${group}:${artifact}`, version }] : [];
+  });
+}
+
 export function readComponents(root: string, skip: (rel: string) => boolean = () => false): Component[] {
   const out: Component[] = [];
   const seen = new Set<string>();
@@ -112,6 +131,8 @@ export function readComponents(root: string, skip: (rel: string) => boolean = ()
         const m = /^\s{2}['"]?\/?(@?[^@\s'"]+)@(\d[^:(/'"]*)/.exec(line);
         if (m) add({ ecosystem: "npm", name: m[1], version: m[2], path });
       }
+    } else if (file === "pom.xml") {
+      for (const c of mavenComponents(text)) add({ ecosystem: "maven", ...c, path });
     } else if (file === "Pipfile.lock") {
       try {
         const json = JSON.parse(text) as Record<string, Record<string, { version?: unknown }>>;
@@ -218,5 +239,5 @@ function purl(c: Component): string {
   // The purl type and PEP 503 treat runs of `-`, `_` and `.` in PyPI names as one hyphen.
   if (c.ecosystem === "pypi") return `pkg:pypi/${c.name.toLowerCase().replace(/[-_.]+/g, "-")}@${c.version}`;
   if (c.ecosystem === "golang") return `pkg:golang/${c.name}@v${c.version}`;
-  return `pkg:${c.ecosystem}/${c.name}@${c.version}`;
+  return `pkg:${c.ecosystem}/${c.name.replace(":", "/")}@${c.version}`;
 }

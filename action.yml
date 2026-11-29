@@ -13,6 +13,10 @@ inputs:
     description: Read git objects for removed secrets (true or false)
     required: false
     default: "true"
+  upload:
+    description: Upload vigilsutra.sarif to code scanning (true or false). The job needs security-events write permission
+    required: false
+    default: "false"
 outputs:
   total:
     description: Number of findings
@@ -29,7 +33,7 @@ runs:
     - name: Install VigilSutra
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: npm ci
+      run: node -e 'if (Number(process.versions.node.split(".")[0]) < 20) { console.error("VigilSutra needs Node 20 or newer; add actions/setup-node before this step"); process.exit(1) }' && npm ci
     - name: Audit
       id: audit
       shell: bash
@@ -68,3 +72,9 @@ runs:
           node -e 'const s = require(process.argv[1]).summary; console.log(`total=${s.total}\ncritical=${s.bySeverity.critical}\nhigh=${s.bySeverity.high}`)' "$reports/results.json" >>"$GITHUB_OUTPUT"
         fi
         exit "$status"
+    - name: Upload to code scanning
+      # Runs after a failed gate too, so the findings that failed it are visible.
+      if: ${{ always() && inputs.upload == 'true' && hashFiles('vigilsutra.sarif') != '' }}
+      uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      with:
+        sarif_file: vigilsutra.sarif

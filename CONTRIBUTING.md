@@ -23,6 +23,16 @@ npm run audit:self
 
 See [docs/rule-authoring.md](docs/rule-authoring.md) for writing a rule.
 
+## Command-line checklist
+
+For every new flag or command:
+
+- it appears in `--help`, `site/pages/08-cli.md` and the examples of `help <command>`;
+- a mistake gives a message that names the problem and what to do, with a test;
+- exit codes keep their meaning: 0, 1 findings, 2 usage, 3 incomplete, 4 internal;
+- output stays clean in pipes: no colour or progress without a terminal;
+- the man page is regenerated: `node docs/gen-man.mjs > docs/vigilsutra.1`.
+
 ## Pull requests
 
 Keep changes focused, describe the behaviour change and list tests you ran. By contributing you agree your work is licensed under Apache-2.0.

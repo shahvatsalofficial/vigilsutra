@@ -21,6 +21,8 @@ steps:
 This repository also ships `action.yml`. After a release tag exists, a job can call `uses: shahvatsalofficial/vigilsutra@v0.9.0` instead of `npx`. The action runs `npm ci` inside the action directory, then writes `vigilsutra.sarif`.
 
 - In the Action, pull request and merge queue runs read `.vigilsutra.yml` from the base commit, so ignores, disabled rules and waivers added by the pull request have no effect until merged. If the base commit cannot be read, built-in defaults apply. Check out with `fetch-depth: 0` or keep the checkout credentials so the base commit can be fetched. Elsewhere, save the base copy and pass it: `git show origin/main:.vigilsutra.yml > /tmp/policy.yml`, then `--policy /tmp/policy.yml`.
+- The Action can upload the result itself: set `with: { upload: "true" }` and give the job `security-events: write`. It uploads even when the gate fails. It needs Node 20 or newer on the runner.
+- GitLab: `vigilsutra audit . --format gitlab --out gl-sast-report.json --no-report` and declare it under `artifacts:reports:sast`; `--format codeclimate` feeds `codequality`. Neither file is checked against GitLab's schema by this project.
 - Use `--since <base-sha>` on a pull request when you want the gate to look at the change, not the whole tree. That mode does not read older history.
 - Use `--baseline .vigilsutra-baseline.json` to fail only on new fingerprints.
 - Use `--no-history` when the job should not read `.git/objects`.

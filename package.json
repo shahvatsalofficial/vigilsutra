@@ -42,6 +42,7 @@
   "bin": {
     "vigilsutra": "dist/cli.js"
   },
+  "man": "docs/vigilsutra.1",
   "files": [
     "dist",
     "agents",

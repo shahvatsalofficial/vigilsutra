@@ -72,7 +72,7 @@ test("--staged honours ignore patterns and the size limit", () => {
 
 test("an incomplete scan cannot pass --fail-on", () => {
   const root = project({ "a.js": "1", "b.js": "2", ".vigilsutra.yml": "\uFEFFmaxFiles: 1\n" });
-  assert.equal(cli(["audit", root, "--no-report", "--fail-on", "high"]).status, 2);
+  assert.equal(cli(["audit", root, "--no-report", "--fail-on", "high"]).status, 3);
   assert.equal(cli(["audit", root, "--no-report"]).status, 0);
 });
 
@@ -104,7 +104,7 @@ test("the action reads the policy from the base commit", { skip: process.platfor
   const base = git("rev-parse", "HEAD");
   writeFileSync(join(root, "a.js"), `const t = "${GH}";`);
   writeFileSync(join(root, ".vigilsutra.yml"), "ignore:\n  - a.js\n");
-  const script = readFileSync("action.yml", "utf8").replace(/\r/g, "").split("      run: |\n")[1].replace(/^ {8}/gm, "");
+  const script = readFileSync("action.yml", "utf8").replace(/\r/g, "").split("      run: |\n")[1].split("\n    - name:")[0].replace(/^ {8}/gm, "");
   const outputs = join(root, "..", "out.txt");
   const run = (VS_BASE) => spawnSync(process.env.VS_BASH || "bash", ["-c", script], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_ACTION_PATH: resolve("."), VS_PATH: ".", VS_FAIL: "high", VS_HISTORY: "false", VS_BASE, GITHUB_OUTPUT: outputs } });
   assert.equal(run("").status, 0);
@@ -288,7 +288,7 @@ test("docs, rule counts and help match the code", () => {
   assert.ok(read("README.md").includes(`the ${ALL_RULES.length} implemented rules`), "README rule count");
   assert.ok(read("site/diagrams.mjs").includes(`"${ALL_RULES.length} rules per file"`), "site diagram rule count");
   const help = cli(["--help"]).stdout;
-  for (const command of ["waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  for (const command of ["advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
 });
 
 test("completion scripts list the commands and options", () => {
@@ -297,7 +297,7 @@ test("completion scripts list the commands and options", () => {
     assert.equal(r.status, 0, shell);
     assert.match(r.stdout, /audit .*--fail-on/);
   }
-  assert.equal(cli(["completion", "fish"]).status, 2);
+  assert.equal(cli(["completion", "tcsh"]).status, 2);
 });
 
 test("custom rules apply only with --rules, redact secrets and test their examples", () => {
@@ -519,14 +519,14 @@ test("nested lockfiles give advisory findings with their paths, and unread files
     "services/api/package-lock.json": JSON.stringify({ packages: { "node_modules/lodash": { version: "4.17.15" } } }),
     "services/py/Pipfile.lock": JSON.stringify({ default: { django: { version: "==2.0.0" } } }),
     "services/uv/uv.lock": '[[package]]\nname = "flask"\nversion = "1.0.0"\n',
-    "java/pom.xml": "<project/>"
+    "java/build.gradle": "plugins {}"
   });
   const r = audit({ root });
   const paths = new Set(r.findings.filter((f) => f.ruleId === "VS-SUPPLY-004").map((f) => f.path));
   assert.ok(paths.has("services/api/package-lock.json") && paths.has("services/py/Pipfile.lock"), [...paths].join());
   const bom = cycloneDx(readComponents(root), "0");
   for (const p of ["pkg:npm/lodash@4.17.15", "pkg:pypi/django@2.0.0", "pkg:pypi/flask@1.0.0"]) assert.ok(bom.includes(p), p);
-  assert.ok(r.limitations.some((l) => l.includes("not read") && l.includes("java/pom.xml")));
+  assert.ok(r.limitations.some((l) => l.includes("not read") && l.includes("java/build.gradle")));
 });
 
 test("a secret far along a minified line shows its key name, redacted", () => {
@@ -732,6 +732,127 @@ test("the HTML report has search controls that stay hidden without the script", 
   assert.match(html, /<div id="tools" class="filters" hidden>/);
   assert.match(html, /data-path="tests\/a\.js" data-test="1"/);
   assert.match(html, /data-copy="[0-9a-f]{32}"/);
+});
+
+test("GitLab and Code Climate reports use real paths and carry no secrets", () => {
+  const r = scan({ "a.js": `const t = "${GH}"; eval(x)` });
+  const gl = JSON.parse(render(r, "gitlab"));
+  assert.equal(gl.scan.type, "sast");
+  assert.equal(gl.vulnerabilities.length, r.findings.length);
+  assert.ok(gl.vulnerabilities.every((v) => v.id && v.severity && v.location.file && v.identifiers[0].value));
+  const cc = JSON.parse(render(r, "codeclimate"));
+  assert.ok(cc.every((i) => i.type === "issue" && i.location.lines.begin >= 1 && ["blocker", "critical", "major", "minor", "info"].includes(i.severity)));
+  for (const format of ["gitlab", "codeclimate", "sarif"]) assert.ok(!render(r, format).includes(GH), format);
+});
+
+test("suppressed results appear in SARIF only on request", () => {
+  const root = project({ "a.js": "eval(x)", ".vigilsutra.yml": "waivers:\n  - VS-CODE-001|a.js|ada|2099-01-01|reviewed\n" });
+  const results = (opts) => JSON.parse(render(audit({ root, ...opts }), "sarif")).runs[0].results.filter((x) => x.ruleId === "VS-CODE-001");
+  assert.equal(results({}).length, 0);
+  assert.match(results({ includeSuppressed: true })[0].suppressions[0].justification, /waiver by ada.*reviewed/);
+  assert.ok(!("suppressed" in audit({ root, includeSuppressed: true })));
+});
+
+test("every error message names the problem and exits 2", () => {
+  const root = project({ "a.js": "1", "bad.yml": "nope: 1\n", "bad.json": "{" });
+  const cases = [
+    [["nope"], /unknown command "nope"/], [["audit", root, "--bogus"], /unknown option "--bogus"/], [["audit", root, "--out"], /--out needs a value/],
+    [["audit", root, "--no-report=1"], /does not take a value/], [["audit", join(root, "x")], /not a directory/], [["audit", root, "--format", "pdf"], /unknown format "pdf"/],
+    [["audit", root, "--fail-on", "x"], /--fail-on must be one of/], [["audit", root, "--policy", join(root, "bad.yml")], /unknown key "nope"/],
+    [["audit", root, "--baseline", join(root, "bad.json"), "--no-report"], /JSON/i], [["baseline", root], /needs --out/], [["verify", root], /needs --previous/],
+    [["explain", "VS-X"], /unknown rule/], [["completion"], /usage: vigilsutra completion/], [["rules", "x"], /usage: vigilsutra rules/],
+    [["adapters", "x"], /usage: vigilsutra adapters/], [["audit", root, "--staged", "--since", "HEAD"], /either --staged or --since/]
+  ];
+  for (const [args, message] of cases) {
+    const r = cli(args);
+    assert.equal(r.status, 2, `${args.join(" ")}: ${r.stderr}`);
+    assert.match(r.stderr, message, args.join(" "));
+    assert.doesNotMatch(r.stderr, /\n\s+at /);
+  }
+});
+
+test("malformed input files are usage errors", () => {
+  const root = project({ "a.js": "1", "null.json": "null", "items.json": '{"findings":[null]}', "rules.json": '{"rules":[null]}' });
+  for (const args of [["verify", root, "--previous", join(root, "null.json")], ["verify", root, "--previous", join(root, "items.json")], ["rules", "test", join(root, "null.json")], ["rules", "test", join(root, "rules.json")]])
+    assert.equal(cli(args).status, 2, args.join(" "));
+});
+
+test("quiet, verbose, debug, colour, next step and per-command help", () => {
+  const root = project({ "a.js": "eval(x)" });
+  const run = (args, env = {}) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, NO_COLOR: "", FORCE_COLOR: "", ...env } });
+  assert.match(run(["audit", root, "--no-report"]).stdout, /Next step: VS-CODE-001 at a\.js:1\./);
+  const quiet = run(["audit", root, "--quiet"]);
+  assert.equal(quiet.stdout.trim().split("\n").length, 1);
+  assert.equal(run(["audit", root, "--quiet", "--no-report"]).stderr, "");
+  assert.match(run(["audit", root, "--no-report", "--verbose"]).stderr, /Scanned 1 files in .* s\.[\s\S]*note: /);
+  const debug = run(["audit", root, "--no-report", "--debug"]).stderr;
+  assert.match(debug, /^debug: \{"version"/m);
+  assert.ok(!debug.includes("a.js") && !debug.includes(root));
+  assert.match(run(["audit", root, "--no-report"], { FORCE_COLOR: "1" }).stdout, /\x1b\[/);
+  assert.doesNotMatch(run(["audit", root, "--no-report"], { FORCE_COLOR: "1", NO_COLOR: "1" }).stdout, /\x1b\[/);
+  for (const args of [["help", "baseline"], ["baseline", "--help"]]) assert.match(run(args).stdout, /--prune[\s\S]*Examples:\n  vigilsutra baseline/);
+  assert.doesNotMatch(run(["help", "baseline"]).stdout, /--previous/);
+  assert.match(run([]).stdout, /Usage: vigilsutra/, "without a terminal, bare invocation prints help");
+  assert.match(run(["completion", "fish"]).stdout, /complete -c vigilsutra -l fail-on/);
+});
+
+test("the man page matches the help text and the first run is quick", () => {
+  const generated = spawnSync(process.execPath, ["docs/gen-man.mjs"], { encoding: "utf8" }).stdout.replace(/\r/g, "");
+  assert.equal(readFileSync("docs/vigilsutra.1", "utf8").replace(/\r/g, ""), generated, "run: node docs/gen-man.mjs > docs/vigilsutra.1");
+  const started = Date.now();
+  assert.equal(cli(["audit", resolve("examples/intentionally-insecure"), "--no-report", "--no-policy"]).status, 0);
+  assert.ok(Date.now() - started < 60000, "first findings in under a minute");
+});
+
+test("YAML rule packs with exclude, message and examples; SARIF describes them", () => {
+  const rule = (n, extra = "") => `id: VS-CUSTOM-00${n}\ntitle: Banned call ${n}\nseverity: high\npattern: 'banned${n}\\('  # call\nexclude: 'allowed'\nmessage: Do not call it.\nfiles: [src/**]\nexamples:\n  bad:\n    - 'banned${n}()'\n  good:\n    - 'banned${n}() // allowed'\n${extra}`;
+  const root = project({ "pack/a.yml": rule(1), "pack/b.yaml": `rules:\n  - ${rule(2).trim().replace(/\n/g, "\n    ")}\n`, "src/x.js": "banned1(); \nbanned2()\nbanned1() // allowed\n", "bad.yml": rule(3, "typo: 1\n") });
+  const pack = join(root, "pack");
+  assert.equal(cli(["rules", "test", pack]).status, 0, cli(["rules", "test", pack]).stdout + cli(["rules", "test", pack]).stderr);
+  const r = cli(["audit", root, "--rules", pack, "--no-report", "--format", "sarif"]);
+  const run = JSON.parse(r.stdout).runs[0];
+  const mine = run.results.filter((x) => x.ruleId.startsWith("VS-CUSTOM"));
+  assert.deepEqual(mine.map((x) => `${x.ruleId}:${x.locations[0].physicalLocation.region.startLine}`).sort(), ["VS-CUSTOM-001:1", "VS-CUSTOM-002:2"]);
+  assert.equal(run.tool.driver.rules.find((x) => x.id === "VS-CUSTOM-001").fullDescription.text, "Do not call it.");
+  assert.match(cli(["rules", "test", join(root, "bad.yml")]).stderr, /unknown key "typo"/);
+});
+
+test("unsafe patterns and unsupported YAML are refused", () => {
+  const root = project({
+    "slow.yml": "id: VS-CUSTOM-001\ntitle: t\nseverity: low\npattern: '(a+)+$'\n",
+    "anchor.yml": "id: &x VS-CUSTOM-001\n",
+    "tabs.yml": "id: VS-CUSTOM-001\n\ttitle: t\n",
+    "dup.yml": "id: VS-CUSTOM-001\nid: VS-CUSTOM-002\n"
+  });
+  for (const [file, message] of [["slow.yml", /nests one repetition/], ["anchor.yml", /unsupported YAML/], ["tabs.yml", /tabs/], ["dup.yml", /duplicate key/]]) {
+    const r = cli(["rules", "test", join(root, file)]);
+    assert.equal(r.status, 2, file);
+    assert.match(r.stderr, message, file);
+  }
+});
+
+test("pom.xml dependencies are read, with properties resolved", () => {
+  const root = project({ "pom.xml": "<project><properties><log4j.version>2.14.1</log4j.version></properties><dependencies><!-- <dependency><groupId>x</groupId><artifactId>y</artifactId><version>9</version></dependency> --><dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>${log4j.version}</version></dependency><dependency><groupId>a</groupId><artifactId>managed</artifactId></dependency></dependencies><!-- <dependency><groupId>x</groupId><artifactId>open</artifactId><version>1</version></dependency></project>" });
+  assert.deepEqual(readComponents(root).map((c) => `${c.name}@${c.version}`), ["org.apache.logging.log4j:log4j-core@2.14.1"]);
+  assert.ok(cycloneDx(readComponents(root), "0").includes('"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"'));
+});
+
+test("a snapshot's age is reported, and one obtained outside the tool can be verified", async () => {
+  const { generateKeyPairSync, sign } = await import("node:crypto");
+  const body = JSON.stringify({ generated: "2000-01-01", packages: { "npm\u0000left-pad": [{ id: "T-1", introduced: "0", severity: "high" }] } });
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const root = project({ "db.json": body, "a.js": "1", "pub.pem": publicKey.export({ type: "spki", format: "pem" }) });
+  const db = join(root, "db.json");
+  writeFileSync(join(root, "db.sig"), sign(null, Buffer.from(body), privateKey));
+  const sha = createHash("sha256").update(body).digest("hex");
+  assert.equal(cli(["advisories", "verify", db, "--sha256", sha]).status, 0);
+  assert.equal(cli(["advisories", "verify", db, "--signature", join(root, "db.sig"), "--public-key", join(root, "pub.pem")]).status, 0);
+  assert.match(cli(["advisories", "verify", db, "--sha256", "0".repeat(64)]).stderr, /does not match/);
+  assert.equal(cli(["advisories", "verify", db]).status, 2);
+  writeFileSync(db, body + " ");
+  assert.match(cli(["advisories", "verify", db, "--signature", join(root, "db.sig"), "--public-key", join(root, "pub.pem")]).stderr, /signature does not match/);
+  assert.match(cli(["advisories", "status", db]).stdout, /2000-01-01 \(\d+ day\(s\) old\)/);
+  assert.ok(audit({ root, advisoriesFile: db }).limitations.some((l) => l.includes("STALE")));
 });
 
 test("every rule has metadata and unique id", () => {

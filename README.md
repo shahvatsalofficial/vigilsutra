@@ -227,6 +227,10 @@ Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `
 
 `--theme auto|light|dark|mix`, or `report.theme: dark` in `.vigilsutra.yml`, sets the colours. Large reports show details for the 50 most severe findings; `results.json` holds all of them.
 
+## Limits at a glance
+
+[docs/limits.md](docs/limits.md) lists what VigilSutra does not detect.
+
 ## Privacy
 
 Nothing is sent anywhere. Check it on your machine with `vigilsutra doctor --prove-offline .`; [PRIVACY.md](PRIVACY.md) lists what is read and written.

@@ -33,3 +33,6 @@ vigilsutra publish-check --archive dist/example-1.0.0-py3-none-any.whl
 vigilsutra publish-check --archive dist/example-1.0.0.tar.gz
 ```
 
+## Cadence and changelog
+
+There is no fixed schedule: a release follows when a set of changes is ready. Every release has a changelog section. Changes that alter results (new or revised rules, changed exit codes or output) are listed under "Read before upgrading".

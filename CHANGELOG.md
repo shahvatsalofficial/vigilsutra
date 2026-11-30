@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Project documents: a generated page of what is not detected, supported versions and disclosure, CODEOWNERS, issue templates for false positives and misses, and a first pull request guide.
 - New rule `VS-IAC-013`: Cloudflare zones with TLS off, flexible, or below 1.2. Rules version `1.17.0`, 109 rules.
 - `--stable-only` keeps beta rules from failing `--fail-on`; they are still reported.
 - HTML report: severity ring, files with the most findings, category filter, grouping by file, rule or category, copy locations, and a `report.theme` policy key. Large reports show the most severe findings and point to `results.json`.

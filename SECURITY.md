@@ -11,7 +11,14 @@ Expect an acknowledgement within 7 days and a confirm-or-reject within 14. This 
 
 ## Supported versions
 
-Only the latest `0.x` release receives fixes.
+| Version | Fixes |
+| --- | --- |
+| Latest `0.x` release | Yes |
+| Older releases | No. Upgrade to the latest |
+
+## Disclosure
+
+Please keep a report private until a fixed release is out. The fix is then described in the changelog and in [docs/security-advisories.md](docs/security-advisories.md).
 
 ## Scope
 

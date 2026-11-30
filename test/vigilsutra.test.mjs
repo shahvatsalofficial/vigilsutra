@@ -1322,6 +1322,12 @@ test("each cloud provider has a vulnerable and a clean Terraform case", () => {
   }
 });
 
+test("the limits page matches the scanner", () => {
+  const made = spawnSync(process.execPath, ["docs/gen-limits.mjs"], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  assert.equal(readFileSync("docs/limits.md", "utf8").replace(/\r\n/g, "\n"), made.stdout, "run: node docs/gen-limits.mjs > docs/limits.md");
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

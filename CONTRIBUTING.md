@@ -36,3 +36,10 @@ For every new flag or command:
 ## Pull requests
 
 Keep changes focused, describe the behaviour change and list tests you ran. By contributing you agree your work is licensed under Apache-2.0.
+
+## Your first pull request
+
+1. `git clone`, `npm ci`, `npm test`.
+2. Pick an issue labelled `good-first-issue`, or a false positive you have seen.
+3. For a rule change, add a made-up unsafe case and a safe case in `test/vigilsutra.test.mjs`.
+4. Run `npm test` and `npm run audit:self`, then open the pull request.

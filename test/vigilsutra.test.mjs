@@ -1306,6 +1306,22 @@ test("--stable-only leaves beta rules out of the gate", () => {
   assert.equal(cli(["audit", root, "--fail-on", "medium", "--stable-only", "--no-report", "--no-history"]).status, 0);
 });
 
+test("each cloud provider has a vulnerable and a clean Terraform case", () => {
+  // provider, rule, unsafe, safe
+  const cases = [
+    ["aws", "VS-IAC-007", 'resource "aws_db_instance" "d" {\n  storage_encrypted = false\n}', 'resource "aws_db_instance" "d" {\n  storage_encrypted = true\n}'],
+    ["azure", "VS-IAC-007", 'resource "azurerm_storage_account" "s" {\n  https_traffic_only_enabled = false\n}', 'resource "azurerm_storage_account" "s" {\n  https_traffic_only_enabled = true\n}'],
+    ["gcp", "VS-IAC-005", 'resource "google_storage_bucket_iam_member" "m" {\n  member = "allUsers"\n}', 'resource "google_storage_bucket_iam_member" "m" {\n  member = "serviceAccount:a@b.iam.gserviceaccount.com"\n}'],
+    ["cloudflare", "VS-IAC-013", 'resource "cloudflare_zone_setting" "t" {\n  setting_id = "min_tls_version"\n  value = "1.0"\n}', 'resource "cloudflare_zone_setting" "t" {\n  setting_id = "min_tls_version"\n  value = "1.3"\n}'],
+    ["digitalocean", "VS-IAC-001", 'resource "digitalocean_firewall" "f" {\n  inbound_rule {\n    port_range = "22"\n    source_addresses = ["0.0.0.0/0"]\n  }\n}', 'resource "digitalocean_firewall" "f" {\n  inbound_rule {\n    port_range = "22"\n    source_addresses = ["10.0.0.0/8"]\n  }\n}']
+  ];
+  const ids = (text) => audit({ root: project({ "m.tf": text + "\n" }), advisories: false, history: false }).findings.map((f) => f.ruleId);
+  for (const [provider, rule, bad, good] of cases) {
+    assert.ok(ids(bad).includes(rule), `${provider}: ${rule} not reported`);
+    assert.ok(!ids(good).includes(rule), `${provider}: ${rule} reported on the safe case`);
+  }
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {
@@ -1317,6 +1333,7 @@ test("every rule has metadata and unique id", () => {
 });
 
 const PAIRS = [
+  ["VS-IAC-013", { "m.tf": 'resource "cloudflare_zone_settings_override" "z" {\n  settings {\n    ssl = "flexible"\n  }\n}' }, { "m.tf": 'resource "cloudflare_zone_settings_override" "z" {\n  settings {\n    ssl = "strict"\n    min_tls_version = "1.2"\n  }\n}' }],
   ...[
     ["015", "sk-" + "proj-" + "aB3".repeat(20)],
     ["016", "sk-" + "ant-api03-" + "aB3".repeat(20)],

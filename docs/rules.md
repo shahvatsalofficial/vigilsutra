@@ -1,4 +1,4 @@
-# Rules (version 1.16.0)
+# Rules (version 1.17.0)
 
 Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`. CWE ids are orientation only; no standards control mapping is asserted (mapping unverified).
 
@@ -75,6 +75,7 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-DB-005 | Database uses a default or trivial password | high | high | potential | beta | InfraGuard | CWE-1392, CWE-521 |
 | VS-DB-006 | Data access rules allow everyone | high | medium | potential | beta | InfraGuard | CWE-284, CWE-862 |
 | VS-DB-007 | SQL grant of every privilege to everyone | high | high | potential | beta | InfraGuard | CWE-269, CWE-732 |
+| VS-IAC-013 | Cloudflare zone allows weak or no encryption | medium | high | potential | beta | InfraGuard | CWE-319, CWE-326 |
 | VS-IAC-007 | Encryption switched off | medium | high | potential | beta | InfraGuard | CWE-311 |
 | VS-IAC-008 | Audit logging, backup or deletion protection switched off | low | high | potential | beta | InfraGuard | CWE-778 |
 | VS-IAC-009 | Instance metadata service version 1 allowed | medium | high | potential | beta | InfraGuard | CWE-918 |
@@ -837,6 +838,17 @@ A migration grants all privileges to `PUBLIC`, or on every database to an accoun
 - **Maturity:** beta
 - **Reference:** https://cwe.mitre.org/data/definitions/269.html
 - **Reference:** https://cwe.mitre.org/data/definitions/732.html
+
+### VS-IAC-013: Cloudflare zone allows weak or no encryption
+
+A Cloudflare setting turns TLS off, leaves the connection to the origin unverified or unencrypted, or accepts TLS 1.0 or 1.1.
+
+- **Fix:** Use `ssl = "strict"` and a minimum TLS version of 1.2.
+- **Verify:** The zone shows Full (strict) and TLS 1.2 or later.
+- **False positives:** A zone that serves only a static redirect.
+- **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/319.html
+- **Reference:** https://cwe.mitre.org/data/definitions/326.html
 
 ### VS-IAC-007: Encryption switched off
 

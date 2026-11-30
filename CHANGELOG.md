@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New rule `VS-IAC-013`: Cloudflare zones with TLS off, flexible, or below 1.2. Rules version `1.17.0`, 109 rules.
 - `--stable-only` keeps beta rules from failing `--fail-on`; they are still reported.
 - HTML report: severity ring, files with the most findings, category filter, grouping by file, rule or category, copy locations, and a `report.theme` policy key. Large reports show the most severe findings and point to `results.json`.
 - Security: reports, `--out`, `baseline --out`, `fix --apply` and `adapters install` refuse to write through a symlink or junction inside the project, which a hostile repository could use to overwrite files elsewhere.

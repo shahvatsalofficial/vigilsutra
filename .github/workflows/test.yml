@@ -65,8 +65,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/out"
           cp -r examples/intentionally-insecure/. "$RUNNER_TEMP/project/"
-          chmod -R a+rwX "$RUNNER_TEMP/project" "$RUNNER_TEMP/out"
-          run() { docker run --rm --network none -v "$RUNNER_TEMP/project:/scan" -v "$RUNNER_TEMP/out:/out" vigilsutra:ci "$@"; }
+          # Reports are readable by their owner only, so the container runs as the user who reads them.
+          run() { docker run --rm --network none --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/project:/scan" -v "$RUNNER_TEMP/out:/out" vigilsutra:ci "$@"; }
           run init /scan
           test -s "$RUNNER_TEMP/project/.vigilsutra.yml"
           run adapters list

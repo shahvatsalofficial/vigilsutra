@@ -228,10 +228,10 @@ Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `
 ```bash
 docker build -t vigilsutra .
 mkdir -p out
-docker run --rm --network none -v "$PWD:/scan:ro" -v "$PWD/out:/out" vigilsutra audit /scan
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/scan:ro" -v "$PWD/out:/out" vigilsutra audit /scan
 ```
 
-Reports appear in `out/vigilsutra-report/`. The container runs as user 1000, which must be able to write `out`. The image is built locally; none is published to a registry.
+Reports appear in `out/vigilsutra-report/` and only their owner can read them, so `--user` runs the container as you. Without it the container runs as user 1000. The image is built locally; none is published to a registry.
 
 ## CI example
 

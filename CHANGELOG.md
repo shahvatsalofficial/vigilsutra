@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New database rules `VS-DB-003` to `VS-DB-007` (listening everywhere, TLS off, default passwords, open data rules, grants to everyone) with a matrix in `docs/databases.md`.
+- New cloud rules `VS-IAC-007` to `VS-IAC-012` (encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins).
+- `VS-DB-002`, `VS-IAC-002`, `VS-IAC-004` and `VS-IAC-006` cover more engines, Ansible, Pulumi, CDK and ARM templates. Rules version `1.14.0`, 91 rules.
 - The bundled advisory snapshot (2026-11-29) now also covers Cargo, Composer, RubyGems, Maven and NuGet, so scans of those projects report new findings.
 - Withdrawn advisories are left out of the snapshot.
 - Worded versions such as `1.0.0.rc1` and `4.1.0.Final` compare correctly.

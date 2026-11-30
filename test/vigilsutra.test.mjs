@@ -952,6 +952,52 @@ test("the snapshot builder leaves out withdrawn advisories", () => {
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, "advisories/db.json"), "utf8")).packages), ["nuget\0kept"]);
 });
 
+test("each database engine family has a vulnerable and a clean case", () => {
+  // engine, rule, file, unsafe line, safe line
+  const families = [
+    ["postgresql", "VS-DB-003", "postgresql.conf", "listen_addresses = '*'", "listen_addresses = 'localhost'"],
+    ["mysql", "VS-DB-003", "my.cnf", "bind-address = 0.0.0.0", "bind-address = 127.0.0.1"],
+    ["sqlserver", "VS-DB-004", "a.config", "Server=db;Database=x;TrustServerCertificate=True", "Server=db;Database=x;Encrypt=True"],
+    ["oracle", "VS-DB-005", "o.env", "ORACLE_PASSWORD=oracle", "ORACLE_PASSWORD=${ORACLE_SECRET}"],
+    ["cockroachdb", "VS-DB-002", "start.sh", "cockroach start --insecure", "cockroach start --certs-dir=certs"],
+    ["mongodb", "VS-DB-003", "mongod.yml", "  bindIp: 0.0.0.0", "  bindIp: 127.0.0.1"],
+    ["redis", "VS-DB-005", "redis.conf", 'requirepass ""', "# requirepass set at deploy"],
+    ["memcached", "VS-DB-003", "run.sh", "memcached -m 64 -l 0.0.0.0", "memcached -m 64 -l 127.0.0.1"],
+    ["elasticsearch", "VS-DB-003", "elasticsearch.yml", "network.host: 0.0.0.0", "network.host: _site_"],
+    ["cassandra", "VS-DB-002", "cassandra.yaml", "authenticator: AllowAllAuthenticator", "authenticator: PasswordAuthenticator"],
+    ["neo4j", "VS-DB-005", "n.env", "NEO4J_AUTH=neo4j/neo4j", "NEO4J_AUTH=${NEO4J_SECRET}"],
+    ["clickhouse", "VS-DB-005", "users.xml", "<clickhouse>\n<password></password>\n</clickhouse>", "<clickhouse>\n<password_sha256_hex>ab</password_sha256_hex>\n</clickhouse>"],
+    ["cosmosdb", "VS-DB-003", "c.tf", 'resource "azurerm_cosmosdb_account" "c" {\n  public_network_access_enabled = true\n}', 'resource "azurerm_cosmosdb_account" "c" {\n  public_network_access_enabled = false\n}'],
+    ["rtdb", "VS-DB-006", "database.rules.json", '{"rules":{".read": true}}', '{"rules":{".read": "auth != null"}}'],
+    ["supabase", "VS-DB-006", "m.sql", "ALTER TABLE t DISABLE ROW LEVEL SECURITY;", "ALTER TABLE t ENABLE ROW LEVEL SECURITY;"],
+    ["kafka", "VS-DB-004", "client.properties", "security.protocol=PLAINTEXT", "security.protocol=SASL_SSL"],
+    ["rabbitmq", "VS-DB-005", "r.env", "RABBITMQ_DEFAULT_PASS=guest", "RABBITMQ_DEFAULT_PASS=${RABBIT_SECRET}"],
+    ["etcd", "VS-DB-003", "run.sh", "etcd --listen-client-urls http://0.0.0.0:2379", "etcd --listen-client-urls https://10.0.0.1:2379"]
+  ];
+  const ids = (name, text) => audit({ root: project({ [name]: text + "\n" }), noAdvisories: true }).findings.map((f) => f.ruleId);
+  for (const [engine, rule, name, bad, good] of families) {
+    assert.ok(ids(name, bad).includes(rule), `${engine}: ${rule} not reported`);
+    assert.ok(!ids(name, good).includes(rule), `${engine}: ${rule} reported on the safe case`);
+  }
+});
+
+test("database passwords of CI service containers are not reported", () => {
+  const root = project({ ".github/workflows/t.yml": "env:\n  POSTGRES_PASSWORD: postgres\n" });
+  assert.ok(!audit({ root, noAdvisories: true }).findings.some((f) => f.ruleId === "VS-DB-005"));
+});
+
+test("Ansible, Pulumi and ARM templates are covered", () => {
+  const root = project({
+    "play.yml": "- amazon.aws.s3_object:\n    permission: public-read\n",
+    "index.ts": 'import * as aws from "@pulumi/aws";\nnew aws.rds.Instance("d", { publiclyAccessible: true });\n',
+    "other.ts": "const options = { publiclyAccessible: true };\n",
+    "arm.json": '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#","resources":[{"properties":{\n"allowBlobPublicAccess": true\n}}]}'
+  });
+  const found = audit({ root, noAdvisories: true }).findings.map((f) => `${f.ruleId} ${f.path}`);
+  for (const expected of ["VS-IAC-002 play.yml", "VS-IAC-004 index.ts", "VS-IAC-006 arm.json"]) assert.ok(found.includes(expected), expected);
+  assert.ok(!found.some((f) => f.endsWith("other.ts")));
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {
@@ -963,6 +1009,17 @@ test("every rule has metadata and unique id", () => {
 });
 
 const PAIRS = [
+  ["VS-DB-003", { "docker-compose.yml": "services:\n  db:\n    ports:\n      - \"5432:5432\"\n" }, { "docker-compose.yml": "services:\n  db:\n    ports:\n      - \"127.0.0.1:5432:5432\"\n      - \"80:80\"\n" }],
+  ["VS-DB-004", { "app.env": "DATABASE_URL=postgres://db.internal/x?sslmode=disable" }, { "app.env": "DATABASE_URL=postgres://db.internal/x?sslmode=verify-full\nDEV=postgres://localhost/x?sslmode=disable" }],
+  ["VS-DB-005", { "docker-compose.yml": "    environment:\n      - POSTGRES_PASSWORD=postgres\n" }, { "docker-compose.yml": "    environment:\n      - POSTGRES_PASSWORD=${DB_PASSWORD}\n" }],
+  ["VS-DB-006", { "firestore.rules": "match /{d=**} {\n  allow read, write: if true;\n}" }, { "firestore.rules": "match /{d=**} {\n  allow read, write: if request.auth != null;\n}" }],
+  ["VS-DB-007", { "m.sql": "GRANT ALL PRIVILEGES ON TABLE users TO PUBLIC;" }, { "m.sql": "-- GRANT ALL ON users TO PUBLIC;\nGRANT SELECT ON users TO PUBLIC;" }],
+  ["VS-IAC-007", { "m.tf": "  storage_encrypted = false" }, { "m.tf": "  storage_encrypted = true" }],
+  ["VS-IAC-008", { "m.tf": 'resource "aws_dynamodb_table" "t" {\n  point_in_time_recovery {\n    enabled = false\n  }\n}' }, { "m.tf": 'resource "x" "t" {\n  versioning {\n    enabled = false\n  }\n}' }],
+  ["VS-IAC-009", { "m.tf": '  http_tokens = "optional"' }, { "m.tf": '  http_tokens = "required"' }],
+  ["VS-IAC-010", { "m.tf": 'resource "aws_iam_access_key" "k" {\n}' }, { "m.tf": 'resource "aws_iam_role" "r" {\n}' }],
+  ["VS-IAC-011", { "m.tf": "vpc_config {\n  endpoint_public_access = true\n}" }, { "m.tf": 'vpc_config {\n  endpoint_public_access = true\n  public_access_cidrs = ["10.0.0.0/8"]\n}' }],
+  ["VS-IAC-012", { "serverless.yml": "cors:\n  allowedOrigins:\n    - '*'\n" }, { "serverless.yml": "actions:\n    - '*'\n" }],
   ["VS-AGENT-004", { "a.py": "x = 1  # " + String.fromCodePoint(0x2066) }, { "a.py": "x = 1  # plain" }],
   ["VS-K8S-004", { "p.yaml": "apiVersion: v1\nkind: Pod\nspec:\n  volumes:\n    - name: h\n      hostPath:\n        path: /\n" }, { "p.yaml": "apiVersion: v1\nkind: Pod\nspec:\n  volumes:\n    - name: h\n      emptyDir: {}\n" }],
   ["VS-K8S-005", { "p.yaml": "apiVersion: v1\nkind: Pod\nspec:\n  containers:\n    - securityContext:\n        capabilities:\n          add:\n            - SYS_ADMIN\n" }, { "p.yaml": "apiVersion: v1\nkind: Pod\nspec:\n  containers:\n    - securityContext:\n        capabilities:\n          drop:\n            - ALL\n" }],

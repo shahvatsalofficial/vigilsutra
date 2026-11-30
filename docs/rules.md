@@ -1,4 +1,4 @@
-# Rules (version 1.13.0)
+# Rules (version 1.14.0)
 
 Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`. CWE ids are orientation only; no standards control mapping is asserted (mapping unverified).
 
@@ -53,6 +53,17 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-IAC-001 | Security group or firewall open to the whole internet | medium | medium | potential | InfraGuard | CWE-284 |
 | VS-IAC-002 | Public-read or public-write storage ACL | high | high | confirmed | InfraGuard | CWE-732 |
 | VS-IAC-003 | IAM policy with wildcard action | high | medium | potential | InfraGuard | CWE-269, CWE-732 |
+| VS-DB-003 | Database listens on every network address | medium | medium | potential | InfraGuard | CWE-284, CWE-668 |
+| VS-DB-004 | Database connection without verified TLS | medium | medium | potential | InfraGuard | CWE-319, CWE-295 |
+| VS-DB-005 | Database uses a default or trivial password | high | high | potential | InfraGuard | CWE-1392, CWE-521 |
+| VS-DB-006 | Data access rules allow everyone | high | medium | potential | InfraGuard | CWE-284, CWE-862 |
+| VS-DB-007 | SQL grant of every privilege to everyone | high | high | potential | InfraGuard | CWE-269, CWE-732 |
+| VS-IAC-007 | Encryption switched off | medium | high | potential | InfraGuard | CWE-311 |
+| VS-IAC-008 | Audit logging, backup or deletion protection switched off | low | high | potential | InfraGuard | CWE-778 |
+| VS-IAC-009 | Instance metadata service version 1 allowed | medium | high | potential | InfraGuard | CWE-918 |
+| VS-IAC-010 | Long-lived access key created by infrastructure code | medium | high | potential | InfraGuard | CWE-798, CWE-522 |
+| VS-IAC-011 | Kubernetes API reachable from the internet | medium | medium | potential | InfraGuard | CWE-284 |
+| VS-IAC-012 | Cloud resource allows every web origin | low | medium | potential | InfraGuard | CWE-942 |
 | VS-CODE-013 | Request data reaches a shell or SQL call (Go, Java, Kotlin, PHP, Ruby, C#) | high | medium | potential | CodeGuard | CWE-78, CWE-89 |
 | VS-CODE-001 | Dynamic code execution (eval / new Function / exec) | high | medium | potential | CodeGuard | CWE-95 |
 | VS-CODE-002 | Shell command built from a dynamic string | high | medium | potential | CodeGuard | CWE-78 |
@@ -478,6 +489,94 @@ An IAM statement allows `*` actions, which grants administrator-level power to w
 - **Fix:** List only the actions the workload needs and scope resources to specific ARNs.
 - **Verify:** Wildcard replaced with an explicit action list.
 - **False positives:** Deny statements and break-glass roles that are tightly controlled. Check Effect.
+
+### VS-DB-003: Database listens on every network address
+
+A database, cache, search or queue server is set to listen on all interfaces, or its port is published to every address of the host.
+
+- **Fix:** Bind to a private address, publish as `127.0.0.1:port:port`, or remove the published port.
+- **Verify:** The port is not reachable from other networks.
+- **False positives:** Servers protected by a firewall or running only inside a private container network.
+
+### VS-DB-004: Database connection without verified TLS
+
+A connection setting turns TLS off or accepts any server certificate, so traffic can be read or redirected.
+
+- **Fix:** Require TLS and verify the server certificate, for example `sslmode=verify-full`.
+- **Verify:** The client connects with TLS and rejects an unknown certificate.
+- **False positives:** Connections that never leave the host.
+
+### VS-DB-005: Database uses a default or trivial password
+
+A database or queue is configured with a vendor default, a very common or an empty password.
+
+- **Fix:** Generate a long random password, keep it in a secret store and change it on any server that used the old one.
+- **Verify:** The old password is refused.
+- **False positives:** Throw-away databases in local development that no other host can reach. CI workflow service containers are skipped.
+
+### VS-DB-006: Data access rules allow everyone
+
+Firebase or Firestore rules grant access without a condition, or row level security is switched off in a migration.
+
+- **Fix:** Require authentication and check ownership in every rule; keep row level security enabled.
+- **Verify:** An unauthenticated request is refused.
+- **False positives:** Collections or tables that hold only public data.
+
+### VS-DB-007: SQL grant of every privilege to everyone
+
+A migration grants all privileges to `PUBLIC`, or on every database to an account that may connect from any host.
+
+- **Fix:** Grant only the needed privileges to a named role and restrict the account's host.
+- **Verify:** The grant names a role and lists privileges.
+- **False positives:** Disposable test databases.
+
+### VS-IAC-007: Encryption switched off
+
+A cloud resource turns off encryption at rest or in transit, or allows plain HTTP to storage.
+
+- **Fix:** Enable encryption and HTTPS only.
+- **Verify:** The plan shows encryption enabled.
+- **False positives:** Resources that hold only public data.
+
+### VS-IAC-008: Audit logging, backup or deletion protection switched off
+
+A resource turns off audit logging, backups, point in time recovery or protection against deletion.
+
+- **Fix:** Enable the setting, at least in production.
+- **Verify:** The plan shows the protection enabled.
+- **False positives:** Short-lived test environments.
+
+### VS-IAC-009: Instance metadata service version 1 allowed
+
+Version 1 of the metadata service answers without a session token, so a request forgery flaw can steal the instance credentials.
+
+- **Fix:** Require tokens (`http_tokens = "required"`).
+- **Verify:** A metadata request without a token is refused.
+- **False positives:** Old software that cannot use version 2.
+
+### VS-IAC-010: Long-lived access key created by infrastructure code
+
+The template creates a permanent access key, which is also stored in the state or stack output.
+
+- **Fix:** Use roles, workload identity or short-lived tokens.
+- **Verify:** No key resource remains.
+- **False positives:** A system outside the cloud that supports no other login.
+
+### VS-IAC-011: Kubernetes API reachable from the internet
+
+A managed cluster exposes its API endpoint publicly without a list of allowed addresses, or private mode is off.
+
+- **Fix:** Use a private endpoint or list the allowed address ranges.
+- **Verify:** The endpoint refuses other addresses.
+- **False positives:** Ranges restricted elsewhere, such as in another module.
+
+### VS-IAC-012: Cloud resource allows every web origin
+
+A cross-origin rule of a bucket, API or function allows `*`.
+
+- **Fix:** List the origins that need access.
+- **Verify:** Other origins are refused.
+- **False positives:** Public read-only assets and APIs.
 
 ### VS-CODE-013: Request data reaches a shell or SQL call (Go, Java, Kotlin, PHP, Ruby, C#)
 

@@ -194,6 +194,8 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | Host paths, dangerous capabilities, RBAC wildcards, host-level Docker Compose settings | `VS-K8S-004..006`, `VS-COMPOSE-001` | **Implemented** |
 | Docker: root user, `:latest`, `curl \| sh` | `VS-DOCKER-001..003` | **Implemented** |
 | Kubernetes: privileged, host namespaces, root / privilege escalation | `VS-K8S-001..003` | **Implemented** |
+| Databases listening everywhere, TLS off, default passwords, open data rules, grants to everyone ([matrix](docs/databases.md)) | `VS-DB-003..007` | **Implemented**. Configuration only; engine versions are not matched |
+| Cloud settings: encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins | `VS-IAC-007..012` | **Implemented**. Line patterns, not a plan evaluation |
 | Terraform / IaC: open CIDR, public ACL, wildcard IAM | `VS-IAC-001..003` | **Implemented** |
 | JS / TS / Python code patterns: eval, shell injection, deserialization, SQLi, TLS off, weak hash, HTML sinks | `VS-CODE-001..007` | **Implemented** (pattern-based). A request-like name is tracked through a relative import. Object fields, dynamic import, and call returns are not tracked. |
 | AI agents: prompt-injection phrases, disabled approvals, unpinned MCP servers | `VS-AGENT-001..003` | **Implemented** |
@@ -272,7 +274,7 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 
 **Is it a penetration-testing tool?** No. It reads files only. It does not probe live systems, exploit anything or test credentials.
 
-**Does a clean report mean my project is secure?** No. It means the 80 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
+**Does a clean report mean my project is secure?** No. It means the 91 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
 
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 

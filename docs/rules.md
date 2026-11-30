@@ -4,6 +4,19 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 
 | ID | Title | Severity | Confidence | Status | Specialist | CWE |
 |---|---|---|---|---|---|---|
+| VS-SECRET-015 | OpenAI API key in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-016 | Anthropic API key in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-017 | Hugging Face token in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-018 | SendGrid API key in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-019 | Chat webhook URL in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-020 | AWS secret access key in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-021 | Twilio API key in source | high | medium | potential | SecretWatch | CWE-798 |
+| VS-SECRET-022 | Mailgun API key in source | high | medium | potential | SecretWatch | CWE-798 |
+| VS-SECRET-023 | DigitalOcean token in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-024 | PyPI upload token in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-025 | Shopify access token in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-026 | Stripe webhook signing secret in source | high | high | potential | SecretWatch | CWE-798 |
+| VS-SECRET-027 | Telegram bot token in source | high | high | potential | SecretWatch | CWE-798 |
 | VS-SECRET-013 | Password inside a URL | high | medium | potential | SecretWatch | CWE-798 |
 | VS-SECRET-014 | Password in a netrc file | high | high | potential | SecretWatch | CWE-798 |
 | VS-SECRET-001 | AWS access key ID in source | high | high | confirmed | SecretWatch | CWE-798 |
@@ -44,9 +57,13 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-CICD-002 | Privileged workflow checks out pull-request code | high | medium | potential | PipelineGuard | CWE-829, CWE-94 |
 | VS-CICD-003 | Workflow grants write-all permissions | medium | high | confirmed | PipelineGuard | CWE-250, CWE-732 |
 | VS-CICD-004 | Untrusted GitHub context interpolated into a script step | high | medium | potential | PipelineGuard | CWE-78, CWE-77 |
-| VS-DOCKER-001 | Container runs as root (no USER instruction) | medium | high | confirmed | ContainerGuard | CWE-250 |
+| VS-DOCKER-001 | Container runs as root | medium | high | confirmed | ContainerGuard | CWE-250 |
 | VS-DOCKER-002 | Base image uses :latest or no tag | low | high | confirmed | ContainerGuard | CWE-829 |
 | VS-DOCKER-003 | Remote script piped into a shell during build | medium | medium | potential | ContainerGuard | CWE-494 |
+| VS-DOCKER-004 | ADD downloads a remote file without a checksum | medium | high | potential | ContainerGuard | CWE-494 |
+| VS-DOCKER-005 | Files made writable by everyone | low | high | potential | ContainerGuard | CWE-732 |
+| VS-DOCKER-006 | sudo used in the image build | low | medium | potential | ContainerGuard | CWE-250 |
+| VS-DOCKER-007 | Image defines no health check | info | high | potential | ContainerGuard | CWE-693 |
 | VS-K8S-001 | Kubernetes container runs privileged | high | high | confirmed | ContainerGuard | CWE-250 |
 | VS-K8S-002 | Pod shares host network, PID or IPC namespace | high | high | confirmed | ContainerGuard | CWE-653 |
 | VS-K8S-003 | Container allows privilege escalation or runs as root | medium | high | confirmed | ContainerGuard | CWE-250 |
@@ -97,6 +114,110 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-SUPPLY-004 | Dependency version matches a recorded advisory | high | high | confirmed | SupplyWatch | CWE-1395 |
 
 ## Details
+
+### VS-SECRET-015: OpenAI API key in source
+
+A string with the format of an OpenAI API key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-016: Anthropic API key in source
+
+A string with the format of an Anthropic API key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-017: Hugging Face token in source
+
+A string with the format of a Hugging Face token is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-018: SendGrid API key in source
+
+A string with the format of a SendGrid API key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-019: Chat webhook URL in source
+
+A string with the format of a Chat webhook URL is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-020: AWS secret access key in source
+
+A string with the format of an AWS secret access key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-021: Twilio API key in source
+
+A string with the format of a Twilio API key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-022: Mailgun API key in source
+
+A string with the format of a Mailgun API key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-023: DigitalOcean token in source
+
+A string with the format of a DigitalOcean token is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-024: PyPI upload token in source
+
+A string with the format of a PyPI upload token is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-025: Shopify access token in source
+
+A string with the format of a Shopify access token is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-026: Stripe webhook signing secret in source
+
+A string with the format of a Stripe webhook signing secret is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+
+### VS-SECRET-027: Telegram bot token in source
+
+A string with the format of a Telegram bot token is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
 
 ### VS-SECRET-013: Password inside a URL
 
@@ -418,9 +539,9 @@ Attacker-controlled fields (PR title/body, branch name, issue or comment text) a
 - **Verify:** The expression no longer appears inside a `run:` body.
 - **False positives:** Fields restricted by GitHub to safe characters. Only matches inside run blocks are reported when detectable; verify context.
 
-### VS-DOCKER-001: Container runs as root (no USER instruction)
+### VS-DOCKER-001: Container runs as root
 
-The Dockerfile never sets a non-root USER, so the final image runs as root by default. A compromise of the app gives root inside the container.
+The final stage sets no USER, or its last USER is root, so the image runs as root. A compromise of the app gives root inside the container.
 
 - **Fix:** Create an unprivileged user and add `USER <name>` before the final CMD/ENTRYPOINT.
 - **Verify:** `docker run --rm <image> id -u` returns a non-zero UID.
@@ -441,6 +562,38 @@ An unpinned base image changes without notice, which breaks reproducibility and 
 - **Fix:** Download to a file, verify a pinned checksum or signature, then execute. Prefer the distribution's package manager.
 - **Verify:** No `| sh` / `| bash` remains; a checksum verification step precedes execution.
 - **False positives:** Installers from a source you control and trust. Still no integrity verification.
+
+### VS-DOCKER-004: ADD downloads a remote file without a checksum
+
+`ADD` with a URL puts whatever the server returns into the image.
+
+- **Fix:** Add `--checksum=sha256:…`, or download in a `RUN` step and verify the file.
+- **Verify:** Every remote ADD names a checksum.
+- **False positives:** Servers you control, still without an integrity check.
+
+### VS-DOCKER-005: Files made writable by everyone
+
+`chmod 777` lets every user in the container change the files.
+
+- **Fix:** Give ownership to the application user and the narrowest mode.
+- **Verify:** No world-writable mode remains.
+- **False positives:** Temporary files removed in the same step.
+
+### VS-DOCKER-006: sudo used in the image build
+
+A build step uses `sudo`, which suggests the image keeps a way to become root.
+
+- **Fix:** Run the step as root before switching `USER`, and do not install sudo.
+- **Verify:** No sudo call remains.
+- **False positives:** Development images where a person needs sudo.
+
+### VS-DOCKER-007: Image defines no health check
+
+No `HEALTHCHECK` instruction, so the container engine cannot tell whether the service works.
+
+- **Fix:** Add a `HEALTHCHECK`, or `HEALTHCHECK NONE` when the orchestrator checks health itself.
+- **Verify:** `docker inspect` shows a health check or NONE.
+- **False positives:** Kubernetes, which uses its own probes, and one-off command line images.
 
 ### VS-K8S-001: Kubernetes container runs privileged
 

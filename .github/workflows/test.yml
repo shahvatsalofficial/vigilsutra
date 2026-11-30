@@ -61,3 +61,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -t vigilsutra:ci .
+      - name: init, adapters and a report work inside the image
+        run: |
+          mkdir -p "$RUNNER_TEMP/project" "$RUNNER_TEMP/out"
+          cp -r examples/intentionally-insecure/. "$RUNNER_TEMP/project/"
+          chmod -R a+rwX "$RUNNER_TEMP/project" "$RUNNER_TEMP/out"
+          run() { docker run --rm --network none -v "$RUNNER_TEMP/project:/scan" -v "$RUNNER_TEMP/out:/out" vigilsutra:ci "$@"; }
+          run init /scan
+          test -s "$RUNNER_TEMP/project/.vigilsutra.yml"
+          run adapters list
+          run audit /scan
+          test -s "$RUNNER_TEMP/out/vigilsutra-report/report.html"

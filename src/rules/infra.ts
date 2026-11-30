@@ -557,12 +557,13 @@ export const infraRules: Rule[] = [
   {
     ...dk,
     id: "VS-DOCKER-001",
-    title: "Container runs as root (no USER instruction)",
+    version: "1.1.0",
+    title: "Container runs as root",
     severity: "medium",
     confidence: "high",
     status: "confirmed",
     cwe: ["CWE-250"],
-    description: "The Dockerfile never sets a non-root USER, so the final image runs as root by default. A compromise of the app gives root inside the container.",
+    description: "The final stage sets no USER, or its last USER is root, so the image runs as root. A compromise of the app gives root inside the container.",
     remediation: "Create an unprivileged user and add `USER <name>` before the final CMD/ENTRYPOINT.",
     falsePositives: "Images intentionally run as root for tooling or build-only stages.",
     verification: "`docker run --rm <image> id -u` returns a non-zero UID.",
@@ -573,8 +574,11 @@ export const infraRules: Rule[] = [
       const last = froms[froms.length - 1];
       // Images published as non-root (for example distroless ":nonroot" tags) already default to an unprivileged user.
       if (/nonroot|rootless/i.test(f.lines[last])) return [];
-      const user = f.lines.slice(last).find((l) => /^\s*USER\s+(?!root\b|0\b)\S+/i.test(l));
-      return user ? [] : [{ line: last + 1, excerpt: f.lines[last] }];
+      // The last USER of the final stage decides who the container runs as.
+      const users = f.lines.flatMap((l, i) => (i > last && /^\s*USER\s+\S/i.test(l) ? [i] : []));
+      const at = users.at(-1);
+      if (at === undefined) return [{ line: last + 1, excerpt: f.lines[last] }];
+      return /^\s*USER\s+(?:root|0)(?::\S+)?\s*(?:#.*)?$/i.test(f.lines[at]) ? [{ line: at + 1, excerpt: f.lines[at] }] : [];
     }
   },
   {
@@ -620,6 +624,70 @@ export const infraRules: Rule[] = [
     verification: "No `| sh` / `| bash` remains; a checksum verification step precedes execution.",
     applies: (f) => isDockerfile(f) || f.ext === ".sh",
     check: (f) => lineRule(f, /\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, { skipComments: true, filter: (_m, line) => !/\becho\s+["']/.test(line) })
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-004",
+    title: "ADD downloads a remote file without a checksum",
+    severity: "medium",
+    confidence: "high",
+    status: "potential",
+    cwe: ["CWE-494"],
+    description: "`ADD` with a URL puts whatever the server returns into the image.",
+    remediation: "Add `--checksum=sha256:…`, or download in a `RUN` step and verify the file.",
+    falsePositives: "Servers you control, still without an integrity check.",
+    verification: "Every remote ADD names a checksum.",
+    applies: isDockerfile,
+    check: (f) => lineRule(f, /^\s*ADD\s+(?:--(?!checksum)\S+\s+)*https?:\/\//i)
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-005",
+    title: "Files made writable by everyone",
+    severity: "low",
+    confidence: "high",
+    status: "potential",
+    cwe: ["CWE-732"],
+    description: "`chmod 777` lets every user in the container change the files.",
+    remediation: "Give ownership to the application user and the narrowest mode.",
+    falsePositives: "Temporary files removed in the same step.",
+    verification: "No world-writable mode remains.",
+    applies: isDockerfile,
+    check: (f) => lineRule(f, /\bchmod\s+(?:-[A-Za-z]+\s+)*(?:0?777|a\+rwx)\b/, { skipComments: true })
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-006",
+    title: "sudo used in the image build",
+    severity: "low",
+    confidence: "medium",
+    status: "potential",
+    cwe: ["CWE-250"],
+    description: "A build step uses `sudo`, which suggests the image keeps a way to become root.",
+    remediation: "Run the step as root before switching `USER`, and do not install sudo.",
+    falsePositives: "Development images where a person needs sudo.",
+    verification: "No sudo call remains.",
+    applies: isDockerfile,
+    check: (f) => lineRule(f, /^\s*(?:RUN\s+(?:.*(?:&&|;|\|)\s*)?|(?:&&|;)\s*)sudo\s/, { skipComments: true })
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-007",
+    title: "Image defines no health check",
+    severity: "info",
+    confidence: "high",
+    status: "potential",
+    cwe: ["CWE-693"],
+    description: "No `HEALTHCHECK` instruction, so the container engine cannot tell whether the service works.",
+    remediation: "Add a `HEALTHCHECK`, or `HEALTHCHECK NONE` when the orchestrator checks health itself.",
+    falsePositives: "Kubernetes, which uses its own probes, and one-off command line images.",
+    verification: "`docker inspect` shows a health check or NONE.",
+    applies: isDockerfile,
+    check: (f) => {
+      if (f.lines.some((l) => /^\s*HEALTHCHECK\s/i.test(l))) return [];
+      const at = f.lines.map((l) => /^\s*FROM\s/i.test(l)).lastIndexOf(true);
+      return at < 0 ? [] : [{ line: at + 1, excerpt: f.lines[at] }];
+    }
   },
   {
     ...k8,

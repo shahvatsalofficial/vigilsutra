@@ -1,3 +1,4 @@
+import { TOKENS } from "./rules/tokens.js";
 /** Replace `[start,end)` of `text` with a fixed marker. Never reveals length or prefix. */
 export function redactSpan(text: string, span?: [number, number]): string {
   if (!span) return text;
@@ -23,7 +24,9 @@ const TOKEN_SHAPES: RegExp[] = [
   /(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}/g,
   /AIza[0-9A-Za-z_-]{35}/g,
   /AccountKey=[A-Za-z0-9+/]{40,}={0,2}/g,
-  /glpat-[A-Za-z0-9_-]{20,}/g
+  /glpat-[A-Za-z0-9_-]{20,}/g,
+  // The capture group is not needed here: the whole match is replaced.
+  ...TOKENS.map((t) => new RegExp(t.shape.source, t.shape.flags + "g"))
 ];
 
 export function scrubTokens(s: string): string {

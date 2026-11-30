@@ -998,6 +998,22 @@ test("Ansible, Pulumi and ARM templates are covered", () => {
   assert.ok(!found.some((f) => f.endsWith("other.ts")));
 });
 
+test("the last USER decides, Containerfile is read, and ARG or ENV secrets are redacted", () => {
+  const value = "Sup3r" + "S3cretValue9";
+  const root = project({ Containerfile: `FROM node:22\nUSER app\nARG NPM_TOKEN=${value}\nENV DB_PASSWORD=${value}\nUSER root\n`, "ok/Dockerfile": "FROM node:22\nUSER root\nRUN id\nUSER app\n" });
+  const result = audit({ root, noAdvisories: true });
+  assert.deepEqual(result.findings.filter((f) => f.ruleId === "VS-DOCKER-001").map((f) => `${f.path}:${f.startLine}`), ["Containerfile:5"]);
+  assert.equal(result.findings.filter((f) => f.ruleId === "VS-SECRET-004").length, 2);
+  assert.ok(!JSON.stringify(result).includes(value));
+});
+
+test("new token formats are scrubbed from every excerpt", () => {
+  const token = "sk-" + "ant-api03-" + "aB3".repeat(20);
+  const result = audit({ root: project({ "a.js": `eval(userInput, "${token}");\n` }), noAdvisories: true });
+  assert.ok(result.findings.some((f) => f.ruleId === "VS-CODE-001"));
+  assert.ok(!JSON.stringify(result).includes(token));
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {
@@ -1009,6 +1025,25 @@ test("every rule has metadata and unique id", () => {
 });
 
 const PAIRS = [
+  ...[
+    ["015", "sk-" + "proj-" + "aB3".repeat(20)],
+    ["016", "sk-" + "ant-api03-" + "aB3".repeat(20)],
+    ["017", "hf" + "_" + "aBcD".repeat(9)],
+    ["018", "SG" + "." + "a1".repeat(11) + "." + "b".repeat(43)],
+    ["019", "https://hooks.slack.com/" + "services/T0AB12CD3/B0AB12CD3/" + "a1B2".repeat(6)],
+    ["020", "aws_secret_access_key = " + "wJalr0aB3/".repeat(4)],
+    ["021", "SK" + "0123abcd".repeat(4)],
+    ["022", "key" + "-" + "0123abcd".repeat(4)],
+    ["023", "dop" + "_v1_" + "0123abcd".repeat(8)],
+    ["024", "pypi" + "-AgE" + "aB3".repeat(20)],
+    ["025", "shpat" + "_" + "0123abcd".repeat(4)],
+    ["026", "whsec" + "_" + "aB3d".repeat(8)],
+    ["027", "123456789" + ":AA" + "a1B".repeat(11)]
+  ].map(([n, value]) => [`VS-SECRET-${n}`, { "a.cfg": `v: "${value}"` }, { "a.cfg": `v: "${value.slice(0, 14)}"` }]),
+  ["VS-DOCKER-004", { Dockerfile: "FROM a:1\nADD https://example.com/x.sh /x\n" }, { Dockerfile: "FROM a:1\nADD --checksum=sha256:abc https://example.com/x.sh /x\nADD ./x /x\n" }],
+  ["VS-DOCKER-005", { Dockerfile: "FROM a:1\nRUN chmod -R 777 /app\n" }, { Dockerfile: "FROM a:1\nRUN chmod 755 /app\n" }],
+  ["VS-DOCKER-006", { Dockerfile: "FROM a:1\nRUN apt-get update && sudo make install\n" }, { Dockerfile: "FROM a:1\nRUN apt-get install -y sudo\n" }],
+  ["VS-DOCKER-007", { Containerfile: "FROM a:1\nUSER app\n" }, { Containerfile: "FROM a:1\nHEALTHCHECK NONE\n" }],
   ["VS-DB-003", { "docker-compose.yml": "services:\n  db:\n    ports:\n      - \"5432:5432\"\n" }, { "docker-compose.yml": "services:\n  db:\n    ports:\n      - \"127.0.0.1:5432:5432\"\n      - \"80:80\"\n" }],
   ["VS-DB-004", { "app.env": "DATABASE_URL=postgres://db.internal/x?sslmode=disable" }, { "app.env": "DATABASE_URL=postgres://db.internal/x?sslmode=verify-full\nDEV=postgres://localhost/x?sslmode=disable" }],
   ["VS-DB-005", { "docker-compose.yml": "    environment:\n      - POSTGRES_PASSWORD=postgres\n" }, { "docker-compose.yml": "    environment:\n      - POSTGRES_PASSWORD=${DB_PASSWORD}\n" }],

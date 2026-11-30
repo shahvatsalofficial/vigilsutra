@@ -192,7 +192,8 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | Request data in a deep merge (prototype pollution) | `VS-CODE-020` | **Implemented** (same line only) |
 | Image tags, writable filesystems, token mounts, plain secret values, open load balancers and cluster-admin bindings; public CloudFormation and Bicep resources | `VS-K8S-008..013`, `VS-IAC-006` | **Implemented** (per manifest) |
 | Host paths, dangerous capabilities, RBAC wildcards, host-level Docker Compose settings | `VS-K8S-004..006`, `VS-COMPOSE-001` | **Implemented** |
-| Docker: root user, `:latest`, `curl \| sh` | `VS-DOCKER-001..003` | **Implemented** |
+| Docker: root user, `:latest`, `curl \| sh`, remote `ADD`, `chmod 777`, `sudo`, missing health check | `VS-DOCKER-001..007` | **Implemented** |
+| Newer token formats: OpenAI, Anthropic, Hugging Face, SendGrid, chat webhooks, AWS secret key, Twilio, Mailgun, DigitalOcean, PyPI, Shopify, Stripe webhook, Telegram | `VS-SECRET-015..027` | **Implemented**. Format match only; validity is not checked |
 | Kubernetes: privileged, host namespaces, root / privilege escalation | `VS-K8S-001..003` | **Implemented** |
 | Databases listening everywhere, TLS off, default passwords, open data rules, grants to everyone ([matrix](docs/databases.md)) | `VS-DB-003..007` | **Implemented**. Configuration only; engine versions are not matched |
 | Cloud settings: encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins | `VS-IAC-007..012` | **Implemented**. Line patterns, not a plan evaluation |
@@ -221,6 +222,16 @@ vigilsutra adapters install claude --project /path/to/project
 Then ask: *"Use vigilsutra-prime to audit this repository and cite exact evidence."* The skill runs the offline CLI and reasons over the redacted JSON with your IDE's own model, so no extra API key is needed. Existing skill files are never overwritten without `--force`; `uninstall` removes only files VigilSutra installed.
 
 Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `infraguard`, `verify`, `supplywatch`, `identityguard`, `apishield`, `webshield`, `mobileshield`, `pipelineguard`, `datashield`, `agentshield`, `threatmap`, `compliancemap`, `remedy`, `riskrank` ([agent contract](docs/agent-contract.md)). Skills with no matching rule say what is not assessed.
+
+## Docker
+
+```bash
+docker build -t vigilsutra .
+mkdir -p out
+docker run --rm --network none -v "$PWD:/scan:ro" -v "$PWD/out:/out" vigilsutra audit /scan
+```
+
+Reports appear in `out/vigilsutra-report/`. The container runs as user 1000, which must be able to write `out`. The image is built locally; none is published to a registry.
 
 ## CI example
 
@@ -274,7 +285,7 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 
 **Is it a penetration-testing tool?** No. It reads files only. It does not probe live systems, exploit anything or test credentials.
 
-**Does a clean report mean my project is secure?** No. It means the 91 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
+**Does a clean report mean my project is secure?** No. It means the 108 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
 
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 

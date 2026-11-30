@@ -1,4 +1,5 @@
 import { constants, existsSync, mkdirSync, readFileSync, rmSync, readdirSync, writeFileSync, copyFileSync, rmdirSync } from "node:fs";
+import { refuseLinks } from "./safe-path.js";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { VERSION } from "./engine.js";
@@ -63,6 +64,9 @@ export function planClaudeInstall(projectRoot: string, force: boolean): Plan[] {
 export function installAdapter(projectRoot: string, adapter: AdapterName, force: boolean): Plan[] {
   const plan = planAdapter(projectRoot, adapter, force);
   const written: string[] = [];
+  const manifestFile = join(projectRoot, ...LAYOUT[adapter].root, MANIFEST);
+  // Checked for the whole plan first, so a refused install leaves nothing half written.
+  for (const target of [...plan.map((p) => p.to), manifestFile]) refuseLinks(projectRoot, target);
   for (const p of plan) {
     if (p.action === "skip-exists") continue;
     mkdirSync(dirname(p.to), { recursive: true });
@@ -102,6 +106,7 @@ export function uninstallAdapter(projectRoot: string, adapter: AdapterName): str
   if (!existsSync(manifestPath)) return [];
   const files: string[] = JSON.parse(readFileSync(manifestPath, "utf8")).files ?? [];
   const removed: string[] = [];
+  refuseLinks(projectRoot, manifestPath);
   for (const rel of files) {
     const abs = resolve(projectRoot, rel);
     // The manifest lives in the project and can be edited, so each path is checked against the adapter root.

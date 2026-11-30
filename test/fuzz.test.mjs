@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // Deterministic PRNG so failures reproduce.
-let seed = 0x5eed1234;
+// A nightly run passes its own seed; the default keeps ordinary runs repeatable.
+let seed = (Number(process.env.VS_SEED) || 0x5eed1234) >>> 0;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 

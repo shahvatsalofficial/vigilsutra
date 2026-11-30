@@ -16,6 +16,7 @@ import { annotations } from "./reporters/annotations.js";
 import { THEMES, type Theme } from "./reporters/rich.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
+import { refuseLinks } from "./safe-path.js";
 import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
@@ -224,6 +225,11 @@ function packageFiles(root: string): string[] {
  * A folder that holds nothing else also gets a .gitignore so reports are not committed by accident.
  */
 function writeReportFolder(dir: string, result: ScanResult, root: string, theme?: Theme): void {
+  const check = (target: string): void => {
+    for (const base of [root, process.cwd()]) refuseLinks(base, target);
+  };
+  check(dir);
+  for (const name of [".gitignore", ...REPORT_FILES.map(([file]) => file)]) check(join(dir, name));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const ours = new Set([".gitignore", ...REPORT_FILES.map(([name]) => name)]);
   const shared = readdirSync(dir).some((name) => !ours.has(name));
@@ -238,6 +244,7 @@ function writeReportFolder(dir: string, result: ScanResult, root: string, theme?
 
 function writeOut(file: string, data: string): void {
   const abs = resolve(file);
+  refuseLinks(process.cwd(), abs);
   mkdirSync(dirname(abs), { recursive: true });
   writeFileSync(abs, data);
 }

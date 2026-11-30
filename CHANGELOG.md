@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Security: reports, `--out`, `baseline --out`, `fix --apply` and `adapters install` refuse to write through a symlink or junction inside the project, which a hostile repository could use to overwrite files elsewhere.
+- The rule fuzz tests also run nightly with a new seed.
 - `publish-check --archive <file>` checks a built wheel, sdist, npm tarball, zip or tar, unpacked in memory.
 - This package now runs `publish-check` on itself before publishing.
 

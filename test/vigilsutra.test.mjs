@@ -1243,6 +1243,39 @@ test("publish-check reads a built zip and tar.gz without unpacking to disk", asy
   assert.equal(cli(["publish-check", root, "--archive", join(root, "p.whl")]).status, 2);
 });
 
+test("nothing is written through a link planted in the project", async () => {
+  const { refuseLinks } = await import("../dist/safe-path.js");
+  const { applyFixes } = await import("../dist/fix.js");
+  const { installAdapter } = await import("../dist/adapters.js");
+  const outside = project({ "keep.txt": "safe", "dir/x": "1" });
+  const root = project({ "a.js": "eval(x)\n" });
+  // A junction needs no special right on Windows; elsewhere it is an ordinary directory link.
+  for (const name of ["vigilsutra-report", ".claude", "out"]) symlinkSync(join(outside, "dir"), join(root, name), "junction");
+  assert.throws(() => refuseLinks(root, join(root, "out", "r.sarif")), /through a link/);
+  assert.doesNotThrow(() => refuseLinks(root, join(root, "new", "r.sarif")));
+  assert.doesNotThrow(() => refuseLinks(root, join(outside, "keep.txt")));
+  const report = spawnSync(process.execPath, [resolve("dist/cli.js"), "audit", "."], { cwd: root, encoding: "utf8" });
+  assert.notEqual(report.status, 0);
+  assert.match(report.stderr, /through a link/);
+  const out = spawnSync(process.execPath, [resolve("dist/cli.js"), "audit", ".", "--no-report", "--format", "sarif", "--out", "out/r.sarif"], { cwd: root, encoding: "utf8" });
+  assert.match(out.stderr, /through a link/);
+  assert.throws(() => installAdapter(root, "claude", true), /through a link/);
+  assert.throws(() => applyFixes([{ path: "out/x", line: 1, ruleId: "VS-K8S-002", before: "1", after: "2" }], root), /through a link/);
+  assert.deepEqual(readdirSync(join(outside, "dir")), ["x"]);
+  assert.equal(readFileSync(join(outside, "dir", "x"), "utf8"), "1");
+});
+
+test("hostile rule files are refused quickly", () => {
+  const deep = "a:\n" + Array.from({ length: 5000 }, (_, i) => `${" ".repeat(i + 1)}a:`).join("\n");
+  const root = project({ "deep.yml": deep, "big.yml": "id: " + "x".repeat(1_000_000), "bomb.json": "[".repeat(200_000) });
+  for (const name of ["deep.yml", "big.yml", "bomb.json"]) {
+    const started = Date.now();
+    const r = cli(["rules", "test", join(root, name)]);
+    assert.equal(r.status, 2, `${name}: ${r.status} ${r.stderr.slice(0, 200)}`);
+    assert.ok(Date.now() - started < 20000, name);
+  }
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

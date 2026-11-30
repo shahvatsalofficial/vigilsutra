@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { ALL_RULES, CWE_NOTE, RULES_VERSION, findRule } from "./rules/index.js";
+import { ALL_RULES, CWE_NOTE, RULES_VERSION, findRule, maturityOf } from "./rules/index.js";
 import { ROTATION } from "./rules/secrets.js";
 import { isTestPath } from "./rules/util.js";
 import { inventory, type Inventory } from "./scope.js";
@@ -524,9 +524,13 @@ export function audit(opts: AuditOptions): ScanResult {
   return result;
 }
 
-export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false): boolean {
+export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false, stableOnly = false): boolean {
   const min = SEVERITY_ORDER.indexOf(failOn);
-  return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly));
+  const beta = (id: string): boolean => {
+    const rule = findRule(id);
+    return rule !== undefined && maturityOf(rule) === "beta";
+  };
+  return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly) && !(stableOnly && beta(f.ruleId)));
 }
 
 export function hasFile(root: string, rel: string): boolean {

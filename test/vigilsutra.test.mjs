@@ -1296,6 +1296,16 @@ test("a large HTML report stays small, says what it omits, and the policy sets t
   assert.throws(() => parsePolicy("report.theme: pink\n"), /report\.theme/);
 });
 
+test("--stable-only leaves beta rules out of the gate", () => {
+  const root = project({ "m.tf": '  http_tokens = "optional"\n' });
+  const result = audit({ root, history: false, advisories: false });
+  assert.ok(result.findings.some((f) => f.ruleId === "VS-IAC-009"));
+  assert.equal(exceeds(result, "medium"), true);
+  assert.equal(exceeds(result, "medium", false, true), false);
+  assert.equal(cli(["audit", root, "--fail-on", "medium", "--no-report", "--no-history"]).status, 1);
+  assert.equal(cli(["audit", root, "--fail-on", "medium", "--stable-only", "--no-report", "--no-history"]).status, 0);
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

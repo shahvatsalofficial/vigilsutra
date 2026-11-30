@@ -32,6 +32,7 @@ Commands:
       --fail-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
       --theme <name>      HTML report theme: auto (default) | light | dark | mix
       --ignore-dev        With --fail-on, do not fail on development-only dependencies
+      --stable-only       With --fail-on, do not fail on findings of beta rules
       --baseline <file>   Suppress findings whose fingerprints are in this baseline
       --policy <file>     Use this policy file instead of the project's .vigilsutra.yml
       --no-policy         Ignore the project's .vigilsutra.yml (use when auditing code you do not own)
@@ -98,7 +99,7 @@ const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules
 
 const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -323,7 +324,7 @@ function main(): void {
       if (flags.has("verbose")) for (const note of result.limitations) process.stderr.write(`note: ${note}\n`);
       // Safe to paste into a bug report: counts and versions only.
       if (flags.has("debug")) process.stderr.write(`debug: ${JSON.stringify({ version: VERSION, node: process.version, platform: process.platform, flags: [...flags.keys()].sort(), seconds: Number(took), files: result.scope.filesScanned, bytes: result.scope.bytesScanned, findings: result.summary.total, truncated: result.scope.truncated })}\n`);
-      if (failOn && exceeds(result, failOn, flags.has("ignore-dev"))) process.exit(1);
+      if (failOn && exceeds(result, failOn, flags.has("ignore-dev"), flags.has("stable-only"))) process.exit(1);
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;

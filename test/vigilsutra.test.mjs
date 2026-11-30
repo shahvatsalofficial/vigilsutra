@@ -1014,6 +1014,13 @@ test("new token formats are scrubbed from every excerpt", () => {
   assert.ok(!JSON.stringify(result).includes(token));
 });
 
+test("every codeql-action step is pinned to the same commit", () => {
+  const files = [...readdirSync(".github/workflows").map((f) => `.github/workflows/${f}`), "action.yml"];
+  const pins = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/github\/codeql-action\/[\w-]+@(\S+)/g)].map((m) => m[1]));
+  assert.ok(pins.length >= 5);
+  assert.equal(new Set(pins).size, 1, pins.join(" "));
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

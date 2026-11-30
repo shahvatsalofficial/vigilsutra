@@ -1199,6 +1199,50 @@ test("readRegular reads only a regular file within the limit", async (t) => {
   assert.equal(readRegular(join(root, "link"), 100), null);
 });
 
+test("publish-check reads a built zip and tar.gz without unpacking to disk", async () => {
+  const { deflateRawSync, gzipSync } = await import("node:zlib");
+  const token = "ghp" + "_" + "aB3d".repeat(9);
+  const files = { "pkg-1.0/pkg/a.py": `T = "${token}"\n`, "pkg-1.0/.env": "A=1\n", "pkg-1.0/ok.py": "1\n" };
+  const zip = () => {
+    const local = [], central = [];
+    let at = 0;
+    for (const [name, text] of Object.entries(files)) {
+      const data = Buffer.from(text), packed = deflateRawSync(data), n = Buffer.from(name);
+      const l = Buffer.alloc(30), c = Buffer.alloc(46);
+      l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt16LE(n.length, 26);
+      c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(packed.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+      local.push(l, n, packed); central.push(c, n);
+      at += 30 + n.length + packed.length;
+    }
+    const dir = Buffer.concat(central), end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+    return Buffer.concat([...local, dir, end]);
+  };
+  const tar = () => {
+    const blocks = Object.entries(files).map(([name, text]) => {
+      const data = Buffer.from(text), head = Buffer.alloc(512);
+      head.write(name, 0); head.write(data.length.toString(8).padStart(11, "0"), 124); head.write("0", 156); head.write("ustar", 257);
+      return Buffer.concat([head, data, Buffer.alloc(512 - (data.length % 512))]);
+    });
+    return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+  };
+  const root = project({ "unrelated.js": "1" });
+  for (const [name, body] of [["p.whl", zip()], ["p.tar.gz", tar()]]) {
+    writeFileSync(join(root, name), body);
+    const r = cli(["publish-check", "--archive", join(root, name), "--format", "json"]);
+    assert.equal(r.status, 1, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.files, Object.keys(files).sort(), name);
+    assert.deepEqual(out.problems.filter((p) => p.blocking).map((p) => p.path), ["pkg-1.0/.env"]);
+    assert.ok(out.secrets.some((f) => f.ruleId === "VS-SECRET-003" && f.path === "pkg-1.0/pkg/a.py"));
+    assert.ok(!r.stdout.includes(token));
+    assert.equal(existsSync(join(root, "pkg-1.0")), false);
+  }
+  writeFileSync(join(root, "bad.zip"), "not an archive");
+  assert.notEqual(cli(["publish-check", "--archive", join(root, "bad.zip")]).status, 0);
+  assert.equal(cli(["publish-check", root, "--archive", join(root, "p.whl")]).status, 2);
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

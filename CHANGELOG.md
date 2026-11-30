@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `publish-check --archive <file>` checks a built wheel, sdist, npm tarball, zip or tar, unpacked in memory.
+- This package now runs `publish-check` on itself before publishing.
+
 ## 0.12.0 - 2026-11-30
 
 ### Read before upgrading

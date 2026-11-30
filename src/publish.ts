@@ -1,12 +1,14 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, extname, join } from "node:path";
+import { readArchive } from "./archive.js";
+import { decodeText } from "./decode.js";
 import { audit } from "./engine.js";
 import { DEFAULT_POLICY, loadPolicy } from "./policy.js";
 import { readRegular } from "./read-regular.js";
 import { inventory } from "./scope.js";
-import type { Finding } from "./types.js";
+import type { Finding, ScannedFile } from "./types.js";
 
-export type Target = "npm" | "docker";
+export type Target = "npm" | "docker" | "archive";
 
 export interface PublishProblem {
   path: string;
@@ -39,6 +41,14 @@ const UNWANTED: [RegExp, string, boolean][] = [
   [/\.(log|tsbuildinfo)$/i, "log or build cache", false],
   [/(^|\/)(tests?|__tests__|fixtures?|coverage|\.github)\//i, "test, coverage or CI file", false]
 ];
+
+function problemsFor(path: string, size: number): PublishProblem[] {
+  const found = UNWANTED.find(([re]) => re.test(path));
+  return [
+    ...(found ? [{ path, why: found[1], blocking: found[2] }] : []),
+    ...(size > LARGE_FILE ? [{ path, why: `large file (${(size / LARGE_FILE).toFixed(1)} MB)`, blocking: false }] : [])
+  ];
+}
 
 interface Rule {
   re: RegExp;
@@ -122,9 +132,7 @@ export function publishCheck(rootInput: string, target: Target): PublishResult {
   for (const path of files) {
     const size = lstatSync(join(root, path)).size;
     bytes += size;
-    const found = UNWANTED.find(([re]) => re.test(path));
-    if (found) problems.push({ path, why: found[1], blocking: found[2] });
-    if (size > LARGE_FILE) problems.push({ path, why: `large file (${(size / LARGE_FILE).toFixed(1)} MB)`, blocking: false });
+    problems.push(...problemsFor(path, size));
   }
   if (bytes > LARGE_TOTAL) problems.push({ path: ".", why: `large package (${(bytes / LARGE_FILE).toFixed(1)} MB)`, blocking: false });
 
@@ -137,11 +145,36 @@ export function publishCheck(rootInput: string, target: Target): PublishResult {
   return { target, files, bytes, problems, secrets: result.findings.filter((f) => f.category === "secrets"), notes };
 }
 
+/** Checks a built package as it is: an npm tarball, a Python wheel or sdist, or another zip or tar. */
+export function archiveCheck(file: string): PublishResult {
+  const raw = readRegular(realpathSync(file), 256 * LARGE_FILE);
+  if (!raw) throw new Error("the archive could not be read, or is over 256 MB");
+  const entries = readArchive(raw, 5 * LARGE_FILE);
+  const files: ScannedFile[] = [];
+  const problems: PublishProblem[] = [];
+  let bytes = 0;
+  let unread = 0;
+  for (const entry of entries) {
+    bytes += entry.size;
+    problems.push(...problemsFor(entry.path, entry.size));
+    const content = entry.data ? decodeText(entry.data) : null;
+    if (!entry.data) unread++;
+    if (content === null) continue;
+    const name = entry.path.split("/").pop()!.toLowerCase();
+    files.push({ path: entry.path, name, ext: extname(name), text: content, lines: content.split(/\r\n|\n|\r/) });
+  }
+  if (bytes > LARGE_TOTAL) problems.push({ path: ".", why: `large package (${(bytes / LARGE_FILE).toFixed(1)} MB)`, blocking: false });
+  const result = audit({ root: dirname(realpathSync(file)), policy: DEFAULT_POLICY, files, history: false, advisories: false });
+  const notes = ["Binary files are listed but not read for secrets."];
+  if (unread) notes.push(`${unread} file(s) over 5 MB or in an unknown compression were not read for secrets.`);
+  return { target: "archive", files: entries.map((e) => e.path).sort(), bytes, problems, secrets: result.findings.filter((f) => f.category === "secrets"), notes };
+}
+
 export const publishFails = (r: PublishResult): boolean => r.secrets.length > 0 || r.problems.some((p) => p.blocking);
 
 export function publishText(r: PublishResult): string {
   const safe = (t: string): string => t.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "?");
-  const out = [`Publish check (${r.target}): ${r.files.length} file(s), ${(r.bytes / 1024).toFixed(0)} KB would be ${r.target === "npm" ? "published" : "sent to the build"}.`];
+  const out = [`Publish check (${r.target}): ${r.files.length} file(s), ${(r.bytes / 1024).toFixed(0)} KB would be ${r.target === "npm" ? "published" : r.target === "docker" ? "sent to the build" : "in this archive"}.`];
   for (const p of [...r.problems].sort((a, b) => Number(b.blocking) - Number(a.blocking))) out.push(`${p.blocking ? "BLOCK" : "warn "}  ${safe(p.path)}: ${p.why}`);
   for (const f of r.secrets) out.push(`BLOCK  ${safe(f.path)}:${f.startLine}: ${f.ruleId} ${f.title}`);
   out.push(publishFails(r) ? "Result: do not publish yet." : "Result: nothing blocking found. This is not proof that no secret is shipped.", ...r.notes);

@@ -16,7 +16,7 @@ import { annotations } from "./reporters/annotations.js";
 import { THEMES, type Theme } from "./reporters/rich.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
-import { publishCheck, publishFails, publishText } from "./publish.js";
+import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
 
@@ -69,6 +69,7 @@ Commands:
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
   publish-check [path]    Check what would be published for secrets and files that should not ship
       --target <t>        npm (default) | docker build context
+      --archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       --format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
@@ -94,7 +95,7 @@ interface Args {
 
 const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
 
@@ -516,10 +517,12 @@ function main(): void {
       return;
     }
     case "publish-check": {
-      const root = checkRoot(pos[0] ?? ".");
+      const archive = flags.get("archive") as string | undefined;
       const target = (flags.get("target") as string | undefined) ?? "npm";
       if (target !== "npm" && target !== "docker") fail("--target must be npm or docker");
-      const result = publishCheck(root, target);
+      if (archive !== undefined && (pos[0] !== undefined || flags.has("target"))) fail("--archive checks one built package; do not combine it with a path or --target");
+      if (archive !== undefined && !existsSync(archive)) fail(`no archive at ${archive}`);
+      const result = archive === undefined ? publishCheck(checkRoot(pos[0] ?? "."), target) : archiveCheck(resolve(archive));
       process.stdout.write(flags.get("format") === "json" ? `${JSON.stringify(result, null, 2)}\n` : publishText(result));
       if (publishFails(result)) process.exitCode = 1;
       return;

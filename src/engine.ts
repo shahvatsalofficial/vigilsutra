@@ -246,12 +246,18 @@ function markLocal(root: string, findings: Finding[], files: ScannedFile[]): num
   return count;
 }
 
+/** The scope of a scan whose files the caller supplied. */
+function givenInventory(root: string, files: ScannedFile[]): Inventory {
+  const stats = { root: basename(root), filesScanned: files.length, bytesScanned: files.reduce((n, f) => n + Buffer.byteLength(f.text), 0), skippedIgnored: 0, skippedSymlinks: 0, skippedTooLarge: 0, skippedBinary: 0, skippedUnreadable: 0, truncated: false };
+  return { files, stats, allPaths: new Set(files.map((f) => f.path)) };
+}
+
 export function audit(opts: AuditOptions): ScanResult {
   const root = realpathSync(opts.root);
   const policy = opts.policy ?? loadPolicy(root, { explicitFile: opts.policyFile, ignoreProjectPolicy: opts.ignoreProjectPolicy });
   const deadline = Date.now() + policy.timeLimitMs;
   if (opts.local && (opts.staged || opts.since)) throw new Error("--local reads the working folder; do not combine it with --staged or --since");
-  const inv: Inventory = inventory(root, policy, deadline, opts.local);
+  const inv: Inventory = opts.files ? givenInventory(root, opts.files) : inventory(root, policy, deadline, opts.local);
   const extraNotes: string[] = [];
   let historyRan = false;
   let files = opts.files ?? inv.files;

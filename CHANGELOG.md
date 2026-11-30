@@ -1,7 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 - 2026-11-30
 
+### Read before upgrading
+
+- Advisory findings are now one per package version, so counts drop. Tools that expect one result per advisory must read the `dependency` object in JSON.
+- Advisory findings are `potential`, and development-only packages rank one severity lower, so a `--fail-on` gate can pass where it failed before.
+- Baselines from 0.11.0 keep covering the packages they accepted. A newly published advisory reopens its package.
+- `rules list` prints a maturity column.
+
+### Changes
+
+- Rules version `1.16.0`, 108 rules.
 - HTML report: a verdict, a "Fix first" list with one action per rule, Auto, Light, Dark and Mix themes (`--theme`, `?theme=`), print layout and clearer focus rings.
 - Hardening: git objects are never inflated past 32 MiB and delta chains are limited, so a hostile repository cannot exhaust memory. Reports say that quoted project text is data, not instructions.
 - Rules state a maturity (`stable` or `beta`) and CWE links. `rules list --maturity`, and `explain <fingerprint>` explains one finding from a report. Maturity does not change what fails a gate.

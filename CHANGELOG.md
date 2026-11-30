@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 - 2026-12-01
+
+### Read before upgrading
+
+- **Security fix, upgrade soon.** Versions 0.12.0 and earlier wrote reports and other output through a symlink or junction inside the scanned project, so a hostile repository could overwrite files elsewhere on the machine.
+- A command now fails, without writing, when its output path inside the project goes through a link. Projects that link `vigilsutra-report` on purpose must use `--report-dir` outside the project.
+- Large HTML reports show details for the 50 most severe findings; `results.json` holds all of them.
+- One new rule, `VS-IAC-013`.
+
+### Changes
 
 - Project documents: a generated page of what is not detected, supported versions and disclosure, CODEOWNERS, issue templates for false positives and misses, and a first pull request guide.
 - New rule `VS-IAC-013`: Cloudflare zones with TLS off, flexible, or below 1.2. Rules version `1.17.0`, 109 rules.

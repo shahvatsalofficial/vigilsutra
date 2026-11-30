@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use VigilSutra AI, please cite it as below."
 title: "VigilSutra AI: offline-first security and privacy auditor"
 type: software
-version: 0.12.0
-date-released: 2026-11-30
+version: 0.13.0
+date-released: 2026-12-01
 license: Apache-2.0
 repository-code: "https://github.com/shahvatsalofficial/vigilsutra"
 authors:

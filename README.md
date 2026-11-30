@@ -196,7 +196,7 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | Newer token formats: OpenAI, Anthropic, Hugging Face, SendGrid, chat webhooks, AWS secret key, Twilio, Mailgun, DigitalOcean, PyPI, Shopify, Stripe webhook, Telegram | `VS-SECRET-015..027` | **Implemented**. Format match only; validity is not checked |
 | Kubernetes: privileged, host namespaces, root / privilege escalation | `VS-K8S-001..003` | **Implemented** |
 | Databases listening everywhere, TLS off, default passwords, open data rules, grants to everyone ([matrix](docs/databases.md)) | `VS-DB-003..007` | **Implemented**. Configuration only; engine versions are not matched |
-| Cloud settings: encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins | `VS-IAC-007..012` | **Implemented**. Line patterns, not a plan evaluation |
+| Cloud settings: encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins | `VS-IAC-007..013` | **Implemented**. Line patterns, not a plan evaluation |
 | Terraform / IaC: open CIDR, public ACL, wildcard IAM | `VS-IAC-001..003` | **Implemented** |
 | JS / TS / Python code patterns: eval, shell injection, deserialization, SQLi, TLS off, weak hash, HTML sinks | `VS-CODE-001..007` | **Implemented** (pattern-based). A request-like name is tracked through a relative import. Object fields, dynamic import, and call returns are not tracked. |
 | AI agents: prompt-injection phrases, disabled approvals, unpinned MCP servers | `VS-AGENT-001..003` | **Implemented** |
@@ -222,6 +222,14 @@ vigilsutra adapters install claude --project /path/to/project
 Then ask: *"Use vigilsutra-prime to audit this repository and cite exact evidence."* The skill runs the offline CLI and reasons over the redacted JSON with your IDE's own model, so no extra API key is needed. Existing skill files are never overwritten without `--force`; `uninstall` removes only files VigilSutra installed.
 
 Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `infraguard`, `verify`, `supplywatch`, `identityguard`, `apishield`, `webshield`, `mobileshield`, `pipelineguard`, `datashield`, `agentshield`, `threatmap`, `compliancemap`, `remedy`, `riskrank` ([agent contract](docs/agent-contract.md)). Skills with no matching rule say what is not assessed.
+
+## HTML report
+
+`--theme auto|light|dark|mix`, or `report.theme: dark` in `.vigilsutra.yml`, sets the colours. Large reports show details for the 50 most severe findings; `results.json` holds all of them.
+
+## Limits at a glance
+
+[docs/limits.md](docs/limits.md) lists what VigilSutra does not detect.
 
 ## Privacy
 
@@ -289,7 +297,7 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 
 **Is it a penetration-testing tool?** No. It reads files only. It does not probe live systems, exploit anything or test credentials.
 
-**Does a clean report mean my project is secure?** No. It means the 108 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
+**Does a clean report mean my project is secure?** No. It means the 109 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
 
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 

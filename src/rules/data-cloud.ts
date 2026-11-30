@@ -108,6 +108,25 @@ export const dataCloudRules: Rule[] = [
   },
   {
     ...db,
+    id: "VS-IAC-013",
+    title: "Cloudflare zone allows weak or no encryption",
+    severity: "medium",
+    confidence: "high",
+    cwe: ["CWE-319", "CWE-326"],
+    description: "A Cloudflare setting turns TLS off, leaves the connection to the origin unverified or unencrypted, or accepts TLS 1.0 or 1.1.",
+    remediation: "Use `ssl = \"strict\"` and a minimum TLS version of 1.2.",
+    falsePositives: "A zone that serves only a static redirect.",
+    verification: "The zone shows Full (strict) and TLS 1.2 or later.",
+    applies: (f) => isTerraform(f) && /\bcloudflare_zone_setting/.test(f.text),
+    check: (f) =>
+      lineRule(f, /^\s*ssl\s*=\s*"(?:off|flexible)"|^\s*min_tls_version\s*=\s*"1\.[01]"|^\s*value\s*=\s*"(?:off|flexible|1\.[01])"/, {
+        skipComments: true,
+        // A bare `value` counts only in a block that names the TLS settings.
+        filter: (m, _line, n) => !m[0].trimStart().startsWith("value") || /setting_id\s*=\s*"(?:ssl|min_tls_version)"/.test(enclosingBlock(f, n).body)
+      })
+  },
+  {
+    ...db,
     id: "VS-IAC-007",
     title: "Encryption switched off",
     severity: "medium",

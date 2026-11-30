@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { ALL_RULES, CWE_NOTE, RULES_VERSION, findRule } from "./rules/index.js";
+import { ALL_RULES, CWE_NOTE, RULES_VERSION, findRule, maturityOf } from "./rules/index.js";
 import { ROTATION } from "./rules/secrets.js";
 import { isTestPath } from "./rules/util.js";
 import { inventory, type Inventory } from "./scope.js";
@@ -246,12 +246,18 @@ function markLocal(root: string, findings: Finding[], files: ScannedFile[]): num
   return count;
 }
 
+/** The scope of a scan whose files the caller supplied. */
+function givenInventory(root: string, files: ScannedFile[]): Inventory {
+  const stats = { root: basename(root), filesScanned: files.length, bytesScanned: files.reduce((n, f) => n + Buffer.byteLength(f.text), 0), skippedIgnored: 0, skippedSymlinks: 0, skippedTooLarge: 0, skippedBinary: 0, skippedUnreadable: 0, truncated: false };
+  return { files, stats, allPaths: new Set(files.map((f) => f.path)) };
+}
+
 export function audit(opts: AuditOptions): ScanResult {
   const root = realpathSync(opts.root);
   const policy = opts.policy ?? loadPolicy(root, { explicitFile: opts.policyFile, ignoreProjectPolicy: opts.ignoreProjectPolicy });
   const deadline = Date.now() + policy.timeLimitMs;
   if (opts.local && (opts.staged || opts.since)) throw new Error("--local reads the working folder; do not combine it with --staged or --since");
-  const inv: Inventory = inventory(root, policy, deadline, opts.local);
+  const inv: Inventory = opts.files ? givenInventory(root, opts.files) : inventory(root, policy, deadline, opts.local);
   const extraNotes: string[] = [];
   let historyRan = false;
   let files = opts.files ?? inv.files;
@@ -518,9 +524,13 @@ export function audit(opts: AuditOptions): ScanResult {
   return result;
 }
 
-export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false): boolean {
+export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false, stableOnly = false): boolean {
   const min = SEVERITY_ORDER.indexOf(failOn);
-  return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly));
+  const beta = (id: string): boolean => {
+    const rule = findRule(id);
+    return rule !== undefined && maturityOf(rule) === "beta";
+  };
+  return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly) && !(stableOnly && beta(f.ruleId)));
 }
 
 export function hasFile(root: string, rel: string): boolean {

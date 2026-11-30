@@ -21,6 +21,8 @@ export interface Policy {
   failOn?: Severity;
   disableRules: string[];
   waivers: Waiver[];
+  /** Theme of the HTML report when --theme is not given. */
+  reportTheme?: "auto" | "light" | "dark" | "mix";
   /** Honour `vigilsutra-ignore` comments. Off by default: a pull request could add one. */
   allowInlineIgnores?: boolean;
   /** Where the policy came from; reported so a hostile project policy cannot silently narrow a scan. */
@@ -81,7 +83,7 @@ export function parsePolicy(text: string): Partial<Policy> {
       (out[listKey] as string[]).push(stripQuotes(item[1].trim()));
       continue;
     }
-    const kv = /^([A-Za-z][A-Za-z0-9_]*):\s*(.*)$/.exec(raw);
+    const kv = /^([A-Za-z][A-Za-z0-9_.]*):\s*(.*)$/.exec(raw);
     if (!kv) throw new Error(`.vigilsutra.yml line ${i + 1}: unsupported syntax`);
     if (kv[2] === "") {
       listKey = kv[1];
@@ -91,7 +93,7 @@ export function parsePolicy(text: string): Partial<Policy> {
       out[kv[1]] = stripQuotes(kv[2].trim());
     }
   }
-  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores"]);
+  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme"]);
   for (const k of Object.keys(out)) if (!known.has(k)) throw new Error(`.vigilsutra.yml: unknown key "${k}"`);
   const p: Partial<Policy> = {};
   if (Array.isArray(out.ignore)) p.ignore = out.ignore;
@@ -107,6 +109,11 @@ export function parsePolicy(text: string): Partial<Policy> {
   if (typeof out.allowInlineIgnores === "string") {
     if (!["true", "false"].includes(out.allowInlineIgnores)) throw new Error(`.vigilsutra.yml: allowInlineIgnores must be true or false`);
     p.allowInlineIgnores = out.allowInlineIgnores === "true";
+  }
+  const theme = out["report.theme"];
+  if (theme !== undefined) {
+    if (theme !== "auto" && theme !== "light" && theme !== "dark" && theme !== "mix") throw new Error(`.vigilsutra.yml: report.theme must be auto, light, dark or mix`);
+    p.reportTheme = theme;
   }
   if (typeof out.failOn === "string") {
     if (!["critical", "high", "medium", "low", "info"].includes(out.failOn)) throw new Error(`.vigilsutra.yml: invalid failOn`);

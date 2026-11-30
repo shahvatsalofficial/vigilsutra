@@ -1199,6 +1199,135 @@ test("readRegular reads only a regular file within the limit", async (t) => {
   assert.equal(readRegular(join(root, "link"), 100), null);
 });
 
+test("publish-check reads a built zip and tar.gz without unpacking to disk", async () => {
+  const { deflateRawSync, gzipSync } = await import("node:zlib");
+  const token = "ghp" + "_" + "aB3d".repeat(9);
+  const files = { "pkg-1.0/pkg/a.py": `T = "${token}"\n`, "pkg-1.0/.env": "A=1\n", "pkg-1.0/ok.py": "1\n" };
+  const zip = () => {
+    const local = [], central = [];
+    let at = 0;
+    for (const [name, text] of Object.entries(files)) {
+      const data = Buffer.from(text), packed = deflateRawSync(data), n = Buffer.from(name);
+      const l = Buffer.alloc(30), c = Buffer.alloc(46);
+      l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt16LE(n.length, 26);
+      c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(packed.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+      local.push(l, n, packed); central.push(c, n);
+      at += 30 + n.length + packed.length;
+    }
+    const dir = Buffer.concat(central), end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+    return Buffer.concat([...local, dir, end]);
+  };
+  const tar = () => {
+    const blocks = Object.entries(files).map(([name, text]) => {
+      const data = Buffer.from(text), head = Buffer.alloc(512);
+      head.write(name, 0); head.write(data.length.toString(8).padStart(11, "0"), 124); head.write("0", 156); head.write("ustar", 257);
+      return Buffer.concat([head, data, Buffer.alloc(512 - (data.length % 512))]);
+    });
+    return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+  };
+  const root = project({ "unrelated.js": "1" });
+  for (const [name, body] of [["p.whl", zip()], ["p.tar.gz", tar()]]) {
+    writeFileSync(join(root, name), body);
+    const r = cli(["publish-check", "--archive", join(root, name), "--format", "json"]);
+    assert.equal(r.status, 1, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.files, Object.keys(files).sort(), name);
+    assert.deepEqual(out.problems.filter((p) => p.blocking).map((p) => p.path), ["pkg-1.0/.env"]);
+    assert.ok(out.secrets.some((f) => f.ruleId === "VS-SECRET-003" && f.path === "pkg-1.0/pkg/a.py"));
+    assert.ok(!r.stdout.includes(token));
+    assert.equal(existsSync(join(root, "pkg-1.0")), false);
+  }
+  writeFileSync(join(root, "bad.zip"), "not an archive");
+  assert.notEqual(cli(["publish-check", "--archive", join(root, "bad.zip")]).status, 0);
+  assert.equal(cli(["publish-check", root, "--archive", join(root, "p.whl")]).status, 2);
+});
+
+test("nothing is written through a link planted in the project", async () => {
+  const { refuseLinks } = await import("../dist/safe-path.js");
+  const { applyFixes } = await import("../dist/fix.js");
+  const { installAdapter } = await import("../dist/adapters.js");
+  const outside = project({ "keep.txt": "safe", "dir/x": "1" });
+  const root = project({ "a.js": "eval(x)\n" });
+  // A junction needs no special right on Windows; elsewhere it is an ordinary directory link.
+  for (const name of ["vigilsutra-report", ".claude", "out"]) symlinkSync(join(outside, "dir"), join(root, name), "junction");
+  assert.throws(() => refuseLinks(root, join(root, "out", "r.sarif")), /through a link/);
+  assert.doesNotThrow(() => refuseLinks(root, join(root, "new", "r.sarif")));
+  assert.doesNotThrow(() => refuseLinks(root, join(outside, "keep.txt")));
+  const report = spawnSync(process.execPath, [resolve("dist/cli.js"), "audit", "."], { cwd: root, encoding: "utf8" });
+  assert.notEqual(report.status, 0);
+  assert.match(report.stderr, /through a link/);
+  const out = spawnSync(process.execPath, [resolve("dist/cli.js"), "audit", ".", "--no-report", "--format", "sarif", "--out", "out/r.sarif"], { cwd: root, encoding: "utf8" });
+  assert.match(out.stderr, /through a link/);
+  assert.throws(() => installAdapter(root, "claude", true), /through a link/);
+  assert.throws(() => applyFixes([{ path: "out/x", line: 1, ruleId: "VS-K8S-002", before: "1", after: "2" }], root), /through a link/);
+  assert.deepEqual(readdirSync(join(outside, "dir")), ["x"]);
+  assert.equal(readFileSync(join(outside, "dir", "x"), "utf8"), "1");
+});
+
+test("hostile rule files are refused quickly", () => {
+  const deep = "a:\n" + Array.from({ length: 5000 }, (_, i) => `${" ".repeat(i + 1)}a:`).join("\n");
+  const root = project({ "deep.yml": deep, "big.yml": "id: " + "x".repeat(1_000_000), "bomb.json": "[".repeat(200_000) });
+  for (const name of ["deep.yml", "big.yml", "bomb.json"]) {
+    const started = Date.now();
+    const r = cli(["rules", "test", join(root, name)]);
+    assert.equal(r.status, 2, `${name}: ${r.status} ${r.stderr.slice(0, 200)}`);
+    assert.ok(Date.now() - started < 20000, name);
+  }
+});
+
+test("a large HTML report stays small, says what it omits, and the policy sets the theme", () => {
+  const files = {};
+  for (let i = 0; i < 40; i++) files[`src/a-rather-long-folder-name/component-number-${i}/index.js`] = Array.from({ length: 25 }, (_, n) => `eval(userSuppliedValueNumber${n});`).join("\n");
+  const root = project({ ...files, ".vigilsutra.yml": "report.theme: dark\n" });
+  const result = audit({ root, history: false, advisories: false });
+  assert.ok(result.findings.length >= 1000, String(result.findings.length));
+  const html = render(result, "html");
+  onlyHashedScript(html);
+  assert.ok(Buffer.byteLength(html) < 150 * 1024, `${Math.round(Buffer.byteLength(html) / 1024)} KB`);
+  assert.match(html, /50 most severe of \d+ findings/);
+  assert.equal(html.split('<details class="finding').length - 1, 50);
+  // No link points to a detail that was left out.
+  for (const [, id] of html.matchAll(/href="#(f-[0-9a-f]+)"/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const part of ['id="cat"', 'id="groupby"', 'class="card donut"', "Files with the most findings", "Copy locations"]) assert.ok(html.includes(part), part);
+  assert.equal(cli(["audit", root, "--no-history"]).status, 0);
+  assert.equal(cli(["audit", root, "--policy", join(root, ".vigilsutra.yml"), "--no-report", "--format", "html", "--out", join(root, "r.html")]).status, 0);
+  assert.ok(readFileSync(join(root, "r.html"), "utf8").includes('data-theme="dark"'));
+  assert.throws(() => parsePolicy("report.theme: pink\n"), /report\.theme/);
+});
+
+test("--stable-only leaves beta rules out of the gate", () => {
+  const root = project({ "m.tf": '  http_tokens = "optional"\n' });
+  const result = audit({ root, history: false, advisories: false });
+  assert.ok(result.findings.some((f) => f.ruleId === "VS-IAC-009"));
+  assert.equal(exceeds(result, "medium"), true);
+  assert.equal(exceeds(result, "medium", false, true), false);
+  assert.equal(cli(["audit", root, "--fail-on", "medium", "--no-report", "--no-history"]).status, 1);
+  assert.equal(cli(["audit", root, "--fail-on", "medium", "--stable-only", "--no-report", "--no-history"]).status, 0);
+});
+
+test("each cloud provider has a vulnerable and a clean Terraform case", () => {
+  // provider, rule, unsafe, safe
+  const cases = [
+    ["aws", "VS-IAC-007", 'resource "aws_db_instance" "d" {\n  storage_encrypted = false\n}', 'resource "aws_db_instance" "d" {\n  storage_encrypted = true\n}'],
+    ["azure", "VS-IAC-007", 'resource "azurerm_storage_account" "s" {\n  https_traffic_only_enabled = false\n}', 'resource "azurerm_storage_account" "s" {\n  https_traffic_only_enabled = true\n}'],
+    ["gcp", "VS-IAC-005", 'resource "google_storage_bucket_iam_member" "m" {\n  member = "allUsers"\n}', 'resource "google_storage_bucket_iam_member" "m" {\n  member = "serviceAccount:a@b.iam.gserviceaccount.com"\n}'],
+    ["cloudflare", "VS-IAC-013", 'resource "cloudflare_zone_setting" "t" {\n  setting_id = "min_tls_version"\n  value = "1.0"\n}', 'resource "cloudflare_zone_setting" "t" {\n  setting_id = "min_tls_version"\n  value = "1.3"\n}'],
+    ["digitalocean", "VS-IAC-001", 'resource "digitalocean_firewall" "f" {\n  inbound_rule {\n    port_range = "22"\n    source_addresses = ["0.0.0.0/0"]\n  }\n}', 'resource "digitalocean_firewall" "f" {\n  inbound_rule {\n    port_range = "22"\n    source_addresses = ["10.0.0.0/8"]\n  }\n}']
+  ];
+  const ids = (text) => audit({ root: project({ "m.tf": text + "\n" }), advisories: false, history: false }).findings.map((f) => f.ruleId);
+  for (const [provider, rule, bad, good] of cases) {
+    assert.ok(ids(bad).includes(rule), `${provider}: ${rule} not reported`);
+    assert.ok(!ids(good).includes(rule), `${provider}: ${rule} reported on the safe case`);
+  }
+});
+
+test("the limits page matches the scanner", () => {
+  const made = spawnSync(process.execPath, ["docs/gen-limits.mjs"], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  assert.equal(readFileSync("docs/limits.md", "utf8").replace(/\r\n/g, "\n"), made.stdout, "run: node docs/gen-limits.mjs > docs/limits.md");
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {
@@ -1210,6 +1339,7 @@ test("every rule has metadata and unique id", () => {
 });
 
 const PAIRS = [
+  ["VS-IAC-013", { "m.tf": 'resource "cloudflare_zone_settings_override" "z" {\n  settings {\n    ssl = "flexible"\n  }\n}' }, { "m.tf": 'resource "cloudflare_zone_settings_override" "z" {\n  settings {\n    ssl = "strict"\n    min_tls_version = "1.2"\n  }\n}' }],
   ...[
     ["015", "sk-" + "proj-" + "aB3".repeat(20)],
     ["016", "sk-" + "ant-api03-" + "aB3".repeat(20)],

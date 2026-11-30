@@ -12,6 +12,7 @@ Commands:
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
       \-\-theme <name>      HTML report theme: auto (default) | light | dark | mix
       \-\-ignore\-dev        With \-\-fail\-on, do not fail on development\-only dependencies
+      \-\-stable\-only       With \-\-fail\-on, do not fail on findings of beta rules
       \-\-baseline <file>   Suppress findings whose fingerprints are in this baseline
       \-\-policy <file>     Use this policy file instead of the project's .vigilsutra.yml
       \-\-no\-policy         Ignore the project's .vigilsutra.yml (use when auditing code you do not own)
@@ -50,6 +51,7 @@ Commands:
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
   publish\-check [path]    Check what would be published for secrets and files that should not ship
       \-\-target <t>        npm (default) | docker build context
+      \-\-archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       \-\-format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot

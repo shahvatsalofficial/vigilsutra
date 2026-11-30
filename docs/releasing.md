@@ -23,5 +23,16 @@ Fallback without Trusted Publishing: create a granular npm token limited to this
 { "scripts": { "prepublishOnly": "vigilsutra publish-check" } }
 ```
 
-Limits: character classes in ignore files are matched literally, binary files are not read for secrets, and Python distributions are not checked.
+Limits: character classes in ignore files are matched literally, binary files are not read for secrets, and zip64 archives are refused.
 
+For Python, or to check exactly what was built, pass the artifact. It is unpacked in memory and never run:
+
+```bash
+python -m build
+vigilsutra publish-check --archive dist/example-1.0.0-py3-none-any.whl
+vigilsutra publish-check --archive dist/example-1.0.0.tar.gz
+```
+
+## Cadence and changelog
+
+There is no fixed schedule: a release follows when a set of changes is ready. Every release has a changelog section. Changes that alter results (new or revised rules, changed exit codes or output) are listed under "Read before upgrading".

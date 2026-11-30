@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { refuseLinks } from "./safe-path.js";
 import { join } from "node:path";
 import type { Finding } from "./types.js";
 
@@ -67,6 +68,7 @@ export function applyFixes(edits: PlannedEdit[], root: string): number {
   let written = 0;
   for (const [path, list] of byPath) {
     const abs = join(root, path);
+    refuseLinks(root, abs);
     const text = readFileSync(abs, "utf8");
     const nl = text.includes("\r\n") ? "\r\n" : "\n";
     const lines = text.split(/\r?\n/);

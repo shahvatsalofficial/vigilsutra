@@ -150,6 +150,7 @@ code{background:color-mix(in srgb,var(--line) 55%,transparent);padding:.1em .35e
 th,td{border-bottom:1px solid var(--line);padding:.45rem .5rem;text-align:left;vertical-align:top}th{color:var(--muted);font-size:.75rem;text-transform:uppercase}.tw{overflow-x:auto}
 a{color:var(--accent)}dt{font-weight:700;margin-top:.5rem}dd{margin:0 0 .3rem 0;color:var(--muted)}footer{color:var(--muted);font-size:.85rem;margin-top:2.5rem}
 .hero .lead{margin:.2rem 0}.verdict{font-size:1.5rem;font-weight:800;margin:.2rem 0}.themes{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.themes[hidden]{display:none}.themes button{font:inherit;font-size:.85rem;cursor:pointer;min-height:2rem;padding:.1rem .8rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}.themes button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.donut{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center}.donut svg{width:9rem;height:9rem}.donut circle{fill:none;stroke-width:6}.donut text{font:700 9px system-ui,sans-serif;fill:var(--text)}.donut ul,.hot{list-style:none;padding:0;margin:0}.donut li{margin:.25rem 0}.d-critical{stroke:var(--crit)}.d-high{stroke:var(--high)}.d-medium{stroke:var(--med)}.d-low{stroke:var(--low)}.d-info{stroke:var(--info)}.hot li{margin:.5rem 0}.stack{display:flex}select{font:inherit;padding:.25rem .5rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
 #tools[hidden]{display:none}input[type=search]{font:inherit;padding:.3rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}button.copy{font:inherit;font-size:.8rem;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
 @media print{details{break-inside:avoid}details>*{display:block}}`;
 
@@ -181,20 +182,22 @@ const SCRIPT = `
   const apply = () => {
     const words = byId("q").value.toLowerCase().split(/\\s+/).filter(Boolean);
     const hideTests = byId("notest").checked;
-    const match = (el) => !(hideTests && el.dataset.test) && words.every((w) => el.textContent.toLowerCase().includes(w));
+    const category = byId("cat").value;
+    const match = (el) => !(hideTests && el.dataset.test) && (!category || el.dataset.cat === category) && words.every((w) => el.textContent.toLowerCase().includes(w));
     let shown = 0;
     for (const el of cards) { el.hidden = !match(el); if (!el.hidden) shown++; }
     for (const el of rows) el.hidden = !match(el);
     byId("count").textContent = shown + " of " + cards.length + " findings shown";
   };
   const group = () => {
-    if (!byId("byfile").checked) { holder.replaceChildren(...home); return; }
-    const files = new Map();
-    for (const el of cards) files.set(el.dataset.path, [...(files.get(el.dataset.path) || []), el]);
-    holder.replaceChildren(...[...files.keys()].sort().flatMap((path) => {
+    const by = byId("groupby").value;
+    if (!by) { holder.replaceChildren(...home); return; }
+    const sets = new Map();
+    for (const el of cards) sets.set(el.dataset[by], [...(sets.get(el.dataset[by]) || []), el]);
+    holder.replaceChildren(...[...sets.keys()].sort().flatMap((name) => {
       const title = document.createElement("h3");
-      title.textContent = path;
-      return [title, ...files.get(path)];
+      title.textContent = name;
+      return [title, ...sets.get(name)];
     }));
   };
   for (const button of document.querySelectorAll("button.copy")) {
@@ -205,13 +208,14 @@ const SCRIPT = `
   byId("tools").hidden = false;
   byId("q").addEventListener("input", apply);
   byId("notest").addEventListener("change", apply);
-  byId("byfile").addEventListener("change", group);
+  byId("groupby").addEventListener("change", group);
+  byId("cat").addEventListener("change", apply);
 })();
 `;
 const SCRIPT_HASH = createHash("sha256").update(SCRIPT).digest("base64");
 
 function findingHtml(f: Finding, i: number): string {
-  return `<details class="finding f-${f.severity}" data-path="${htmlEsc(f.path)}"${f.pathContext ? ' data-test="1"' : ""} id="f-${htmlEsc(f.fingerprint.slice(0, 12))}"${(f.severity === "critical" || f.severity === "high") && !f.pathContext ? " open" : ""}>
+  return `<details class="finding f-${f.severity}" data-path="${htmlEsc(f.path)}"${f.pathContext ? ' data-test="1"' : ""} data-rule="${htmlEsc(f.ruleId)}" data-cat="${htmlEsc(f.category)}" id="f-${htmlEsc(f.fingerprint.slice(0, 12))}"${(f.severity === "critical" || f.severity === "high") && !f.pathContext ? " open" : ""}>
 <summary><span class="sev ${f.severity}">${f.severity}</span> ${htmlEsc(f.ruleId)}: ${htmlEsc(f.title)}</summary>
 <p class="where">${htmlEsc(f.path)}:${f.startLine}</p>
 <p><span class="chip">${htmlEsc(f.status)}</span><span class="chip">confidence ${htmlEsc(f.confidence)}</span>${f.pathContext ? '<span class="chip">test, example or vendored path</span>' : ""}${f.cwe.map((c) => `<span class="chip">${htmlEsc(c)}</span>`).join("")}</p>
@@ -221,13 +225,47 @@ function findingHtml(f: Finding, i: number): string {
 </details>`;
 }
 
+/** The HTML stays small enough to open and share; the JSON report always holds everything. */
+const ROW_CAP = 150;
+const DETAIL_CAP = 50;
+
+/** Share of each severity as a ring. The numbers are written beside it, so colour is not the only cue. */
+function donut(r: ScanResult): string {
+  let offset = 25;
+  const rings = SEV.filter((s) => r.summary.bySeverity[s])
+    .map((s) => {
+      const share = (r.summary.bySeverity[s] / r.summary.total) * 100;
+      const ring = `<circle class="d-${s}" cx="21" cy="21" r="15.915" stroke-dasharray="${share.toFixed(2)} ${(100 - share).toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>`;
+      offset -= share;
+      return ring;
+    })
+    .join("");
+  const key = SEV.filter((s) => r.summary.bySeverity[s]).map((s) => `<li><span class="sev ${s}">${s}</span> ${r.summary.bySeverity[s]}</li>`).join("");
+  return `<div class="card donut"><svg viewBox="0 0 42 42" role="img" aria-label="Findings by severity">${rings}<text x="21" y="24" text-anchor="middle">${r.summary.total}</text></svg><ul>${key}</ul></div>`;
+}
+
+/** The files with the most findings, each bar split by severity. */
+function hotspots(r: ScanResult): string {
+  const files = new Map<string, Finding[]>();
+  for (const f of r.findings) if (f.path !== "." && !f.pathContext) files.set(f.path, [...(files.get(f.path) ?? []), f]);
+  const top = [...files].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)).slice(0, 5);
+  if (top.length < 2) return "";
+  const most = top[0][1].length;
+  const rows = top.map(([path, list]) => {
+    const counts = SEV.map((s) => [s, list.filter((f) => f.severity === s).length] as const).filter(([, n]) => n);
+    return `<li><span class="where">${htmlEsc(path)}</span> <span class="meta">${counts.map(([s, n]) => `${n} ${s}`).join(", ")}</span><div class="bar stack">${counts.map(([s, n]) => `<i class="${s}" style="width:${((n / most) * 100).toFixed(1)}%"></i>`).join("")}</div></li>`;
+  });
+  return `<h2>Files with the most findings</h2><ul class="hot">${rows.join("")}</ul>`;
+}
+
 /** One action per rule, worst and most frequent first. Test and example paths do not drive it. */
-function fixFirst(r: ScanResult): { severity: Severity; title: string; count: number; first: Finding }[] {
-  const groups = new Map<string, { severity: Severity; title: string; count: number; first: Finding }>();
+function fixFirst(r: ScanResult): { severity: Severity; title: string; count: number; first: Finding; places: string[] }[] {
+  const groups = new Map<string, { severity: Severity; title: string; count: number; first: Finding; places: string[] }>();
   for (const f of r.findings) {
     if (f.pathContext || f.severity === "info") continue;
-    const g = groups.get(f.ruleId) ?? { severity: f.severity, title: f.dependency ? "Upgrade packages with recorded advisories" : f.title, count: 0, first: f };
+    const g = groups.get(f.ruleId) ?? { severity: f.severity, title: f.dependency ? "Upgrade packages with recorded advisories" : f.title, count: 0, first: f, places: [] };
     g.count++;
+    if (g.places.length < 20) g.places.push(`${f.path}:${f.startLine}`);
     if (SEV.indexOf(f.severity) < SEV.indexOf(g.severity)) Object.assign(g, { severity: f.severity, first: f });
     groups.set(f.ruleId, g);
   }
@@ -243,17 +281,24 @@ export function toHtml(r: ScanResult, theme: Theme = "auto"): string {
   const urgent = actions.some((a) => a.severity === "critical" || a.severity === "high");
   const verdict = urgent ? "Do not release as is" : "No blocking findings from the implemented rules";
   let n = 0;
+  // Findings arrive worst first, so what is cut is the least severe.
+  const detailed = r.findings.slice(0, DETAIL_CAP);
+  const linked = new Set(detailed);
+  const link = (f: Finding, label: string): string => (linked.has(f) ? `<a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${label}</a>` : label);
+  const own = r.findings.filter((f) => !f.dependency);
+  const categories = [...new Set(r.findings.map((f) => f.category))].sort();
   const groups = SEV.map((s) => {
-    const g = r.findings.filter((f) => f.severity === s);
+    const g = detailed.filter((f) => f.severity === s);
     if (!g.length) return "";
     return `<h3 class="f-${s}">${SEV_LABEL[s]} (${g.length})</h3>\n${g.map((f) => findingHtml(f, ++n)).join("\n")}`;
   }).join("\n");
-  const rows = r.findings.map((f, i) => f.dependency ? "" : `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
+  const rows = own.slice(0, ROW_CAP).map((f, i) => `<tr class="f-${f.severity}" data-cat="${htmlEsc(f.category)}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where">${link(f, `${htmlEsc(f.path)}:${f.startLine}`)}</td><td>${htmlEsc(f.status)}</td></tr>`).join("");
   const deps = r.findings
     .filter((f) => f.dependency)
+    .slice(0, ROW_CAP)
     .map((f) => {
       const d = f.dependency!;
-      return `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td><span class="sev ${f.severity}">${f.severity}</span></td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(`${d.name}@${d.version}`)}</a></td><td>${d.ids.length}</td><td>${htmlEsc(d.fixedIn ?? "no single fix")}</td><td>${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"}</td></tr>`;
+      return `<tr class="f-${f.severity}" data-cat="${htmlEsc(f.category)}"${f.pathContext ? ' data-test="1"' : ""}><td><span class="sev ${f.severity}">${f.severity}</span></td><td class="where">${link(f, htmlEsc(`${d.name}@${d.version}`))}</td><td>${d.ids.length}</td><td>${htmlEsc(d.fixedIn ?? "no single fix")}</td><td>${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"}</td></tr>`;
     })
     .join("");
   return `<!doctype html>
@@ -269,15 +314,18 @@ export function toHtml(r: ScanResult, theme: Theme = "auto"): string {
 <div class="card hero"><p class="verdict">${verdict}</p><p class="lead">${htmlEsc(plainSummary(r))}</p>
 <p class="meta">Confirmed by evidence: <strong>${confirmed}</strong> &middot; Potential (needs a person to confirm): <strong>${potential}</strong> &middot; Total: <strong>${r.summary.total}</strong>${r.summary.baselineSuppressed ? ` &middot; Hidden by baseline: ${r.summary.baselineSuppressed}` : ""}</p></div>
 <div class="grid">${stats}</div>
-${actions.length ? `<h2>Fix first</h2><ol>${actions.slice(0, 10).map((a) => `<li><span class="sev ${a.severity}">${a.severity}</span> <a href="#f-${htmlEsc(a.first.fingerprint.slice(0, 12))}"><strong>${htmlEsc(a.first.ruleId)}</strong> ${htmlEsc(a.title)}</a> (${a.count}) <span class="where">${htmlEsc(a.first.path)}:${a.first.startLine}</span></li>`).join("")}</ol>${actions.length > 10 ? `<p class="meta">${actions.length - 10} more rules are listed below.</p>` : ""}` : ""}
+${r.summary.total ? donut(r) : ""}
+${actions.length ? `<h2>Fix first</h2><ol>${actions.slice(0, 10).map((a) => `<li><span class="sev ${a.severity}">${a.severity}</span> ${link(a.first, `<strong>${htmlEsc(a.first.ruleId)}</strong> ${htmlEsc(a.title)}`)} (${a.count}) <span class="where">${htmlEsc(a.first.path)}:${a.first.startLine}</span> <button type="button" class="copy" data-copy="${htmlEsc(a.places.join("\n"))}" hidden>Copy locations</button></li>`).join("")}</ol>${actions.length > 10 ? `<p class="meta">${actions.length - 10} more rules are listed below.</p>` : ""}` : ""}
+${hotspots(r)}
 <h2>How to read this report</h2>
 <dl>${READING_GUIDE.map(([k, v]) => `<dt>${htmlEsc(k)}</dt><dd>${md(v)}</dd>`).join("")}</dl>
 <h2>All findings</h2>
-${r.findings.length ? `<div id="tools" class="filters" hidden><label>Search <input type="search" id="q" placeholder="rule, path or text"></label><label><input type="checkbox" id="notest"> Hide test and example paths</label><label><input type="checkbox" id="byfile"> Group details by file</label><span id="count" class="meta" aria-live="polite"></span></div>` : ""}
+${r.findings.length ? `<div id="tools" class="filters" hidden><label>Search <input type="search" id="q" placeholder="rule, path or text"></label><label><input type="checkbox" id="notest"> Hide test and example paths</label><label>Category <select id="cat"><option value="">All</option>${categories.map((c) => `<option>${htmlEsc(c)}</option>`).join("")}</select></label><label>Group details by <select id="groupby"><option value="">Severity</option><option value="path">File</option><option value="rule">Rule</option><option value="cat">Category</option></select></label><span id="count" class="meta" aria-live="polite"></span></div>` : ""}
 ${r.findings.length ? `<fieldset class="filters"><legend class="meta">Show severities</legend>${SEV.filter((s) => r.summary.bySeverity[s]).map((s) => `<label><input type="checkbox" id="show-${s}" checked> ${SEV_LABEL[s]} (${r.summary.bySeverity[s]})</label>`).join("")}</fieldset>` : ""}
 ${r.findings.length ? `<div class="tw card"><table><thead><tr><th>#</th><th>Severity</th><th>Rule</th><th>What</th><th>Where</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : "<p>No findings from the implemented rules. This is not proof of security.</p>"}
 ${deps ? `<h2>Dependencies</h2><div class="tw card"><table><thead><tr><th>Severity</th><th>Package</th><th>Advisories</th><th>Fixed in</th><th>Use</th></tr></thead><tbody>${deps}</tbody></table></div>` : ""}
 <h2>Details</h2>
+${r.findings.length > detailed.length || own.length > ROW_CAP ? `<p class="card">To keep this file small it shows details for the ${detailed.length} most severe of ${r.findings.length} findings, and at most ${ROW_CAP} table rows. results.json holds every finding.</p>` : ""}
 ${groups ? `<div id="findings">\n${groups}\n</div>` : "<p>Nothing to show.</p>"}
 <h2>Next steps</h2><ol>${NEXT_STEPS.map((t) => `<li>${md(t)}</li>`).join("")}</ol>
 ${r.findings.length ? `<div class="card"><p>Accept what exists today and fail only on new findings:</p><pre>vigilsutra baseline --out .vigilsutra-baseline.json\nvigilsutra audit --baseline .vigilsutra-baseline.json --fail-on high</pre></div>` : ""}

@@ -16,7 +16,8 @@ import { annotations } from "./reporters/annotations.js";
 import { THEMES, type Theme } from "./reporters/rich.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
-import { publishCheck, publishFails, publishText } from "./publish.js";
+import { refuseLinks } from "./safe-path.js";
+import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
 
@@ -31,6 +32,7 @@ Commands:
       --fail-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
       --theme <name>      HTML report theme: auto (default) | light | dark | mix
       --ignore-dev        With --fail-on, do not fail on development-only dependencies
+      --stable-only       With --fail-on, do not fail on findings of beta rules
       --baseline <file>   Suppress findings whose fingerprints are in this baseline
       --policy <file>     Use this policy file instead of the project's .vigilsutra.yml
       --no-policy         Ignore the project's .vigilsutra.yml (use when auditing code you do not own)
@@ -69,6 +71,7 @@ Commands:
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
   publish-check [path]    Check what would be published for secrets and files that should not ship
       --target <t>        npm (default) | docker build context
+      --archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       --format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
@@ -94,9 +97,9 @@ interface Args {
 
 const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -223,6 +226,11 @@ function packageFiles(root: string): string[] {
  * A folder that holds nothing else also gets a .gitignore so reports are not committed by accident.
  */
 function writeReportFolder(dir: string, result: ScanResult, root: string, theme?: Theme): void {
+  const check = (target: string): void => {
+    for (const base of [root, process.cwd()]) refuseLinks(base, target);
+  };
+  check(dir);
+  for (const name of [".gitignore", ...REPORT_FILES.map(([file]) => file)]) check(join(dir, name));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const ours = new Set([".gitignore", ...REPORT_FILES.map(([name]) => name)]);
   const shared = readdirSync(dir).some((name) => !ours.has(name));
@@ -237,6 +245,7 @@ function writeReportFolder(dir: string, result: ScanResult, root: string, theme?
 
 function writeOut(file: string, data: string): void {
   const abs = resolve(file);
+  refuseLinks(process.cwd(), abs);
   mkdirSync(dirname(abs), { recursive: true });
   writeFileSync(abs, data);
 }
@@ -289,9 +298,10 @@ function main(): void {
         baselineFile: typeof baselineFile === "string" ? resolve(baselineFile) : undefined
       });
       const took = ((Date.now() - started) / 1000).toFixed(1);
-      const theme = flags.get("theme") as Theme | undefined;
+      const projectPolicy = loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy });
+      const failOn = sev(flags.get("fail-on")) ?? projectPolicy.failOn;
+      const theme = (flags.get("theme") as Theme | undefined) ?? projectPolicy.reportTheme;
       if (theme !== undefined && !THEMES.includes(theme)) fail("--theme must be auto, light, dark or mix");
-      const failOn = sev(flags.get("fail-on")) ?? loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy }).failOn;
       const out = flags.get("out");
       if (typeof out === "string") {
         writeOut(out, render(result, format as Format, false, theme));
@@ -314,7 +324,7 @@ function main(): void {
       if (flags.has("verbose")) for (const note of result.limitations) process.stderr.write(`note: ${note}\n`);
       // Safe to paste into a bug report: counts and versions only.
       if (flags.has("debug")) process.stderr.write(`debug: ${JSON.stringify({ version: VERSION, node: process.version, platform: process.platform, flags: [...flags.keys()].sort(), seconds: Number(took), files: result.scope.filesScanned, bytes: result.scope.bytesScanned, findings: result.summary.total, truncated: result.scope.truncated })}\n`);
-      if (failOn && exceeds(result, failOn, flags.has("ignore-dev"))) process.exit(1);
+      if (failOn && exceeds(result, failOn, flags.has("ignore-dev"), flags.has("stable-only"))) process.exit(1);
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;
@@ -516,10 +526,12 @@ function main(): void {
       return;
     }
     case "publish-check": {
-      const root = checkRoot(pos[0] ?? ".");
+      const archive = flags.get("archive") as string | undefined;
       const target = (flags.get("target") as string | undefined) ?? "npm";
       if (target !== "npm" && target !== "docker") fail("--target must be npm or docker");
-      const result = publishCheck(root, target);
+      if (archive !== undefined && (pos[0] !== undefined || flags.has("target"))) fail("--archive checks one built package; do not combine it with a path or --target");
+      if (archive !== undefined && !existsSync(archive)) fail(`no archive at ${archive}`);
+      const result = archive === undefined ? publishCheck(checkRoot(pos[0] ?? "."), target) : archiveCheck(resolve(archive));
       process.stdout.write(flags.get("format") === "json" ? `${JSON.stringify(result, null, 2)}\n` : publishText(result));
       if (publishFails(result)) process.exitCode = 1;
       return;

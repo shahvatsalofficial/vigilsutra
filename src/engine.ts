@@ -46,6 +46,8 @@ export interface AuditOptions {
   authors?: boolean;
   /** Also read untracked .env files, and say which findings git does not have yet. */
   local?: boolean;
+  /** Apply rules to exactly these files instead of the inventory; history is not read. */
+  files?: ScannedFile[];
   /** Rules from a file the caller named; see custom-rules.ts. */
   extraRules?: Rule[];
 }
@@ -252,7 +254,7 @@ export function audit(opts: AuditOptions): ScanResult {
   const inv: Inventory = inventory(root, policy, deadline, opts.local);
   const extraNotes: string[] = [];
   let historyRan = false;
-  let files = inv.files;
+  let files = opts.files ?? inv.files;
   if (opts.staged && opts.since) throw new Error("use either --staged or --since, not both");
   if (opts.staged) {
     const staged = stagedBlobs(root);
@@ -269,7 +271,7 @@ export function audit(opts: AuditOptions): ScanResult {
     if (!rev.blobs) throw new Error(rev.note);
     files = files.filter((f) => rev.blobs!.get(f.path) !== blobHash(f.text, rev.algo));
     extraNotes.push(`Diff scan kept worktree files that differ from ${opts.since}. Git history was not scanned. Run without --since to read history.`);
-  } else if (opts.history !== false) {
+  } else if (opts.history !== false && !opts.files) {
     const current = new Map(files.map((f) => [f.path, f.text]));
     const hist = scanHistory(root, policy.ignore, current, deadline, opts.authors);
     files = files.concat(hist.files);

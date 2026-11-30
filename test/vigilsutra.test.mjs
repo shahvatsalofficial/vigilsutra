@@ -289,7 +289,7 @@ test("docs, rule counts and help match the code", () => {
   assert.ok(read("README.md").includes(`the ${ALL_RULES.length} implemented rules`), "README rule count");
   assert.ok(read("site/diagrams.mjs").includes(`"${ALL_RULES.length} rules per file"`), "site diagram rule count");
   const help = cli(["--help"]).stdout;
-  for (const command of ["advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  for (const command of ["publish-check", "advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
 });
 
 test("completion scripts list the commands and options", () => {
@@ -1078,6 +1078,43 @@ test("doctor proves an audit is offline, and the proof catches a rule that calls
   const attempts = await prove(() => audit({ root, extraRules: [calls], advisories: false, history: false }));
   assert.deepEqual(attempts.map((a) => a.call), ["fetch"]);
   assert.equal(typeof globalThis.fetch, "function");
+});
+
+test("publish-check fails on env files, source maps and secrets in the published set only", () => {
+  const token = "ghp" + "_" + "aB3d".repeat(9);
+  const root = project({
+    "package.json": JSON.stringify({ name: "p", version: "1.0.0", files: ["dist", "!dist/private"] }),
+    "README.md": "x",
+    "dist/a.js": "export const a = 1;\n",
+    "dist/a.js.map": "{}",
+    "dist/.env": "TOKEN=abc\n",
+    "dist/private/key.pem": "x",
+    "src/secret.js": `const t = "${token}";\n`
+  });
+  const r = cli(["publish-check", root, "--format", "json"]);
+  assert.equal(r.status, 1, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.files, ["README.md", "dist/.env", "dist/a.js", "dist/a.js.map", "package.json"]);
+  assert.deepEqual(out.problems.filter((p) => p.blocking).map((p) => p.path), ["dist/.env", "dist/a.js.map"]);
+  assert.equal(out.secrets.some((f) => f.path.startsWith("src/")), false);
+
+  const clean = project({ "package.json": '{"name":"p","version":"1.0.0","files":["lib"]}', "lib/a.js": "1\n", ".env": "TOKEN=abc\n" });
+  assert.equal(cli(["publish-check", clean]).status, 0);
+  const leak = project({ "package.json": '{"name":"p","version":"1.0.0"}', "a.js": `const t = "${token}";\n`, "skip/b.map": "{}", ".npmignore": "skip/\n" });
+  const found = cli(["publish-check", leak]);
+  assert.equal(found.status, 1);
+  assert.ok(found.stdout.includes("VS-SECRET-003") && !found.stdout.includes(token) && !found.stdout.includes("b.map"));
+  const image = project({ ".dockerignore": "secrets\n*.log\n", "Dockerfile": "FROM a:1\n", "secrets/id_rsa": "x", "run.log": "x" });
+  assert.equal(cli(["publish-check", image, "--target", "docker"]).status, 0);
+  assert.equal(cli(["publish-check", image, "--target", "pypi"]).status, 2);
+});
+
+test("publish-check agrees with npm on this package's own file set", () => {
+  const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { encoding: "utf8", shell: process.platform === "win32" });
+  assert.equal(packed.status, 0, packed.stderr);
+  const expected = JSON.parse(packed.stdout)[0].files.map((f) => f.path).sort();
+  const actual = JSON.parse(cli(["publish-check", ".", "--format", "json"]).stdout).files.sort();
+  assert.deepEqual(actual, expected);
 });
 
 test("every rule has metadata and unique id", () => {

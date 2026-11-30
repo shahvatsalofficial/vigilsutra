@@ -15,6 +15,7 @@ import { loadCustomRules, testCustomRules } from "./custom-rules.js";
 import { annotations } from "./reporters/annotations.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
+import { publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
@@ -61,6 +62,9 @@ Commands:
   doctor                  Environment and offline-readiness check
       --prove-offline     Audit [path] with network and process calls blocked, and report any attempt
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
+  publish-check [path]    Check what would be published for secrets and files that should not ship
+      --target <t>        npm (default) | docker build context
+      --format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
@@ -83,9 +87,9 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "sha256", "signature", "public-key"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
 
@@ -169,6 +173,7 @@ const EXAMPLES: Record<string, string[]> = {
   doctor: ["vigilsutra doctor"],
   completion: ["vigilsutra completion bash >> ~/.bashrc"],
   waivers: ["vigilsutra waivers ."],
+  "publish-check": ["vigilsutra publish-check", "vigilsutra publish-check . --target docker"],
   advisories: ["vigilsutra advisories status", "vigilsutra advisories verify db.json.gz --sha256 <hex>"],
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
@@ -482,6 +487,15 @@ function main(): void {
         `Claude project skills: ${existsSync(join(process.cwd(), ".claude", "skills", ".vigilsutra-managed.json")) ? "installed" : "not-installed"}`
       ];
       process.stdout.write(lines.join("\n") + "\n");
+      return;
+    }
+    case "publish-check": {
+      const root = checkRoot(pos[0] ?? ".");
+      const target = (flags.get("target") as string | undefined) ?? "npm";
+      if (target !== "npm" && target !== "docker") fail("--target must be npm or docker");
+      const result = publishCheck(root, target);
+      process.stdout.write(flags.get("format") === "json" ? `${JSON.stringify(result, null, 2)}\n` : publishText(result));
+      if (publishFails(result)) process.exitCode = 1;
       return;
     }
     case "init": {

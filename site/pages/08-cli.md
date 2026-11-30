@@ -61,6 +61,7 @@
 | `--prune` | `baseline`: drop entries that no longer match |
 | `vigilsutra advisories status [file]` | Date, age and ecosystems of a snapshot |
 | `vigilsutra advisories verify <file>` | Check a snapshot with `--sha256 <hex>`, or `--signature <file>` with `--public-key <file>`. Nothing is downloaded |
+| `vigilsutra publish-check [path]` | Check what would be published (`--target npm` or `docker`) for secrets and files that should not ship |
 | `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
 
 ## Exit codes

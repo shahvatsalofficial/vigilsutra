@@ -4,4 +4,6 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY . .
 USER node
+# The orchestrator checks health in this example.
+HEALTHCHECK NONE
 CMD ["node", "server.js"]

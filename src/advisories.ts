@@ -88,17 +88,31 @@ export function matchAdvisories(components: Component[], db: AdvisoryDb): Adviso
     const list = db.get(`${c.ecosystem}\0${c.name.toLowerCase()}`);
     if (!list) continue;
     for (const advisory of list) {
-      if (affected(c.version, advisory)) out.push({ component: c, advisory });
+      if (affected(c.version, advisory, c.ecosystem)) out.push({ component: c, advisory });
     }
   }
   return out;
 }
 
-function affected(version: string, advisory: Advisory): boolean {
+/** Ecosystems that mark releases and pre-releases with words, often after a dot: `1.0.0.rc1`, `4.1.0.Final`. */
+const WORDED = new Set(["maven", "gem", "nuget", "composer"]);
+
+/** The form `cmp` reads: release words dropped, a worded pre-release moved behind a hyphen. */
+function normalise(version: string, ecosystem: string): string {
   const v = version.replace(/^v/, "");
-  if (cmp(v, advisory.introduced.replace(/^v/, "")) < 0) return false;
-  if (advisory.fixed && cmp(v, advisory.fixed.replace(/^v/, "")) >= 0) return false;
-  if (advisory.lastAffected && cmp(v, advisory.lastAffected.replace(/^v/, "")) > 0) return false;
+  if (!WORDED.has(ecosystem)) return v;
+  return v
+    .toLowerCase()
+    .replace(/[.-](final|release|ga|jre|android)$/, "")
+    .replace(/^([0-9.]+?)\.(?=[a-z])/, "$1-");
+}
+
+function affected(version: string, advisory: Advisory, ecosystem: string): boolean {
+  const v = normalise(version, ecosystem);
+  const at = (other: string): number => cmp(v, normalise(other, ecosystem));
+  if (at(advisory.introduced) < 0) return false;
+  if (advisory.fixed && at(advisory.fixed) >= 0) return false;
+  if (advisory.lastAffected && at(advisory.lastAffected) > 0) return false;
   return true;
 }
 

@@ -115,7 +115,7 @@ Full sample reports (labelled as samples, generated from the demo project): [HTM
 |---|---|
 | `vigilsutra report [path]` | Scan and write `report.md`, `report.html`, `results.json`, `results.sarif` to `./vigilsutra-report/` (or `--report-dir`). |
 | `vigilsutra audit [path]` | Read-only scan. Always writes `vigilsutra-report/report.md` and `report.html` (plus JSON and SARIF) unless `--no-report`. Also reads git history unless `--no-history`. `--since <rev>` keeps files that differ from that revision. `--staged` reads the index. `--no-advisories` skips the shipped snapshot. `--advisories <file>` selects another one. Other flags: `--fail-on`, `--baseline`, `--policy`, `--no-policy`, `--report-dir`, `--no-color`. |
-| `vigilsutra sbom [path]` | CycloneDX 1.6 JSON of pinned npm, PyPI, and Go components. `--out <file>` writes it. |
+| `vigilsutra sbom [path]` | CycloneDX 1.6 JSON of pinned npm, PyPI, Go, Cargo, Composer, RubyGems, Maven and NuGet components. `--out <file>` writes it. |
 | `vigilsutra fix [path]` | Dry-run deterministic edits. `--apply` writes them. Secrets are never rewritten. |
 | `vigilsutra baseline --out f.json` | Record current findings as accepted, so CI fails only on new ones. |
 | `vigilsutra verify --previous results.json` | Re-scan and show what is no longer detected, remaining, or new. |
@@ -142,7 +142,7 @@ It never rewrites secrets, and never changes a hash algorithm: protocols such as
 
 ## Advisory snapshot updates
 
-The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers npm, PyPI and Go.
+The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers all of these.
 
 ## Custom rules
 
@@ -192,13 +192,16 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | Request data in a deep merge (prototype pollution) | `VS-CODE-020` | **Implemented** (same line only) |
 | Image tags, writable filesystems, token mounts, plain secret values, open load balancers and cluster-admin bindings; public CloudFormation and Bicep resources | `VS-K8S-008..013`, `VS-IAC-006` | **Implemented** (per manifest) |
 | Host paths, dangerous capabilities, RBAC wildcards, host-level Docker Compose settings | `VS-K8S-004..006`, `VS-COMPOSE-001` | **Implemented** |
-| Docker: root user, `:latest`, `curl \| sh` | `VS-DOCKER-001..003` | **Implemented** |
+| Docker: root user, `:latest`, `curl \| sh`, remote `ADD`, `chmod 777`, `sudo`, missing health check | `VS-DOCKER-001..007` | **Implemented** |
+| Newer token formats: OpenAI, Anthropic, Hugging Face, SendGrid, chat webhooks, AWS secret key, Twilio, Mailgun, DigitalOcean, PyPI, Shopify, Stripe webhook, Telegram | `VS-SECRET-015..027` | **Implemented**. Format match only; validity is not checked |
 | Kubernetes: privileged, host namespaces, root / privilege escalation | `VS-K8S-001..003` | **Implemented** |
+| Databases listening everywhere, TLS off, default passwords, open data rules, grants to everyone ([matrix](docs/databases.md)) | `VS-DB-003..007` | **Implemented**. Configuration only; engine versions are not matched |
+| Cloud settings: encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins | `VS-IAC-007..012` | **Implemented**. Line patterns, not a plan evaluation |
 | Terraform / IaC: open CIDR, public ACL, wildcard IAM | `VS-IAC-001..003` | **Implemented** |
 | JS / TS / Python code patterns: eval, shell injection, deserialization, SQLi, TLS off, weak hash, HTML sinks | `VS-CODE-001..007` | **Implemented** (pattern-based). A request-like name is tracked through a relative import. Object fields, dynamic import, and call returns are not tracked. |
 | AI agents: prompt-injection phrases, disabled approvals, unpinned MCP servers | `VS-AGENT-001..003` | **Implemented** |
 | Privacy signals (PII in logs, trackers), missing `SECURITY.md` | `VS-PRIV-001..002`, `VS-PROC-001` | **Implemented** |
-| Manifest checks and an offline advisory snapshot (npm, PyPI, Go; built 2026-11-07) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
+| Manifest checks and an offline advisory snapshot (npm, PyPI, Go, Cargo, Composer, RubyGems, Maven, NuGet; built 2026-11-29) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
 | SARIF 2.1.0, JSON, Markdown, HTML, baselines, verify, dated waivers | | **Implemented** |
 | Claude, Cursor, Codex, Gemini CLI, and Copilot skill adapters | | **Implemented** as file copy. In-IDE behaviour is not automated-tested |
 | Diff scan (`--since`) and staged scan (`--staged`, pre-commit hook) | | **Implemented** |
@@ -219,6 +222,16 @@ vigilsutra adapters install claude --project /path/to/project
 Then ask: *"Use vigilsutra-prime to audit this repository and cite exact evidence."* The skill runs the offline CLI and reasons over the redacted JSON with your IDE's own model, so no extra API key is needed. Existing skill files are never overwritten without `--force`; `uninstall` removes only files VigilSutra installed.
 
 Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `infraguard`, `verify`, `supplywatch`, `identityguard`, `apishield`, `webshield`, `mobileshield`, `pipelineguard`, `datashield`, `agentshield`, `threatmap`, `compliancemap`, `remedy`, `riskrank` ([agent contract](docs/agent-contract.md)). Skills with no matching rule say what is not assessed.
+
+## Docker
+
+```bash
+docker build -t vigilsutra .
+mkdir -p out
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/scan:ro" -v "$PWD/out:/out" vigilsutra audit /scan
+```
+
+Reports appear in `out/vigilsutra-report/` and only their owner can read them, so `--user` runs the container as you. Without it the container runs as user 1000. The image is built locally; none is published to a registry.
 
 ## CI example
 
@@ -272,7 +285,7 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 
 **Is it a penetration-testing tool?** No. It reads files only. It does not probe live systems, exploit anything or test credentials.
 
-**Does a clean report mean my project is secure?** No. It means the 80 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
+**Does a clean report mean my project is secure?** No. It means the 108 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-07. Name tracking stops at object fields, dynamic imports, and function returns.
 
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 

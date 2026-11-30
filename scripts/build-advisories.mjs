@@ -38,6 +38,8 @@ process.stderr.write(`wrote ${dest} from ${docs} documents, ${packages.size} pac
 
 function ingest(doc) {
   if (!doc || typeof doc.id !== "string" || !Array.isArray(doc.affected)) return;
+  // A withdrawn advisory was retracted by its publisher.
+  if (doc.withdrawn) return;
   for (const aff of doc.affected) {
     const eco = ECO[aff.package?.ecosystem];
     const name = aff.package?.name;

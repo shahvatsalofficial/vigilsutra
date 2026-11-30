@@ -9,7 +9,7 @@ export const isPy = (f: ScannedFile): boolean => f.ext === ".py";
 export const isWorkflow = (f: ScannedFile): boolean => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f.path);
 /** A composite action: its steps use `uses:` and `run:` like a workflow job. */
 export const isCompositeAction = (f: ScannedFile): boolean => /^action\.ya?ml$/.test(f.name) && /^\s*using:\s*["']?composite\b/m.test(f.text);
-export const isDockerfile = (f: ScannedFile): boolean => /^dockerfile(\..+)?$/.test(f.name) || f.name.endsWith(".dockerfile");
+export const isDockerfile = (f: ScannedFile): boolean => /^(?:docker|container)file(\..+)?$/.test(f.name) || /\.(?:docker|container)file$/.test(f.name);
 export const isYaml = (f: ScannedFile): boolean => f.ext === ".yaml" || f.ext === ".yml";
 export const isTerraform = (f: ScannedFile): boolean => f.ext === ".tf";
 export const isK8s = (f: ScannedFile): boolean => isYaml(f) && /^[ \t]*apiVersion:/m.test(f.text) && /^[ \t]*kind:[ \t]*(Pod|Deployment|StatefulSet|DaemonSet|Job|CronJob|ReplicaSet)\b/m.test(f.text);

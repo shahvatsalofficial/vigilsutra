@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- New secret rules `VS-SECRET-015` to `VS-SECRET-027`: OpenAI, Anthropic, Hugging Face, SendGrid, Slack and Discord webhooks, AWS secret access key, Twilio, Mailgun, DigitalOcean, PyPI, Shopify, Stripe webhook secret, Telegram. Secrets in Docker `ARG` lines are found.
+- New Docker rules `VS-DOCKER-004` to `VS-DOCKER-007`. `VS-DOCKER-001` judges the last `USER` of the final stage. `Containerfile` is read.
+- The Docker image is built in two stages from a pinned base, holds everything `init` and `adapters` need, and writes reports to `/out`.
+- New database rules `VS-DB-003` to `VS-DB-007` (listening everywhere, TLS off, default passwords, open data rules, grants to everyone) with a matrix in `docs/databases.md`.
+- New cloud rules `VS-IAC-007` to `VS-IAC-012` (encryption, logging and protection off, metadata v1, long-lived keys, public cluster API, wildcard origins).
+- `VS-DB-002`, `VS-IAC-002`, `VS-IAC-004` and `VS-IAC-006` cover more engines, Ansible, Pulumi, CDK and ARM templates. Rules version `1.14.0`, 91 rules.
+- The bundled advisory snapshot (2026-11-29) now also covers Cargo, Composer, RubyGems, Maven and NuGet, so scans of those projects report new findings.
+- Withdrawn advisories are left out of the snapshot.
+- Worded versions such as `1.0.0.rc1` and `4.1.0.Final` compare correctly.
+- The SBOM is validated against the CycloneDX 1.6 JSON schema in tests.
+
 ## 0.10.0 - 2026-11-29
 
 ### Read before upgrading

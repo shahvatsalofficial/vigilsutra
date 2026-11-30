@@ -1,11 +1,12 @@
 import type { Rule } from "../types.js";
 import { isPlaceholder, lineRule } from "./util.js";
+import { TOKENS } from "./tokens.js";
 
 const SECRET_NAME = String.raw`(?:pass(?:word|wd)?|secret|api[_-]?key|auth[_-]?token|access[_-]?token|private[_-]?key|client[_-]?secret|crypto[_-]?key|encryption[_-]?key|signing[_-]?key|\bbearer|\btoken)`;
 const QUOTED = new RegExp(SECRET_NAME + String.raw`["']?\s*[:=]\s*["']([^"'\s]{8,})["']`, "i");
 // `key: value` and `KEY=value` lines in configuration files, where quotes are optional.
-const UNQUOTED = /^\s*(?:-\s+)?(?:(?:export|ENV|set)\s+)?[\w./:-]*?(?:pass(?:word|wd)?|secret|api[_-]?key|token|bearer|private[_-]?key|crypto[_-]?key|encryption[_-]?key|signing[_-]?key)\s*[:=]\s*([^\s"'#,;{}[\]<>$`|&()]{8,})\s*(?:#.*)?$/i;
-const CONFIG_FILE = /\.(ya?ml|properties|ini|conf|cfg|toml|sh|bash)$|^\.npmrc$|^dockerfile|^\.pypirc$|^\.env.*[._-](example|sample|template)$/;
+const UNQUOTED = /^\s*(?:-\s+)?(?:(?:export|ENV|ARG|set)\s+)?[\w./:-]*?(?:pass(?:word|wd)?|secret|api[_-]?key|token|bearer|private[_-]?key|crypto[_-]?key|encryption[_-]?key|signing[_-]?key)\s*[:=]\s*([^\s"'#,;{}[\]<>$`|&()]{8,})\s*(?:#.*)?$/i;
+const CONFIG_FILE = /\.(ya?ml|properties|ini|conf|cfg|toml|sh|bash)$|^\.npmrc$|^(?:docker|container)file|^\.pypirc$|^\.env.*[._-](example|sample|template)$/;
 
 // `UPPER_SNAKE_CASE` without digits is the name of a constant, as in message-type tables.
 const realValue = (v: string): boolean => !/^[A-Z]+(?:_[A-Z]+)+$/.test(v) && !isPlaceholder(v) && !/^\$\{?\w+\}?$/.test(v) && /[A-Za-z0-9]/.test(v);
@@ -22,6 +23,7 @@ const base = {
 
 /** What to do at the provider, by rule. */
 export const ROTATION: Record<string, string> = {
+  ...Object.fromEntries(TOKENS.map((t) => [t.id, t.rotate])),
   "VS-SECRET-001": "AWS: create a new access key, move workloads to it, then deactivate and delete the old key and review CloudTrail.",
   "VS-SECRET-002": "Private key: issue a new key pair, remove the old public key or certificate everywhere it is trusted, and revoke the certificate.",
   "VS-SECRET-003": "GitHub: revoke the token under developer settings, create a replacement with the least scopes, and review the security log.",
@@ -34,6 +36,20 @@ export const ROTATION: Record<string, string> = {
 };
 
 export const secretRules: Rule[] = [
+  ...TOKENS.map(
+    (t): Rule => ({
+      ...base,
+      id: t.id,
+      title: `${t.name} in source`,
+      severity: "high",
+      confidence: t.confidence ?? "high",
+      status: "potential",
+      description: `A string with the format of ${/^[AEIOU]/.test(t.name) ? "an" : "a"} ${t.name} is committed. The match proves the format, not that it is still valid.`,
+      falsePositives: "Revoked values and made-up examples that follow the real format.",
+      applies: () => true,
+      check: (f) => lineRule(f, t.shape, { secretGroup: 1, filter: (m) => !/EXAMPLE|x{8,}|0{12,}/i.test(m[1]) })
+    })
+  ),
   {
     ...base,
     id: "VS-SECRET-013",

@@ -1,5 +1,6 @@
 import type { Hit, Rule, ScannedFile } from "../types.js";
 import { isDockerfile, isK8s, isTerraform, isWorkflow, isYaml, lineRule, lookBack, enclosingBlock, isCompositeAction } from "./util.js";
+import { isArm, isCloudFormation, isCompose, isDbConfig } from "./data-cloud.js";
 
 const workflowOrAction = (f: ScannedFile): boolean => isWorkflow(f) || isCompositeAction(f);
 const wf = { version: "1.0.0", category: "cicd", agent: "PipelineGuard" };
@@ -7,7 +8,6 @@ const dk = { version: "1.0.0", category: "containers", agent: "ContainerGuard" }
 const k8 = { version: "1.0.0", category: "containers", agent: "ContainerGuard" };
 const iac = { version: "1.0.0", category: "iac", agent: "InfraGuard" };
 
-const isCompose = (f: ScannedFile): boolean => isYaml(f) && /^(?:docker-)?compose(?:[.-].*)?\.ya?ml$/.test(f.name);
 const isRbac = (f: ScannedFile): boolean => isYaml(f) && /^[ \t]*kind:[ \t]*(?:Cluster)?Role[ \t]*$/m.test(f.text);
 
 /** The key that owns a YAML list line: the line itself, or the nearest key above its `- item` lines. */
@@ -20,7 +20,6 @@ function listKey(f: ScannedFile, lineNo: number): string {
   return "";
 }
 
-const isDbConfig = (f: ScannedFile): boolean => isYaml(f) || isDockerfile(f) || /\.(?:env|conf|cfg|ini|properties|sh)$|^\.env/.test(f.name);
 
 /** True when the workflow lists one of these events as a trigger. */
 const triggeredBy = (f: ScannedFile, events: string): boolean => new RegExp(`^[ \\t]*(?:-[ \\t]*)?(?:${events})[ \\t]*(?::|$)|\\bon:[ \\t]*\\[?[^\\n]*\\b(?:${events})\\b`, "m").test(f.text);
@@ -60,7 +59,9 @@ function ancestors(f: ScannedFile, lineNo: number): string[] {
 }
 
 const isBinding = (f: ScannedFile): boolean => isYaml(f) && /^[ \t]*kind:[ \t]*(?:Cluster)?RoleBinding[ \t]*$/m.test(f.text);
-const isCloudFormation = (f: ScannedFile): boolean => (isYaml(f) || f.ext === ".json") && /AWSTemplateFormatVersion|["']?Type["']?\s*:\s*["']?AWS::/.test(f.text);
+
+/** Pulumi and CDK programs, recognised by their imports. */
+const isProgrammaticIac = (f: ScannedFile): boolean => /\.(?:[cm]?[jt]s|py)$/.test(f.name) && /@pulumi\/|\bimport pulumi|\bfrom pulumi|aws-cdk|\baws_cdk\b/.test(f.text);
 
 export const infraRules: Rule[] = [
   {
@@ -160,6 +161,7 @@ export const infraRules: Rule[] = [
   {
     ...iac,
     id: "VS-IAC-006",
+    version: "1.1.0",
     title: "CloudFormation or Bicep resource open to the internet",
     severity: "high",
     confidence: "medium",
@@ -169,8 +171,9 @@ export const infraRules: Rule[] = [
     remediation: "Restrict source ranges and turn public storage access off.",
     falsePositives: "Public web ports and buckets that are meant to be public.",
     verification: "The deployed resource refuses public access.",
-    applies: (f) => f.ext === ".bicep" || isCloudFormation(f),
+    applies: (f) => f.ext === ".bicep" || isCloudFormation(f) || isArm(f),
     check: (f) => {
+      if (isArm(f)) return lineRule(f, /"allowBlobPublicAccess"\s*:\s*true\b|"publicAccess"\s*:\s*"(?:Blob|Container)"|"sourceAddressPrefix"\s*:\s*"(?:\*|0\.0\.0\.0\/0|Internet)"/, { filter: (m, _line, lineNo) => !m[0].includes("sourceAddressPrefix") || !/"(?:direction"\s*:\s*"Outbound|access"\s*:\s*"Deny)"/.test(enclosingBlock(f, lineNo).body) });
       if (f.ext === ".bicep")
         return lineRule(f, /\ballowBlobPublicAccess\s*:\s*true\b|\bpublicAccess\s*:\s*'(?:Blob|Container)'|\bsourceAddressPrefix\s*:\s*'(?:\*|0\.0\.0\.0\/0|Internet)'/, {
           skipComments: true,
@@ -331,6 +334,7 @@ export const infraRules: Rule[] = [
   {
     ...iac,
     id: "VS-DB-002",
+    version: "1.1.0",
     title: "Database or search engine security switched off",
     severity: "high",
     confidence: "medium",
@@ -341,11 +345,12 @@ export const infraRules: Rule[] = [
     falsePositives: "Local development setups that no other host can reach.",
     verification: "An unauthenticated request is refused.",
     applies: isDbConfig,
-    check: (f) => lineRule(f, /^\s*protected-mode\s+no\b|\bxpack\.security\.enabled["']?\s*[:=]\s*["']?false\b|\bplugins\.security\.disabled["']?\s*[:=]\s*["']?true\b|^\s*authorization:\s*["']?disabled\b/, { skipComments: true })
+    check: (f) => lineRule(f, /^\s*protected-mode\s+no\b|\bxpack\.security\.enabled["']?\s*[:=]\s*["']?false\b|\bplugins\.security\.disabled["']?\s*[:=]\s*["']?true\b|^\s*authorization:\s*["']?disabled\b|^\s*(?:authenticator|authorizer):\s*AllowAll(?:Authenticator|Authorizer)\b|\bNEO4J_AUTH["']?\s*[:=]\s*["']?none\b|\bdbms\.security\.auth_enabled\s*=\s*false\b|--client-cert-auth[= ]false\b|^\s*allow\.everyone\.if\.no\.acl\.found\s*=\s*true\b|\bcockroach(?:db)?\b.*\s--insecure\b/, { skipComments: true })
   },
   {
     ...iac,
     id: "VS-IAC-004",
+    version: "1.1.0",
     title: "Database or storage exposed publicly",
     severity: "high",
     confidence: "high",
@@ -355,8 +360,11 @@ export const infraRules: Rule[] = [
     remediation: "Keep databases in private networks and leave public access blocks enabled.",
     falsePositives: "Buckets or databases that are public by documented design.",
     verification: "The plan shows public access disabled.",
-    applies: isTerraform,
-    check: (f) => lineRule(f, /^\s*(?:publicly_accessible|allow_blob_public_access|allow_nested_items_to_be_public)\s*=\s*true\b|^\s*(?:block_public_acls|block_public_policy|ignore_public_acls|restrict_public_buckets)\s*=\s*false\b/)
+    applies: (f) => isTerraform(f) || isProgrammaticIac(f),
+    check: (f) =>
+      isProgrammaticIac(f)
+        ? lineRule(f, /\b(?:publiclyAccessible\s*:\s*true|publicReadAccess\s*:\s*true|publicly_accessible\s*=\s*True|public_read_access\s*=\s*True)\b/, { skipComments: true })
+        : lineRule(f, /^\s*(?:publicly_accessible|allow_blob_public_access|allow_nested_items_to_be_public)\s*=\s*true\b|^\s*(?:block_public_acls|block_public_policy|ignore_public_acls|restrict_public_buckets)\s*=\s*false\b/)
   },
   {
     ...iac,
@@ -549,12 +557,13 @@ export const infraRules: Rule[] = [
   {
     ...dk,
     id: "VS-DOCKER-001",
-    title: "Container runs as root (no USER instruction)",
+    version: "1.1.0",
+    title: "Container runs as root",
     severity: "medium",
     confidence: "high",
     status: "confirmed",
     cwe: ["CWE-250"],
-    description: "The Dockerfile never sets a non-root USER, so the final image runs as root by default. A compromise of the app gives root inside the container.",
+    description: "The final stage sets no USER, or its last USER is root, so the image runs as root. A compromise of the app gives root inside the container.",
     remediation: "Create an unprivileged user and add `USER <name>` before the final CMD/ENTRYPOINT.",
     falsePositives: "Images intentionally run as root for tooling or build-only stages.",
     verification: "`docker run --rm <image> id -u` returns a non-zero UID.",
@@ -565,8 +574,11 @@ export const infraRules: Rule[] = [
       const last = froms[froms.length - 1];
       // Images published as non-root (for example distroless ":nonroot" tags) already default to an unprivileged user.
       if (/nonroot|rootless/i.test(f.lines[last])) return [];
-      const user = f.lines.slice(last).find((l) => /^\s*USER\s+(?!root\b|0\b)\S+/i.test(l));
-      return user ? [] : [{ line: last + 1, excerpt: f.lines[last] }];
+      // The last USER of the final stage decides who the container runs as.
+      const users = f.lines.flatMap((l, i) => (i > last && /^\s*USER\s+\S/i.test(l) ? [i] : []));
+      const at = users.at(-1);
+      if (at === undefined) return [{ line: last + 1, excerpt: f.lines[last] }];
+      return /^\s*USER\s+(?:root|0)(?::\S+)?\s*(?:#.*)?$/i.test(f.lines[at]) ? [{ line: at + 1, excerpt: f.lines[at] }] : [];
     }
   },
   {
@@ -612,6 +624,70 @@ export const infraRules: Rule[] = [
     verification: "No `| sh` / `| bash` remains; a checksum verification step precedes execution.",
     applies: (f) => isDockerfile(f) || f.ext === ".sh",
     check: (f) => lineRule(f, /\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, { skipComments: true, filter: (_m, line) => !/\becho\s+["']/.test(line) })
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-004",
+    title: "ADD downloads a remote file without a checksum",
+    severity: "medium",
+    confidence: "high",
+    status: "potential",
+    cwe: ["CWE-494"],
+    description: "`ADD` with a URL puts whatever the server returns into the image.",
+    remediation: "Add `--checksum=sha256:…`, or download in a `RUN` step and verify the file.",
+    falsePositives: "Servers you control, still without an integrity check.",
+    verification: "Every remote ADD names a checksum.",
+    applies: isDockerfile,
+    check: (f) => lineRule(f, /^\s*ADD\s+(?:--(?!checksum)\S+\s+)*https?:\/\//i)
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-005",
+    title: "Files made writable by everyone",
+    severity: "low",
+    confidence: "high",
+    status: "potential",
+    cwe: ["CWE-732"],
+    description: "`chmod 777` lets every user in the container change the files.",
+    remediation: "Give ownership to the application user and the narrowest mode.",
+    falsePositives: "Temporary files removed in the same step.",
+    verification: "No world-writable mode remains.",
+    applies: isDockerfile,
+    check: (f) => lineRule(f, /\bchmod\s+(?:-[A-Za-z]+\s+)*(?:0?777|a\+rwx)\b/, { skipComments: true })
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-006",
+    title: "sudo used in the image build",
+    severity: "low",
+    confidence: "medium",
+    status: "potential",
+    cwe: ["CWE-250"],
+    description: "A build step uses `sudo`, which suggests the image keeps a way to become root.",
+    remediation: "Run the step as root before switching `USER`, and do not install sudo.",
+    falsePositives: "Development images where a person needs sudo.",
+    verification: "No sudo call remains.",
+    applies: isDockerfile,
+    check: (f) => lineRule(f, /^\s*(?:RUN\s+(?:.*(?:&&|;|\|)\s*)?|(?:&&|;)\s*)sudo\s/, { skipComments: true })
+  },
+  {
+    ...dk,
+    id: "VS-DOCKER-007",
+    title: "Image defines no health check",
+    severity: "info",
+    confidence: "high",
+    status: "potential",
+    cwe: ["CWE-693"],
+    description: "No `HEALTHCHECK` instruction, so the container engine cannot tell whether the service works.",
+    remediation: "Add a `HEALTHCHECK`, or `HEALTHCHECK NONE` when the orchestrator checks health itself.",
+    falsePositives: "Kubernetes, which uses its own probes, and one-off command line images.",
+    verification: "`docker inspect` shows a health check or NONE.",
+    applies: isDockerfile,
+    check: (f) => {
+      if (f.lines.some((l) => /^\s*HEALTHCHECK\s/i.test(l))) return [];
+      const at = f.lines.map((l) => /^\s*FROM\s/i.test(l)).lastIndexOf(true);
+      return at < 0 ? [] : [{ line: at + 1, excerpt: f.lines[at] }];
+    }
   },
   {
     ...k8,
@@ -686,6 +762,7 @@ export const infraRules: Rule[] = [
   {
     ...iac,
     id: "VS-IAC-002",
+    version: "1.1.0",
     title: "Public-read or public-write storage ACL",
     severity: "high",
     confidence: "high",
@@ -695,8 +772,8 @@ export const infraRules: Rule[] = [
     remediation: "Use `private`, enable block-public-access, and serve public assets through a CDN with origin access control.",
     falsePositives: "Buckets deliberately serving public static assets with no sensitive content.",
     verification: "ACL is private and public access block is enabled.",
-    applies: isTerraform,
-    check: (f) => lineRule(f, /\bacl\s*=\s*["']public-read(?:-write)?["']/)
+    applies: (f) => isTerraform(f) || isYaml(f),
+    check: (f) => lineRule(f, isTerraform(f) ? /\bacl\s*=\s*["']public-read(?:-write)?["']/ : /^\s*(?:-\s+)?(?:acl|canned_acl|permission):\s*["']?public-read(?:-write)?\b/)
   },
   {
     ...iac,

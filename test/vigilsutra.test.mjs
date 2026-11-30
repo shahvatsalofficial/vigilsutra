@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { audit } from "../dist/engine.js";
+import { audit, exceeds } from "../dist/engine.js";
 import { render } from "../dist/reporters/index.js";
-import { ALL_RULES } from "../dist/rules/index.js";
+import { ALL_RULES, maturityOf, referencesOf } from "../dist/rules/index.js";
 import { parsePolicy } from "../dist/policy.js";
 import { createGitCache, gitTracks, parseGitIndex, sameIdentity } from "../dist/git-index.js";
 import { cmp, loadAdvisoryDb, matchAdvisories, defaultAdvisoryPath } from "../dist/advisories.js";
@@ -175,7 +175,8 @@ test("HTML severity badges meet 4.5:1 contrast in both themes and filter without
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const themes = [...html.matchAll(/:root\{([^}]*)\}/g)].map((m) => Object.fromEntries(m[1].split(";").map((d) => d.split(":"))));
+  // The light palette and the chosen dark palette.
+  const themes = [...html.matchAll(/:root(?:\[data-theme=dark\])?\{(--bg[^}]*)\}/g)].map((m) => Object.fromEntries(m[1].split(";").map((d) => d.split(":"))));
   assert.equal(themes.length, 2);
   for (const t of themes) for (const k of ["--crit", "--high", "--med", "--low", "--info"]) {
     const [hi, lo] = [lum(t[k]), lum(t["--on"])].sort((a, b) => b - a);
@@ -289,7 +290,7 @@ test("docs, rule counts and help match the code", () => {
   assert.ok(read("README.md").includes(`the ${ALL_RULES.length} implemented rules`), "README rule count");
   assert.ok(read("site/diagrams.mjs").includes(`"${ALL_RULES.length} rules per file"`), "site diagram rule count");
   const help = cli(["--help"]).stdout;
-  for (const command of ["advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  for (const command of ["publish-check", "advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
 });
 
 test("completion scripts list the commands and options", () => {
@@ -1019,6 +1020,183 @@ test("every codeql-action step is pinned to the same commit", () => {
   const pins = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/github\/codeql-action\/[\w-]+@(\S+)/g)].map((m) => m[1]));
   assert.ok(pins.length >= 5);
   assert.equal(new Set(pins).size, 1, pins.join(" "));
+});
+
+test("advisories are grouped per package, with fix, path, dev use and old baselines", () => {
+  const lock = { lockfileVersion: 3, packages: {
+    "": { dependencies: { a: "1" }, devDependencies: { t: "1" } },
+    "node_modules/a": { version: "1.0.0", dependencies: { b: "1" } },
+    "node_modules/b": { version: "1.0.0" },
+    "node_modules/t": { version: "1.0.0", dev: true }
+  } };
+  const adv = (id, fixed, severity = "high", introduced = "0") => ({ id, introduced, ...(fixed ? { fixed } : {}), severity });
+  const db = { generated: "2026-11-29", packages: {
+    // 1.2.0 fixes T-1 but is covered by T-3, so the lowest clean version is 1.4.0.
+    "npm\u0000b": [adv("T-2", "1.1.0", "critical"), adv("T-1", "1.2.0"), adv("T-3", "1.4.0", "low", "1.2.0")],
+    "npm\u0000t": [adv("T-9", undefined)]
+  } };
+  const root = project({ "package-lock.json": JSON.stringify(lock), "db.json": JSON.stringify(db) });
+  const opts = { root, advisoriesFile: join(root, "db.json"), history: false };
+  const result = audit(opts);
+  const found = Object.fromEntries(result.findings.filter((f) => f.dependency).map((f) => [f.dependency.name, f]));
+  assert.deepEqual(Object.keys(found).sort(), ["b", "t"]);
+  assert.deepEqual(found.b.dependency.ids, ["T-1", "T-2"]);
+  assert.equal(found.b.dependency.fixedIn, "1.4.0");
+  assert.deepEqual(found.b.dependency.introducedBy, ["a@1.0.0"]);
+  assert.equal(found.b.severity, "critical");
+  assert.equal(found.b.status, "potential");
+  assert.equal(found.t.severity, "medium");
+  assert.equal(found.t.dependency.devOnly, true);
+  assert.match(found.t.note, /No single recorded version/);
+  assert.ok(exceeds(result, "medium"));
+  assert.ok(!exceeds({ ...result, findings: [found.t] }, "medium", true));
+  for (const format of ["text", "markdown", "html"]) assert.match(render(result, format), /Dependencies/, format);
+
+  // Fingerprints as 0.11.0 wrote them: one per advisory.
+  const old = (id) => createHash("sha256").update(`VS-SUPPLY-004|1.0.0|package-lock.json|b@1.0.0 ${id}|0`).digest("hex").slice(0, 32);
+  const accepted = (ids) => {
+    writeFileSync(join(root, "bl.json"), JSON.stringify({ fingerprints: ids.map(old) }));
+    return audit({ ...opts, baselineFile: join(root, "bl.json") }).findings.some((f) => f.dependency?.name === "b");
+  };
+  assert.equal(accepted(["T-1", "T-2"]), false);
+  assert.equal(accepted(["T-1"]), true);
+});
+
+test("doctor proves an audit is offline, and the proof catches a rule that calls out", async () => {
+  const root = project({ "a.js": "eval(x)\n" });
+  const r = cli(["doctor", "--prove-offline", root]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /: 0 network or process call\(s\) attempted/);
+  assert.match(cli(["doctor"]).stdout, /Networked commands: none/);
+
+  const { prove } = await import("../offline/prove.mjs");
+  const calls = {
+    id: "VS-CUSTOM-999", version: "1", title: "calls out", category: "custom", severity: "low", confidence: "low", status: "potential", agent: "Custom",
+    description: "", remediation: "", falsePositives: "", verification: "", applies: () => true,
+    check: () => { globalThis.fetch("http://example.invalid"); return []; }
+  };
+  // The engine swallows a rule's error, so the record is what reveals the call.
+  const attempts = await prove(() => audit({ root, extraRules: [calls], advisories: false, history: false }));
+  assert.deepEqual(attempts.map((a) => a.call), ["fetch"]);
+  assert.equal(typeof globalThis.fetch, "function");
+});
+
+test("publish-check fails on env files, source maps and secrets in the published set only", () => {
+  const token = "ghp" + "_" + "aB3d".repeat(9);
+  const root = project({
+    "package.json": JSON.stringify({ name: "p", version: "1.0.0", files: ["dist", "!dist/private"] }),
+    "README.md": "x",
+    "dist/a.js": "export const a = 1;\n",
+    "dist/a.js.map": "{}",
+    "dist/.env": "TOKEN=abc\n",
+    "dist/private/key.pem": "x",
+    "src/secret.js": `const t = "${token}";\n`
+  });
+  const r = cli(["publish-check", root, "--format", "json"]);
+  assert.equal(r.status, 1, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.files, ["README.md", "dist/.env", "dist/a.js", "dist/a.js.map", "package.json"]);
+  assert.deepEqual(out.problems.filter((p) => p.blocking).map((p) => p.path), ["dist/.env", "dist/a.js.map"]);
+  assert.equal(out.secrets.some((f) => f.path.startsWith("src/")), false);
+
+  const clean = project({ "package.json": '{"name":"p","version":"1.0.0","files":["lib"]}', "lib/a.js": "1\n", ".env": "TOKEN=abc\n" });
+  assert.equal(cli(["publish-check", clean]).status, 0);
+  const leak = project({ "package.json": '{"name":"p","version":"1.0.0"}', "a.js": `const t = "${token}";\n`, "skip/b.map": "{}", ".npmignore": "skip/\n" });
+  const found = cli(["publish-check", leak]);
+  assert.equal(found.status, 1);
+  assert.ok(found.stdout.includes("VS-SECRET-003") && !found.stdout.includes(token) && !found.stdout.includes("b.map"));
+  const image = project({ ".dockerignore": "secrets\n*.log\n", "Dockerfile": "FROM a:1\n", "secrets/id_rsa": "x", "run.log": "x" });
+  assert.equal(cli(["publish-check", image, "--target", "docker"]).status, 0);
+  assert.equal(cli(["publish-check", image, "--target", "pypi"]).status, 2);
+});
+
+test("publish-check agrees with npm on this package's own file set", () => {
+  const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { encoding: "utf8", shell: process.platform === "win32" });
+  assert.equal(packed.status, 0, packed.stderr);
+  const expected = JSON.parse(packed.stdout)[0].files.map((f) => f.path).sort();
+  const actual = JSON.parse(cli(["publish-check", ".", "--format", "json"]).stdout).files.sort();
+  assert.deepEqual(actual, expected);
+});
+
+test("every rule states maturity and references, and a finding can be explained", () => {
+  for (const r of ALL_RULES) {
+    assert.ok(["stable", "beta"].includes(maturityOf(r)), r.id);
+    // Two review prompts describe no weakness, so no CWE fits them.
+    assert.ok((referencesOf(r).length > 0 || ["VS-PRIV-002", "VS-PROC-001"].includes(r.id)) && referencesOf(r).every((u) => /\/definitions\/\d+\.html$/.test(u)), r.id);
+  }
+  const beta = cli(["rules", "list", "--maturity", "beta"]).stdout;
+  assert.match(beta, /VS-DB-003/);
+  assert.ok(!beta.includes("VS-SECRET-001"));
+  assert.equal(cli(["rules", "list", "--maturity", "new"]).status, 2);
+  const root = project({ "a.js": "eval(userInput)\u001b[2J\n" });
+  const report = join(root, "r.json");
+  const found = audit({ root, history: false, advisories: false }).findings.find((f) => f.ruleId === "VS-CODE-001");
+  writeFileSync(report, JSON.stringify({ findings: [found] }));
+  const out = cli(["explain", found.fingerprint.slice(0, 10), "--previous", report]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(out.stdout.includes("a.js:1") && out.stdout.includes("Maturity: stable") && !out.stdout.includes("\u001b"));
+  assert.equal(cli(["explain", "0123456789", "--previous", report]).status, 2);
+});
+
+test("a git object that inflates past the limit is refused", async () => {
+  const { deflateSync } = await import("node:zlib");
+  const history = (padding) => {
+    const root = project({ "a.js": "1\n" });
+    const put = (type, body) => {
+      const raw = Buffer.concat([Buffer.from(`${type} ${body.length}\0`), body]);
+      const sha = createHash("sha1").update(raw).digest("hex");
+      mkdirSync(join(root, ".git/objects", sha.slice(0, 2)), { recursive: true });
+      writeFileSync(join(root, ".git/objects", sha.slice(0, 2), sha.slice(2)), deflateSync(raw));
+      return sha;
+    };
+    const blob = put("blob", Buffer.from(`const t = "${"ghp" + "_" + "aB3d".repeat(9)}";\n`));
+    const tree = put("tree", Buffer.concat([Buffer.from("100644 old.js\0"), Buffer.from(blob, "hex")]));
+    const commit = put("commit", Buffer.from(`tree ${tree}\nauthor a <a@b> 1700000000 +0000\ncommitter a <a@b> 1700000000 +0000\n\n${"x".repeat(padding)}\n`));
+    writeFileSync(join(root, ".git/HEAD"), `${commit}\n`);
+    return audit({ root, advisories: false }).findings.some((f) => f.path.startsWith("git-history/") && f.ruleId === "VS-SECRET-003");
+  };
+  assert.equal(history(10), true, "a normal commit is read");
+  assert.equal(history(40 * 1024 * 1024), false, "an oversized commit is refused");
+});
+
+test("the HTML report has themes with readable contrast, a verdict and a fix-first list", () => {
+  const root = project({ "a.js": "eval(userInput)\neval(userInput2)\n", "Dockerfile": "FROM node\n" });
+  const result = audit({ root, history: false, advisories: false });
+  const html = render(result, "html", false, "mix");
+  onlyHashedScript(html);
+  assert.ok(html.includes('<html lang="en" data-theme="mix">'));
+  assert.match(html, /Do not release as is/);
+  assert.equal(html.split("<h2>Fix first</h2>")[1].split("</ol>")[0].split("VS-CODE-001").length, 2, "one action per rule");
+  for (const name of ["auto", "light", "dark", "mix"]) assert.ok(html.includes(`data-theme-set="${name}"`), name);
+  assert.match(render({ ...result, findings: [] }, "html"), /No blocking findings/);
+  // WCAG AA contrast of text on both palettes.
+  const blocks = [...html.matchAll(/--bg:#[0-9a-f]+;[^}]*?--on:#[0-9a-f]+/g)].map((m) => Object.fromEntries([...m[0].matchAll(/--(\w+):#([0-9a-f]{3,6})/g)].map((v) => [v[1], v[2]])));
+  assert.ok(blocks.length >= 2);
+  const light = (hex) => {
+    const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  for (const p of blocks) {
+    for (const [fg, bg] of [["text", "bg"], ["text", "card"], ["muted", "bg"], ["muted", "card"], ["accent", "card"], ...["crit", "high", "med", "low", "info"].map((s) => ["on", s])]) {
+      assert.ok(ratio(p[fg], p[bg]) >= 4.5, `${fg} #${p[fg]} on ${bg} #${p[bg]}: ${ratio(p[fg], p[bg]).toFixed(2)}`);
+    }
+  }
+  assert.equal(cli(["audit", root, "--theme", "pink", "--no-report"]).status, 2);
+});
+
+test("readRegular reads only a regular file within the limit", async (t) => {
+  const { readRegular } = await import("../dist/read-regular.js");
+  const root = project({ "a.txt": "hello", "dir/b": "x" });
+  assert.equal(readRegular(join(root, "a.txt"), 5).toString(), "hello");
+  for (const [path, max] of [["a.txt", 4], ["dir", 100], ["missing", 100]]) assert.equal(readRegular(join(root, path), max), null, path);
+  try {
+    symlinkSync(join(root, "a.txt"), join(root, "link"));
+  } catch {
+    return t.skip("cannot create symlinks on this system");
+  }
+  assert.equal(readRegular(join(root, "link"), 100), null);
 });
 
 test("every rule has metadata and unique id", () => {

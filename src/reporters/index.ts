@@ -1,3 +1,4 @@
+import type { Theme } from "./rich.js";
 import { ALL_RULES } from "../rules/index.js";
 import type { Finding, ScanResult, Severity } from "../types.js";
 import { toHtml, toMarkdown, htmlEsc } from "./rich.js";
@@ -27,7 +28,11 @@ export function toText(r: ScanResult, color = false): string {
   if (r.project.detected.length) out.push(`Detected: ${r.project.detected.join(", ")}`);
   out.push("");
   if (!r.findings.length) out.push("No findings from the implemented rules. This is not proof of security; see limitations.");
-  for (const f of r.findings) {
+  // Package advisories come last, so they do not bury findings in the project's own files.
+  const own = r.findings.filter((f) => !f.dependency);
+  const packages = r.findings.length - own.length;
+  for (const f of own.concat(r.findings.filter((f) => f.dependency))) {
+    if (packages && f === r.findings.find((x) => x.dependency)) out.push("", `Dependencies: ${packages} package(s) with recorded advisories`);
     out.push(`${c(paint[f.severity], f.severity.toUpperCase().padEnd(8))} ${f.ruleId}  ${f.title}`);
     out.push(`         ${safe(f.path)}:${f.startLine}  [${f.status}, confidence ${f.confidence}]`);
     out.push(`         evidence: ${f.excerpt}`);
@@ -110,7 +115,7 @@ export function toSarif(r: ScanResult): string {
   return JSON.stringify(sarif, null, 2) + "\n";
 }
 
-export function render(r: ScanResult, f: Format, color = false): string {
+export function render(r: ScanResult, f: Format, color = false, theme?: Theme): string {
   switch (f) {
     case "json":
       return toJson(r);
@@ -127,7 +132,7 @@ export function render(r: ScanResult, f: Format, color = false): string {
     case "sarif":
       return toSarif(r);
     case "html":
-      return toHtml(r);
+      return toHtml(r, theme);
     default:
       return toText(r, color);
   }

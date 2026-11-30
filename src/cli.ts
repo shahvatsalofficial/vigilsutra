@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { audit, contentKey, exceeds, VERSION } from "./engine.js";
 import { loadPolicy } from "./policy.js";
 import { render, FORMATS, type Format } from "./reporters/index.js";
-import { ALL_RULES, findRule, RULES_VERSION } from "./rules/index.js";
+import { ALL_RULES, findRule, maturityOf, referencesOf, RULES_VERSION } from "./rules/index.js";
 import { ADAPTERS, PACKAGE_ROOT, installAdapter, planAdapter, uninstallAdapter, type AdapterName } from "./adapters.js";
 import { locateGit } from "./git-objects.js";
 import { cycloneDx, projectIdentity, readComponents } from "./components.js";
@@ -12,9 +13,12 @@ import { applyFixes, planFixes } from "./fix.js";
 import { closest } from "./suggest.js";
 import { loadCustomRules, testCustomRules } from "./custom-rules.js";
 import { annotations } from "./reporters/annotations.js";
+import { THEMES, type Theme } from "./reporters/rich.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
+import { publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
+import type { Finding } from "./types.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
 
@@ -25,6 +29,8 @@ Commands:
       --format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
       --out <file>        Write the report to a file instead of stdout
       --fail-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
+      --theme <name>      HTML report theme: auto (default) | light | dark | mix
+      --ignore-dev        With --fail-on, do not fail on development-only dependencies
       --baseline <file>   Suppress findings whose fingerprints are in this baseline
       --policy <file>     Use this policy file instead of the project's .vigilsutra.yml
       --no-policy         Ignore the project's .vigilsutra.yml (use when auditing code you do not own)
@@ -54,10 +60,16 @@ Commands:
       --prune             Drop entries that no longer match; add nothing new
   verify [path] --previous <results.json>   Re-scan and compare with an earlier JSON result
   rules list              List implemented rules
+      --maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE-ID>       Show rule details, fix and false-positive notes
+  explain <fingerprint>   Explain one finding from vigilsutra-report/results.json or --previous <file>
   doctor                  Environment and offline-readiness check
+      --prove-offline     Audit [path] with network and process calls blocked, and report any attempt
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
+  publish-check [path]    Check what would be published for secrets and files that should not ship
+      --target <t>        npm (default) | docker build context
+      --format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
@@ -80,11 +92,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "sha256", "signature", "public-key"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -166,6 +178,7 @@ const EXAMPLES: Record<string, string[]> = {
   doctor: ["vigilsutra doctor"],
   completion: ["vigilsutra completion bash >> ~/.bashrc"],
   waivers: ["vigilsutra waivers ."],
+  "publish-check": ["vigilsutra publish-check", "vigilsutra publish-check . --target docker"],
   advisories: ["vigilsutra advisories status", "vigilsutra advisories verify db.json.gz --sha256 <hex>"],
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
@@ -209,11 +222,11 @@ function packageFiles(root: string): string[] {
  * Writes report.md, report.html, results.json and results.sarif, readable by the owner only.
  * A folder that holds nothing else also gets a .gitignore so reports are not committed by accident.
  */
-function writeReportFolder(dir: string, result: ScanResult, root: string): void {
+function writeReportFolder(dir: string, result: ScanResult, root: string, theme?: Theme): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const ours = new Set([".gitignore", ...REPORT_FILES.map(([name]) => name)]);
   const shared = readdirSync(dir).some((name) => !ours.has(name));
-  for (const [name, format] of REPORT_FILES) writeFileSync(join(dir, name), render(result, format), { mode: 0o600 });
+  for (const [name, format] of REPORT_FILES) writeFileSync(join(dir, name), render(result, format, false, theme), { mode: 0o600 });
   // Never replace or add an ignore-everything file in a folder with other content, such as the project root.
   if (shared) process.stderr.write(`Warning: ${dir} holds other files, so no .gitignore was written. Do not commit or publish the reports.\n`);
   else writeFileSync(join(dir, ".gitignore"), "# Reports contain file paths and redacted excerpts; do not commit them.\n*\n");
@@ -276,14 +289,16 @@ function main(): void {
         baselineFile: typeof baselineFile === "string" ? resolve(baselineFile) : undefined
       });
       const took = ((Date.now() - started) / 1000).toFixed(1);
+      const theme = flags.get("theme") as Theme | undefined;
+      if (theme !== undefined && !THEMES.includes(theme)) fail("--theme must be auto, light, dark or mix");
       const failOn = sev(flags.get("fail-on")) ?? loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy }).failOn;
       const out = flags.get("out");
       if (typeof out === "string") {
-        writeOut(out, render(result, format as Format, false));
+        writeOut(out, render(result, format as Format, false, theme));
         process.stderr.write(`Report written to ${out} (${result.summary.total} findings)\n`);
       } else if (quiet && format === "text") process.stdout.write(`${result.summary.total} finding(s): ${[...SEVERITY_ORDER].reverse().map((s) => `${result.summary.bySeverity[s]} ${s}`).join(", ")}\n`);
       else {
-        process.stdout.write(render(result, format as Format, color));
+        process.stdout.write(render(result, format as Format, color, theme));
         const first = result.findings.find((f) => !f.pathContext) ?? result.findings[0];
         if (format === "text" && first) process.stdout.write(`Next step: ${first.ruleId} at ${first.path}:${first.startLine}. ${first.remediation.split(". ")[0].replace(/\.$/, "")}.\n`);
       }
@@ -292,14 +307,14 @@ function main(): void {
       const dirFlag = flags.get("report-dir");
       if (!flags.has("no-report")) {
         const dir = resolve(typeof dirFlag === "string" ? dirFlag : "vigilsutra-report");
-        writeReportFolder(dir, result, root);
+        writeReportFolder(dir, result, root, theme);
         if (!quiet) process.stderr.write(`Reports written to ${dir}\n  report.html  open this in a browser\n  report.md    Markdown version\n  results.json, results.sarif  for tools and CI\n`);
       }
       if (!quiet && (process.stderr.isTTY || flags.has("verbose"))) process.stderr.write(`Scanned ${result.scope.filesScanned} files in ${took} s.\n`);
       if (flags.has("verbose")) for (const note of result.limitations) process.stderr.write(`note: ${note}\n`);
       // Safe to paste into a bug report: counts and versions only.
       if (flags.has("debug")) process.stderr.write(`debug: ${JSON.stringify({ version: VERSION, node: process.version, platform: process.platform, flags: [...flags.keys()].sort(), seconds: Number(took), files: result.scope.filesScanned, bytes: result.scope.bytesScanned, findings: result.summary.total, truncated: result.scope.truncated })}\n`);
-      if (failOn && exceeds(result, failOn)) process.exit(1);
+      if (failOn && exceeds(result, failOn, flags.has("ignore-dev"))) process.exit(1);
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;
@@ -378,16 +393,32 @@ function main(): void {
         if (failures.length) process.exit(1);
         return;
       }
-      if (pos[0] !== "list") fail("usage: vigilsutra rules list | rules test <file>");
-      process.stdout.write(`Rules version ${RULES_VERSION}: ${ALL_RULES.length} rules\n`);
-      for (const r of ALL_RULES) process.stdout.write(`${r.id.padEnd(15)} ${r.severity.padEnd(8)} ${r.status.padEnd(13)} ${r.agent.padEnd(13)} ${r.title}\n`);
+      if (pos[0] !== "list") fail("usage: vigilsutra rules list [--maturity stable|beta] | rules test <file>");
+      const wanted = flags.get("maturity") as string | undefined;
+      if (wanted !== undefined && wanted !== "stable" && wanted !== "beta") fail("--maturity must be stable or beta");
+      const listed = ALL_RULES.filter((r) => !wanted || maturityOf(r) === wanted);
+      process.stdout.write(`Rules version ${RULES_VERSION}: ${listed.length} rules\n`);
+      for (const r of listed) process.stdout.write(`${r.id.padEnd(15)} ${r.severity.padEnd(8)} ${r.status.padEnd(13)} ${maturityOf(r).padEnd(6)} ${r.agent.padEnd(13)} ${r.title}\n`);
       return;
     }
     case "explain": {
-      const r = pos[0] ? findRule(pos[0]) : undefined;
-      if (!r) fail(`unknown rule "${pos[0] ?? ""}". Try: vigilsutra rules list`);
+      // A fingerprint, or its start, explains one finding of an earlier report.
+      let found: Finding | undefined;
+      if (pos[0] && /^[0-9a-f]{8,32}$/i.test(pos[0])) {
+        const file = resolve((flags.get("previous") as string | undefined) ?? join("vigilsutra-report", "results.json"));
+        if (!existsSync(file)) fail(`no report at ${file}; run an audit first, or name one with --previous`);
+        const report = (JSON.parse(readFileSync(file, "utf8")) ?? {}) as { findings?: Finding[] };
+        const matches = (Array.isArray(report.findings) ? report.findings : []).filter((f) => f?.fingerprint?.startsWith(pos[0].toLowerCase()));
+        if (matches.length !== 1) fail(matches.length ? "several findings start with that; give more characters" : `no finding with that fingerprint in ${file}`);
+        found = matches[0];
+      }
+      const r = pos[0] ? findRule(found?.ruleId ?? pos[0]) : undefined;
+      if (!r) fail(`unknown rule "${found?.ruleId ?? pos[0] ?? ""}". Try: vigilsutra rules list`);
+      // Report text comes from the scanned project: keep terminal control characters out.
+      const safe = (t: string): string => t.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "?");
       process.stdout.write(
         [
+          ...(found ? [`Finding ${safe(found.fingerprint)} at ${safe(found.path)}:${Number(found.startLine)}`, `Evidence: ${safe(String(found.excerpt))}`, found.note ? `Note: ${safe(String(found.note))}` : "", ""] : []),
           `${r.id} v${r.version}: ${r.title}`,
           `Severity ${r.severity} | confidence ${r.confidence} | status ${r.status} | specialist ${r.agent} | category ${r.category}`,
           r.cwe?.length ? `CWE (orientation only): ${r.cwe.join(", ")}` : "",
@@ -396,6 +427,9 @@ function main(): void {
           `Fix: ${r.remediation}`,
           `Verify: ${r.verification}`,
           `Possible false positives: ${r.falsePositives}`,
+          `Maturity: ${maturityOf(r)}`,
+          ...referencesOf(r).map((u) => `Reference: ${u}`),
+          `To accept one finding: vigilsutra baseline --out .vigilsutra-baseline.json, or a waiver "${r.id}|path|owner|YYYY-MM-DD|reason" in .vigilsutra.yml.`,
           ""
         ]
           .filter((l, i, a) => l !== "" || a[i - 1] !== "")
@@ -440,20 +474,54 @@ function main(): void {
       return;
     }
     case "doctor": {
+      if (flags.has("prove-offline")) {
+        const root = checkRoot(pos[0] ?? ".");
+        type Prove = (work: () => void) => Promise<{ call: string; from: string }[]>;
+        void (import(pathToFileURL(join(PACKAGE_ROOT, "offline", "prove.mjs")).href) as Promise<{ prove: Prove }>)
+          .then(async ({ prove }) => {
+            let files = 0;
+            const attempts = await prove(() => {
+              const result = audit(auditOpts(root, flags));
+              files = result.scope.filesScanned;
+              for (const format of FORMATS) render(result, format);
+            });
+            for (const a of attempts) process.stdout.write(`BLOCKED ${a.call}\n  from ${a.from}\n`);
+            process.stdout.write(`Audited ${files} files and built every report format: ${attempts.length} network or process call(s) attempted.\n`);
+            if (attempts.length) process.exitCode = 1;
+          })
+          .catch((e: Error) => {
+            process.stderr.write(`offline proof failed: ${e.message}\n`);
+            process.exitCode = 4;
+          });
+        return;
+      }
+      const snapshot = snapshotInfo(loadAdvisoryDb(defaultAdvisoryPath()));
       const lines = [
         `VigilSutra AI ${VERSION}`,
         `Node: ${process.version} ${/^v(2\d|[3-9]\d)\./.test(process.version) ? "(ok)" : "(needs >=20)"}`,
         `OS: ${process.platform} ${process.arch}`,
+        `Installed at: ${PACKAGE_ROOT}`,
+        `Advisory snapshot: ${snapshot.generated ?? "undated"}${snapshot.ageDays === undefined ? "" : ` (${snapshot.ageDays} day(s) old)`}, ${snapshot.packages} packages. It is not signed.`,
+        "Networked commands: none.",
         `Working dir: ${process.cwd()}`,
         `Policy file (.vigilsutra.yml): ${existsSync(join(process.cwd(), ".vigilsutra.yml")) ? "present" : "absent (defaults used)"}`,
         `Rules: ${ALL_RULES.length} (version ${RULES_VERSION})`,
-        "Offline readiness: ready. The audit path makes no network requests, needs no API key or model, and executes no scanned code.",
+        "Offline readiness: ready. The audit path makes no network requests, needs no API key or model, and executes no scanned code. Check it: doctor --prove-offline.",
         "Telemetry: none.",
         "Adapters:",
         ...ADAPTERS.map((a) => `  ${a.name.padEnd(12)} ${a.status.padEnd(10)} ${a.detail}`),
         `Claude project skills: ${existsSync(join(process.cwd(), ".claude", "skills", ".vigilsutra-managed.json")) ? "installed" : "not-installed"}`
       ];
       process.stdout.write(lines.join("\n") + "\n");
+      return;
+    }
+    case "publish-check": {
+      const root = checkRoot(pos[0] ?? ".");
+      const target = (flags.get("target") as string | undefined) ?? "npm";
+      if (target !== "npm" && target !== "docker") fail("--target must be npm or docker");
+      const result = publishCheck(root, target);
+      process.stdout.write(flags.get("format") === "json" ? `${JSON.stringify(result, null, 2)}\n` : publishText(result));
+      if (publishFails(result)) process.exitCode = 1;
       return;
     }
     case "init": {

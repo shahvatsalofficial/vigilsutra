@@ -71,7 +71,16 @@ export function toMarkdown(r: ScanResult): string {
   if (!r.findings.length) o.push("No findings from the implemented rules. This is not proof of security.", "");
   else {
     o.push("| # | Severity | Rule | What | Where | Status |", "|---|---|---|---|---|---|");
-    r.findings.forEach((f, i) => o.push(`| ${i + 1} | ${SEV_LABEL[f.severity]} | ${f.ruleId} | ${mdEsc(f.title)} | \`${mdCode(f.path)}:${f.startLine}\` | ${f.status}${f.pathContext ? ", test/example" : ""} |`));
+    r.findings.forEach((f, i) => f.dependency || o.push(`| ${i + 1} | ${SEV_LABEL[f.severity]} | ${f.ruleId} | ${mdEsc(f.title)} | \`${mdCode(f.path)}:${f.startLine}\` | ${f.status}${f.pathContext ? ", test/example" : ""} |`));
+    o.push("");
+  }
+  const packages = r.findings.filter((f) => f.dependency);
+  if (packages.length) {
+    o.push("## Dependencies", "", "| Severity | Package | Advisories | Fixed in | Use |", "|---|---|---|---|---|");
+    for (const f of packages) {
+      const d = f.dependency!;
+      o.push(`| ${SEV_LABEL[f.severity]} | \`${mdCode(`${d.name}@${d.version}`)}\` | ${d.ids.length} | ${d.fixedIn ? mdEsc(d.fixedIn) : "no single fix"} | ${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"} |`);
+    }
     o.push("");
   }
 
@@ -110,9 +119,19 @@ const md = (s: string): string =>
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 
+/** Selectable colour themes. "mix" is a light page with a dark verdict panel. */
+export const THEMES = ["auto", "light", "dark", "mix"] as const;
+export type Theme = (typeof THEMES)[number];
+
+const LIGHT = "--bg:#f6f7fb;--card:#fff;--text:#161a2b;--muted:#586079;--line:#dde1ee;--accent:#3b46d9;--crit:#7a0f1a;--high:#b03024;--med:#8a5800;--low:#1d4fc4;--info:#4b5563;--ok:#0f7a4d;--on:#fff";
+const DARK = "--bg:#0d111c;--card:#151b2e;--text:#e8ebf7;--muted:#9aa4c2;--line:#27304f;--accent:#8c96ff;--crit:#ff6b7d;--high:#ff8a80;--med:#f2c35b;--low:#7aa7ff;--info:#9aa4c2;--ok:#52d6a0;--on:#0d111c";
+
 const CSS = `
-:root{--bg:#f6f7fb;--card:#fff;--text:#161a2b;--muted:#586079;--line:#dde1ee;--accent:#3b46d9;--crit:#7a0f1a;--high:#b03024;--med:#8a5800;--low:#1d4fc4;--info:#4b5563;--ok:#0f7a4d;--on:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0d111c;--card:#151b2e;--text:#e8ebf7;--muted:#9aa4c2;--line:#27304f;--accent:#8c96ff;--crit:#ff6b7d;--high:#ff8a80;--med:#f2c35b;--low:#7aa7ff;--info:#9aa4c2;--ok:#52d6a0;--on:#0d111c}}
+:root{${LIGHT}}
+@media (prefers-color-scheme:dark){:root[data-theme=auto]{${DARK}}}
+:root[data-theme=dark]{${DARK}}
+:root[data-theme=mix] .hero{${DARK};color:var(--text)}
+@media print{:root[data-theme]{${LIGHT}}:root[data-theme=mix] .hero{${LIGHT}}#themes,#tools{display:none}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:62rem;margin:0 auto;padding:1.5rem 1rem 4rem}h1{font-size:1.9rem;margin:.2rem 0}h2{margin:2.2rem 0 .7rem;font-size:1.35rem}
 .meta{color:var(--muted);font-size:.9rem}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.2rem;margin:.8rem 0}
@@ -130,6 +149,7 @@ pre,code{font-family:ui-monospace,Consolas,monospace}pre{background:#0f1424;colo
 code{background:color-mix(in srgb,var(--line) 55%,transparent);padding:.1em .35em;border-radius:5px;font-size:.88em}table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{border-bottom:1px solid var(--line);padding:.45rem .5rem;text-align:left;vertical-align:top}th{color:var(--muted);font-size:.75rem;text-transform:uppercase}.tw{overflow-x:auto}
 a{color:var(--accent)}dt{font-weight:700;margin-top:.5rem}dd{margin:0 0 .3rem 0;color:var(--muted)}footer{color:var(--muted);font-size:.85rem;margin-top:2.5rem}
+.hero .lead{margin:.2rem 0}.verdict{font-size:1.5rem;font-weight:800;margin:.2rem 0}.themes{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.themes[hidden]{display:none}.themes button{font:inherit;font-size:.85rem;cursor:pointer;min-height:2rem;padding:.1rem .8rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}.themes button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #tools[hidden]{display:none}input[type=search]{font:inherit;padding:.3rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}button.copy{font:inherit;font-size:.8rem;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
 @media print{details{break-inside:avoid}details>*{display:block}}`;
 
@@ -137,6 +157,23 @@ a{color:var(--accent)}dt{font-weight:700;margin-top:.5rem}dd{margin:0 0 .3rem 0;
 const SCRIPT = `
 (() => {
   const byId = (id) => document.getElementById(id);
+  const root = document.documentElement;
+  const themes = [...document.querySelectorAll("[data-theme-set]")];
+  const known = themes.map((b) => b.dataset.themeSet);
+  const paint = (name) => {
+    root.dataset.theme = name;
+    for (const b of themes) b.setAttribute("aria-pressed", String(b.dataset.themeSet === name));
+  };
+  let saved = null;
+  try { saved = localStorage.getItem("vigilsutra-theme"); } catch {}
+  const asked = new URLSearchParams(location.search).get("theme");
+  paint([asked, saved, root.dataset.theme].find((t) => known.includes(t)) || "auto");
+  for (const b of themes) b.addEventListener("click", () => {
+    paint(b.dataset.themeSet);
+    try { localStorage.setItem("vigilsutra-theme", b.dataset.themeSet); } catch {}
+  });
+  if (byId("themes")) byId("themes").hidden = false;
+  addEventListener("beforeprint", () => { for (const el of document.querySelectorAll("details")) el.open = true; });
   const cards = [...document.querySelectorAll("details.finding")];
   const rows = [...document.querySelectorAll("tbody tr")];
   const holder = byId("findings");
@@ -184,38 +221,62 @@ function findingHtml(f: Finding, i: number): string {
 </details>`;
 }
 
-export function toHtml(r: ScanResult): string {
+/** One action per rule, worst and most frequent first. Test and example paths do not drive it. */
+function fixFirst(r: ScanResult): { severity: Severity; title: string; count: number; first: Finding }[] {
+  const groups = new Map<string, { severity: Severity; title: string; count: number; first: Finding }>();
+  for (const f of r.findings) {
+    if (f.pathContext || f.severity === "info") continue;
+    const g = groups.get(f.ruleId) ?? { severity: f.severity, title: f.dependency ? "Upgrade packages with recorded advisories" : f.title, count: 0, first: f };
+    g.count++;
+    if (SEV.indexOf(f.severity) < SEV.indexOf(g.severity)) Object.assign(g, { severity: f.severity, first: f });
+    groups.set(f.ruleId, g);
+  }
+  return [...groups.values()].sort((a, b) => SEV.indexOf(a.severity) - SEV.indexOf(b.severity) || b.count - a.count);
+}
+
+export function toHtml(r: ScanResult, theme: Theme = "auto"): string {
   const max = Math.max(1, ...SEV.map((s) => r.summary.bySeverity[s]));
   const stats = SEV.map((s) => `<div class="stat"><b>${r.summary.bySeverity[s]}</b><span>${SEV_LABEL[s]}</span><div class="bar"><i class="${s}" style="width:${Math.round((r.summary.bySeverity[s] / max) * 100)}%"></i></div></div>`).join("");
   const confirmed = r.summary.byStatus["confirmed"] ?? 0;
   const potential = r.summary.byStatus["potential"] ?? 0;
-  const top = ordered(r).filter((f) => f.severity === "critical" || f.severity === "high").slice(0, 5);
+  const actions = fixFirst(r);
+  const urgent = actions.some((a) => a.severity === "critical" || a.severity === "high");
+  const verdict = urgent ? "Do not release as is" : "No blocking findings from the implemented rules";
   let n = 0;
   const groups = SEV.map((s) => {
     const g = r.findings.filter((f) => f.severity === s);
     if (!g.length) return "";
     return `<h3 class="f-${s}">${SEV_LABEL[s]} (${g.length})</h3>\n${g.map((f) => findingHtml(f, ++n)).join("\n")}`;
   }).join("\n");
-  const rows = r.findings.map((f, i) => `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
+  const rows = r.findings.map((f, i) => f.dependency ? "" : `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
+  const deps = r.findings
+    .filter((f) => f.dependency)
+    .map((f) => {
+      const d = f.dependency!;
+      return `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td><span class="sev ${f.severity}">${f.severity}</span></td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(`${d.name}@${d.version}`)}</a></td><td>${d.ids.length}</td><td>${htmlEsc(d.fixedIn ?? "no single fix")}</td><td>${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"}</td></tr>`;
+    })
+    .join("");
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${SCRIPT_HASH}'">
 <meta name="color-scheme" content="light dark">
 <title>VigilSutra AI audit report - ${htmlEsc(r.project.name)}</title>
 <style>${CSS}</style></head><body><main>
 <p class="meta">VigilSutra AI ${htmlEsc(r.tool.version)} &middot; rules ${htmlEsc(r.tool.rulesVersion)} &middot; ${htmlEsc(r.generatedAt)} &middot; offline, read-only</p>
+<div id="themes" class="themes" role="group" aria-label="Colour theme" hidden>${THEMES.map((t) => `<button type="button" data-theme-set="${t}" aria-pressed="${t === theme}">${t[0].toUpperCase()}${t.slice(1)}</button>`).join("")}</div>
 <h1>Audit report: ${htmlEsc(r.project.name)}</h1>
 <p class="meta">Detected: ${htmlEsc(r.project.detected.join(", ") || "none")}</p>
-<div class="card"><p class="lead">${htmlEsc(plainSummary(r))}</p>
+<div class="card hero"><p class="verdict">${verdict}</p><p class="lead">${htmlEsc(plainSummary(r))}</p>
 <p class="meta">Confirmed by evidence: <strong>${confirmed}</strong> &middot; Potential (needs a person to confirm): <strong>${potential}</strong> &middot; Total: <strong>${r.summary.total}</strong>${r.summary.baselineSuppressed ? ` &middot; Hidden by baseline: ${r.summary.baselineSuppressed}` : ""}</p></div>
 <div class="grid">${stats}</div>
-${top.length ? `<h2>Top priorities</h2><ol>${top.map((f) => `<li><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}"><strong>${htmlEsc(f.ruleId)}</strong> ${htmlEsc(f.title)}</a> <span class="where">${htmlEsc(f.path)}:${f.startLine}</span></li>`).join("")}</ol>` : ""}
+${actions.length ? `<h2>Fix first</h2><ol>${actions.slice(0, 10).map((a) => `<li><span class="sev ${a.severity}">${a.severity}</span> <a href="#f-${htmlEsc(a.first.fingerprint.slice(0, 12))}"><strong>${htmlEsc(a.first.ruleId)}</strong> ${htmlEsc(a.title)}</a> (${a.count}) <span class="where">${htmlEsc(a.first.path)}:${a.first.startLine}</span></li>`).join("")}</ol>${actions.length > 10 ? `<p class="meta">${actions.length - 10} more rules are listed below.</p>` : ""}` : ""}
 <h2>How to read this report</h2>
 <dl>${READING_GUIDE.map(([k, v]) => `<dt>${htmlEsc(k)}</dt><dd>${md(v)}</dd>`).join("")}</dl>
 <h2>All findings</h2>
 ${r.findings.length ? `<div id="tools" class="filters" hidden><label>Search <input type="search" id="q" placeholder="rule, path or text"></label><label><input type="checkbox" id="notest"> Hide test and example paths</label><label><input type="checkbox" id="byfile"> Group details by file</label><span id="count" class="meta" aria-live="polite"></span></div>` : ""}
 ${r.findings.length ? `<fieldset class="filters"><legend class="meta">Show severities</legend>${SEV.filter((s) => r.summary.bySeverity[s]).map((s) => `<label><input type="checkbox" id="show-${s}" checked> ${SEV_LABEL[s]} (${r.summary.bySeverity[s]})</label>`).join("")}</fieldset>` : ""}
 ${r.findings.length ? `<div class="tw card"><table><thead><tr><th>#</th><th>Severity</th><th>Rule</th><th>What</th><th>Where</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : "<p>No findings from the implemented rules. This is not proof of security.</p>"}
+${deps ? `<h2>Dependencies</h2><div class="tw card"><table><thead><tr><th>Severity</th><th>Package</th><th>Advisories</th><th>Fixed in</th><th>Use</th></tr></thead><tbody>${deps}</tbody></table></div>` : ""}
 <h2>Details</h2>
 ${groups ? `<div id="findings">\n${groups}\n</div>` : "<p>Nothing to show.</p>"}
 <h2>Next steps</h2><ol>${NEXT_STEPS.map((t) => `<li>${md(t)}</li>`).join("")}</ol>

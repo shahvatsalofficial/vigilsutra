@@ -98,7 +98,7 @@ export function matchAdvisories(components: Component[], db: AdvisoryDb): Adviso
 const WORDED = new Set(["maven", "gem", "nuget", "composer"]);
 
 /** The form `cmp` reads: release words dropped, a worded pre-release moved behind a hyphen. */
-function normalise(version: string, ecosystem: string): string {
+export function normalise(version: string, ecosystem: string): string {
   const v = version.replace(/^v/, "");
   if (!WORDED.has(ecosystem)) return v;
   return v

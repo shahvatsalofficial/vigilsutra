@@ -14,8 +14,11 @@
 | `vigilsutra baseline --out <file>` | Record current findings as accepted | The baseline file |
 | `vigilsutra sbom [path]` | CycloneDX 1.6 bill of materials | Only with `--out` |
 | `vigilsutra explain <RULE-ID>` | Explain one rule: why, fix, verification, false positives | No |
+| `vigilsutra explain <fingerprint>` | Explain one finding from the last report, or `--previous <file>` |  |
+| `vigilsutra rules list --maturity stable` | Only stable or beta rules (`--maturity`) |  |
 | `vigilsutra rules list` | List all rules | No |
 | `vigilsutra doctor` | Environment and offline-readiness check | No |
+| `vigilsutra doctor --prove-offline [path]` | Audit with network and process calls blocked, and report any attempt |  |
 | `vigilsutra init [path]` | Create `.vigilsutra.yml` (never overwrites); `--hook` adds a pre-commit hook | The policy file, the hook |
 | `vigilsutra adapters ...` | Install or remove AI-assistant skills | Skill files |
 
@@ -26,6 +29,8 @@
 | `--format <f>` | `text` (default), `json`, `markdown`, `sarif`, `html`, `csv`, `junit`, `gitlab`, `codeclimate` |
 | `--out <file>` | Write that format to a file instead of the screen |
 | `--fail-on <sev>` | Exit 1 if any finding is at or above `critical`, `high`, `medium`, `low` or `info` |
+| `--ignore-dev` | With `--fail-on`, do not fail on development-only dependencies |
+| `--theme <name>` | HTML report theme: `auto`, `light`, `dark` or `mix` |
 | `--baseline <file>` | Hide findings recorded in the baseline; the count is still shown |
 | `--policy <file>` / `--no-policy` | Use a policy file you trust / ignore the project's own policy |
 | `--report`, `--report-dir <dir>`, `--no-report` | Control the report folder |
@@ -59,6 +64,7 @@
 | `--prune` | `baseline`: drop entries that no longer match |
 | `vigilsutra advisories status [file]` | Date, age and ecosystems of a snapshot |
 | `vigilsutra advisories verify <file>` | Check a snapshot with `--sha256 <hex>`, or `--signature <file>` with `--public-key <file>`. Nothing is downloaded |
+| `vigilsutra publish-check [path]` | Check what would be published (`--target npm` or `docker`) for secrets and files that should not ship |
 | `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
 
 ## Exit codes

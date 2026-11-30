@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { scrubTokens, tidy } from "./redact.js";
 import { decodeText } from "./decode.js";
+import { readRegular } from "./read-regular.js";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, extname, basename, isAbsolute } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -10,6 +11,11 @@ import type { ScannedFile } from "./types.js";
 
 /** Blobs larger than this are not loaded from history. The worktree scan uses the same 1 MiB default. */
 export const HISTORY_MAX_BLOB_BYTES = 1024 * 1024;
+
+/** No object is inflated past this, so a small compressed object cannot exhaust memory. */
+const MAX_OBJECT_BYTES = 32 * 1024 * 1024;
+/** Git itself keeps delta chains short; a longer one is damaged or hostile. */
+const MAX_DELTA_CHAIN = 64;
 
 export interface GitLocation {
   workTree: string;
@@ -123,7 +129,7 @@ class Store {
   get(sha: string): GitObj | null {
     const key = sha.toLowerCase();
     if (this.bySha.has(key)) return this.bySha.get(key) ?? null;
-    if (this.resolving.has(key)) return null;
+    if (this.resolving.has(key) || this.resolving.size >= MAX_DELTA_CHAIN) return null;
     this.resolving.add(key);
     const found = this.load(key);
     this.resolving.delete(key);
@@ -145,9 +151,8 @@ class Store {
   private loose(sha: string): GitObj | null {
     const p = join(this.gitDir, "objects", sha.slice(0, 2), sha.slice(2));
     try {
-      const st = lstatSync(p);
-      if (!st.isFile() || st.isSymbolicLink() || st.size > 8 * 1024 * 1024) return null;
-      return parseLoose(inflateSync(readFileSync(p)));
+      const raw = readRegular(p, 8 * 1024 * 1024);
+      return raw ? parseLoose(inflateSync(raw, { maxOutputLength: MAX_OBJECT_BYTES })) : null;
     } catch {
       return null;
     }
@@ -186,7 +191,8 @@ class Store {
     if (!header) return null;
     let payload: Buffer;
     try {
-      payload = inflateSync(pack.subarray(header.dataAt));
+      // The header states the inflated size, so anything longer is refused while inflating.
+      payload = inflateSync(pack.subarray(header.dataAt), { maxOutputLength: Math.max(1, Math.min(header.size, MAX_OBJECT_BYTES)) });
     } catch {
       return null;
     }

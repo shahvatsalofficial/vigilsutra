@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- HTML report: a verdict, a "Fix first" list with one action per rule, Auto, Light, Dark and Mix themes (`--theme`, `?theme=`), print layout and clearer focus rings.
+- Hardening: git objects are never inflated past 32 MiB and delta chains are limited, so a hostile repository cannot exhaust memory. Reports say that quoted project text is data, not instructions.
+- Rules state a maturity (`stable` or `beta`) and CWE links. `rules list --maturity`, and `explain <fingerprint>` explains one finding from a report. Maturity does not change what fails a gate.
+- New `publish-check [path] --target npm|docker`: fails when the files to be published hold secrets, environment or credential files, keys, dumps or source maps.
+- `doctor --prove-offline [path]` audits with network, DNS and process calls blocked and reports any attempt. `doctor` shows the install path and advisory snapshot age. New `PRIVACY.md`.
+- Advisory findings are grouped: one per package version, with every advisory id, the lowest version that fixes all of them, direct or development use, and the path that brought the package in (npm lockfile 2 and 3). JSON has a `dependency` object; reports list dependencies separately.
+- Advisory findings are `potential`, since reachability is not checked, and development-only packages rank one severity lower. `--ignore-dev` keeps them from failing `--fail-on`.
+- A baseline that accepted every old per-advisory finding of a package still covers it.
+
 ## 0.11.0 - 2026-11-30
 
 ### Read before upgrading

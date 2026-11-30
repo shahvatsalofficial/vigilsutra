@@ -1,0 +1,39 @@
+# Privacy statement
+
+VigilSutra AI collects nothing. It has no telemetry, account, cloud service or update check, and no command contacts any host.
+
+## What it reads
+
+- The files of the folder you name, and the git objects of that repository.
+- The policy, baseline, rule and advisory files you point it to.
+- Untracked `.env` files only with `--local`. Commit author names only with `--authors`. Email addresses are never read.
+
+## What it writes
+
+- A `vigilsutra-report/` folder (or `--report-dir`), readable by its owner only. `--no-report` writes none.
+- Files you ask for with `--out`.
+- `init`, `fix --apply` and `adapters install` write into your project, and only when you run them.
+
+Reports hold file paths and redacted excerpts. Secret values are not written. Treat reports of private code as private.
+
+## What it sends
+
+Nothing. Check it yourself:
+
+```bash
+vigilsutra doctor --prove-offline .
+```
+
+This runs an audit with Node's network, DNS and process functions replaced by ones that record and refuse each call. It checks that run on that machine. It does not cover native code or worker threads, so for a check outside Node use the operating system:
+
+```bash
+unshare -n vigilsutra audit .                  # Linux: no network interfaces at all
+strace -f -e trace=network vigilsutra audit .  # Linux: list network system calls
+node --permission --allow-fs-read=* "$(npm root -g)/vigilsutra/dist/cli.js" audit . --no-report
+```
+
+The last command uses Node's permission model (Node 22.13 or later), which refuses subprocesses and workers but not network access.
+
+## Other tools
+
+AI use is optional and outside this tool. If an AI assistant reads a report, that assistant's data policy applies. `VS-PRIV-*` findings are engineering prompts, not legal conclusions.

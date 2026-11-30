@@ -10,6 +10,8 @@ Commands:
       \-\-format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
       \-\-out <file>        Write the report to a file instead of stdout
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
+      \-\-theme <name>      HTML report theme: auto (default) | light | dark | mix
+      \-\-ignore\-dev        With \-\-fail\-on, do not fail on development\-only dependencies
       \-\-baseline <file>   Suppress findings whose fingerprints are in this baseline
       \-\-policy <file>     Use this policy file instead of the project's .vigilsutra.yml
       \-\-no\-policy         Ignore the project's .vigilsutra.yml (use when auditing code you do not own)
@@ -39,10 +41,16 @@ Commands:
       \-\-prune             Drop entries that no longer match; add nothing new
   verify [path] \-\-previous <results.json>   Re\-scan and compare with an earlier JSON result
   rules list              List implemented rules
+      \-\-maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE\-ID>       Show rule details, fix and false\-positive notes
+  explain <fingerprint>   Explain one finding from vigilsutra\-report/results.json or \-\-previous <file>
   doctor                  Environment and offline\-readiness check
+      \-\-prove\-offline     Audit [path] with network and process calls blocked, and report any attempt
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
+  publish\-check [path]    Check what would be published for secrets and files that should not ship
+      \-\-target <t>        npm (default) | docker build context
+      \-\-format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded

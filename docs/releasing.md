@@ -14,3 +14,14 @@ Releases publish from GitHub Actions (`.github/workflows/release.yml`) using npm
 4. The workflow checks the tag matches `package.json`, runs tests and the self-audit, then runs `npm publish --provenance --access public`.
 
 Fallback without Trusted Publishing: create a granular npm token limited to this package, store it as the repository secret `NPM_TOKEN`, and add `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` to the publish step.
+
+## Check what will be published
+
+`vigilsutra publish-check` works out the file set `npm publish` would pack (the `files` list, or the ignore files), or with `--target docker` the build context after `.dockerignore`. Nothing is run or packed. It fails on secrets, environment and credential files, keys, database dumps and source maps, and warns about logs, tests and large files.
+
+```json
+{ "scripts": { "prepublishOnly": "vigilsutra publish-check" } }
+```
+
+Limits: character classes in ignore files are matched literally, binary files are not read for secrets, and Python distributions are not checked.
+

@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { audit, exceeds } from "../dist/engine.js";
 import { render } from "../dist/reporters/index.js";
-import { ALL_RULES } from "../dist/rules/index.js";
+import { ALL_RULES, maturityOf, referencesOf } from "../dist/rules/index.js";
 import { parsePolicy } from "../dist/policy.js";
 import { createGitCache, gitTracks, parseGitIndex, sameIdentity } from "../dist/git-index.js";
 import { cmp, loadAdvisoryDb, matchAdvisories, defaultAdvisoryPath } from "../dist/advisories.js";
@@ -1115,6 +1115,26 @@ test("publish-check agrees with npm on this package's own file set", () => {
   const expected = JSON.parse(packed.stdout)[0].files.map((f) => f.path).sort();
   const actual = JSON.parse(cli(["publish-check", ".", "--format", "json"]).stdout).files.sort();
   assert.deepEqual(actual, expected);
+});
+
+test("every rule states maturity and references, and a finding can be explained", () => {
+  for (const r of ALL_RULES) {
+    assert.ok(["stable", "beta"].includes(maturityOf(r)), r.id);
+    // Two review prompts describe no weakness, so no CWE fits them.
+    assert.ok((referencesOf(r).length > 0 || ["VS-PRIV-002", "VS-PROC-001"].includes(r.id)) && referencesOf(r).every((u) => /\/definitions\/\d+\.html$/.test(u)), r.id);
+  }
+  const beta = cli(["rules", "list", "--maturity", "beta"]).stdout;
+  assert.match(beta, /VS-DB-003/);
+  assert.ok(!beta.includes("VS-SECRET-001"));
+  assert.equal(cli(["rules", "list", "--maturity", "new"]).status, 2);
+  const root = project({ "a.js": "eval(userInput)\u001b[2J\n" });
+  const report = join(root, "r.json");
+  const found = audit({ root, history: false, advisories: false }).findings.find((f) => f.ruleId === "VS-CODE-001");
+  writeFileSync(report, JSON.stringify({ findings: [found] }));
+  const out = cli(["explain", found.fingerprint.slice(0, 10), "--previous", report]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(out.stdout.includes("a.js:1") && out.stdout.includes("Maturity: stable") && !out.stdout.includes("\u001b"));
+  assert.equal(cli(["explain", "0123456789", "--previous", report]).status, 2);
 });
 
 test("every rule has metadata and unique id", () => {

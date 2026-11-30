@@ -40,8 +40,10 @@ Commands:
       \-\-prune             Drop entries that no longer match; add nothing new
   verify [path] \-\-previous <results.json>   Re\-scan and compare with an earlier JSON result
   rules list              List implemented rules
+      \-\-maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE\-ID>       Show rule details, fix and false\-positive notes
+  explain <fingerprint>   Explain one finding from vigilsutra\-report/results.json or \-\-previous <file>
   doctor                  Environment and offline\-readiness check
       \-\-prove\-offline     Audit [path] with network and process calls blocked, and report any attempt
   completion <shell>      Print a completion script for bash, zsh, fish or powershell

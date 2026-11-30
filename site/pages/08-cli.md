@@ -14,6 +14,8 @@
 | `vigilsutra baseline --out <file>` | Record current findings as accepted | The baseline file |
 | `vigilsutra sbom [path]` | CycloneDX 1.6 bill of materials | Only with `--out` |
 | `vigilsutra explain <RULE-ID>` | Explain one rule: why, fix, verification, false positives | No |
+| `vigilsutra explain <fingerprint>` | Explain one finding from the last report, or `--previous <file>` |  |
+| `vigilsutra rules list --maturity stable` | Only stable or beta rules (`--maturity`) |  |
 | `vigilsutra rules list` | List all rules | No |
 | `vigilsutra doctor` | Environment and offline-readiness check | No |
 | `vigilsutra doctor --prove-offline [path]` | Audit with network and process calls blocked, and report any attempt |  |

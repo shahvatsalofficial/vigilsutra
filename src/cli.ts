@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { audit, contentKey, exceeds, VERSION } from "./engine.js";
 import { loadPolicy } from "./policy.js";
 import { render, FORMATS, type Format } from "./reporters/index.js";
-import { ALL_RULES, findRule, RULES_VERSION } from "./rules/index.js";
+import { ALL_RULES, findRule, maturityOf, referencesOf, RULES_VERSION } from "./rules/index.js";
 import { ADAPTERS, PACKAGE_ROOT, installAdapter, planAdapter, uninstallAdapter, type AdapterName } from "./adapters.js";
 import { locateGit } from "./git-objects.js";
 import { cycloneDx, projectIdentity, readComponents } from "./components.js";
@@ -17,6 +17,7 @@ import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.
 import { verifyFile } from "./verify-file.js";
 import { publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
+import type { Finding } from "./types.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
 
@@ -57,8 +58,10 @@ Commands:
       --prune             Drop entries that no longer match; add nothing new
   verify [path] --previous <results.json>   Re-scan and compare with an earlier JSON result
   rules list              List implemented rules
+      --maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE-ID>       Show rule details, fix and false-positive notes
+  explain <fingerprint>   Explain one finding from vigilsutra-report/results.json or --previous <file>
   doctor                  Environment and offline-readiness check
       --prove-offline     Audit [path] with network and process calls blocked, and report any attempt
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
@@ -89,7 +92,7 @@ interface Args {
 
 const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "sha256", "signature", "public-key"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
 
@@ -386,16 +389,32 @@ function main(): void {
         if (failures.length) process.exit(1);
         return;
       }
-      if (pos[0] !== "list") fail("usage: vigilsutra rules list | rules test <file>");
-      process.stdout.write(`Rules version ${RULES_VERSION}: ${ALL_RULES.length} rules\n`);
-      for (const r of ALL_RULES) process.stdout.write(`${r.id.padEnd(15)} ${r.severity.padEnd(8)} ${r.status.padEnd(13)} ${r.agent.padEnd(13)} ${r.title}\n`);
+      if (pos[0] !== "list") fail("usage: vigilsutra rules list [--maturity stable|beta] | rules test <file>");
+      const wanted = flags.get("maturity") as string | undefined;
+      if (wanted !== undefined && wanted !== "stable" && wanted !== "beta") fail("--maturity must be stable or beta");
+      const listed = ALL_RULES.filter((r) => !wanted || maturityOf(r) === wanted);
+      process.stdout.write(`Rules version ${RULES_VERSION}: ${listed.length} rules\n`);
+      for (const r of listed) process.stdout.write(`${r.id.padEnd(15)} ${r.severity.padEnd(8)} ${r.status.padEnd(13)} ${maturityOf(r).padEnd(6)} ${r.agent.padEnd(13)} ${r.title}\n`);
       return;
     }
     case "explain": {
-      const r = pos[0] ? findRule(pos[0]) : undefined;
-      if (!r) fail(`unknown rule "${pos[0] ?? ""}". Try: vigilsutra rules list`);
+      // A fingerprint, or its start, explains one finding of an earlier report.
+      let found: Finding | undefined;
+      if (pos[0] && /^[0-9a-f]{8,32}$/i.test(pos[0])) {
+        const file = resolve((flags.get("previous") as string | undefined) ?? join("vigilsutra-report", "results.json"));
+        if (!existsSync(file)) fail(`no report at ${file}; run an audit first, or name one with --previous`);
+        const report = (JSON.parse(readFileSync(file, "utf8")) ?? {}) as { findings?: Finding[] };
+        const matches = (Array.isArray(report.findings) ? report.findings : []).filter((f) => f?.fingerprint?.startsWith(pos[0].toLowerCase()));
+        if (matches.length !== 1) fail(matches.length ? "several findings start with that; give more characters" : `no finding with that fingerprint in ${file}`);
+        found = matches[0];
+      }
+      const r = pos[0] ? findRule(found?.ruleId ?? pos[0]) : undefined;
+      if (!r) fail(`unknown rule "${found?.ruleId ?? pos[0] ?? ""}". Try: vigilsutra rules list`);
+      // Report text comes from the scanned project: keep terminal control characters out.
+      const safe = (t: string): string => t.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "?");
       process.stdout.write(
         [
+          ...(found ? [`Finding ${safe(found.fingerprint)} at ${safe(found.path)}:${Number(found.startLine)}`, `Evidence: ${safe(String(found.excerpt))}`, found.note ? `Note: ${safe(String(found.note))}` : "", ""] : []),
           `${r.id} v${r.version}: ${r.title}`,
           `Severity ${r.severity} | confidence ${r.confidence} | status ${r.status} | specialist ${r.agent} | category ${r.category}`,
           r.cwe?.length ? `CWE (orientation only): ${r.cwe.join(", ")}` : "",
@@ -404,6 +423,9 @@ function main(): void {
           `Fix: ${r.remediation}`,
           `Verify: ${r.verification}`,
           `Possible false positives: ${r.falsePositives}`,
+          `Maturity: ${maturityOf(r)}`,
+          ...referencesOf(r).map((u) => `Reference: ${u}`),
+          `To accept one finding: vigilsutra baseline --out .vigilsutra-baseline.json, or a waiver "${r.id}|path|owner|YYYY-MM-DD|reason" in .vigilsutra.yml.`,
           ""
         ]
           .filter((l, i, a) => l !== "" || a[i - 1] !== "")

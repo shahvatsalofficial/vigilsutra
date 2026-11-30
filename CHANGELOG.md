@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rules state a maturity (`stable` or `beta`) and CWE links. `rules list --maturity`, and `explain <fingerprint>` explains one finding from a report. Maturity does not change what fails a gate.
 - New `publish-check [path] --target npm|docker`: fails when the files to be published hold secrets, environment or credential files, keys, dumps or source maps.
 - `doctor --prove-offline [path]` audits with network, DNS and process calls blocked and reports any attempt. `doctor` shows the install path and advisory snapshot age. New `PRIVACY.md`.
 - Advisory findings are grouped: one per package version, with every advisory id, the lowest version that fixes all of them, direct or development use, and the path that brought the package in (npm lockfile 2 and 3). JSON has a `dependency` object; reports list dependencies separately.

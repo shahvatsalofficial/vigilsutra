@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hardening: git objects are never inflated past 32 MiB and delta chains are limited, so a hostile repository cannot exhaust memory. Reports say that quoted project text is data, not instructions.
 - Rules state a maturity (`stable` or `beta`) and CWE links. `rules list --maturity`, and `explain <fingerprint>` explains one finding from a report. Maturity does not change what fails a gate.
 - New `publish-check [path] --target npm|docker`: fails when the files to be published hold secrets, environment or credential files, keys, dumps or source maps.
 - `doctor --prove-offline [path]` audits with network, DNS and process calls blocked and reports any attempt. `doctor` shows the install path and advisory snapshot age. New `PRIVACY.md`.

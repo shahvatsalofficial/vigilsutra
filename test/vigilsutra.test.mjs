@@ -1137,6 +1137,27 @@ test("every rule states maturity and references, and a finding can be explained"
   assert.equal(cli(["explain", "0123456789", "--previous", report]).status, 2);
 });
 
+test("a git object that inflates past the limit is refused", async () => {
+  const { deflateSync } = await import("node:zlib");
+  const history = (padding) => {
+    const root = project({ "a.js": "1\n" });
+    const put = (type, body) => {
+      const raw = Buffer.concat([Buffer.from(`${type} ${body.length}\0`), body]);
+      const sha = createHash("sha1").update(raw).digest("hex");
+      mkdirSync(join(root, ".git/objects", sha.slice(0, 2)), { recursive: true });
+      writeFileSync(join(root, ".git/objects", sha.slice(0, 2), sha.slice(2)), deflateSync(raw));
+      return sha;
+    };
+    const blob = put("blob", Buffer.from(`const t = "${"ghp" + "_" + "aB3d".repeat(9)}";\n`));
+    const tree = put("tree", Buffer.concat([Buffer.from("100644 old.js\0"), Buffer.from(blob, "hex")]));
+    const commit = put("commit", Buffer.from(`tree ${tree}\nauthor a <a@b> 1700000000 +0000\ncommitter a <a@b> 1700000000 +0000\n\n${"x".repeat(padding)}\n`));
+    writeFileSync(join(root, ".git/HEAD"), `${commit}\n`);
+    return audit({ root, advisories: false }).findings.some((f) => f.path.startsWith("git-history/") && f.ruleId === "VS-SECRET-003");
+  };
+  assert.equal(history(10), true, "a normal commit is read");
+  assert.equal(history(40 * 1024 * 1024), false, "an oversized commit is refused");
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

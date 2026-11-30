@@ -13,6 +13,7 @@ import { applyFixes, planFixes } from "./fix.js";
 import { closest } from "./suggest.js";
 import { loadCustomRules, testCustomRules } from "./custom-rules.js";
 import { annotations } from "./reporters/annotations.js";
+import { THEMES, type Theme } from "./reporters/rich.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
 import { publishCheck, publishFails, publishText } from "./publish.js";
@@ -28,6 +29,7 @@ Commands:
       --format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
       --out <file>        Write the report to a file instead of stdout
       --fail-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
+      --theme <name>      HTML report theme: auto (default) | light | dark | mix
       --ignore-dev        With --fail-on, do not fail on development-only dependencies
       --baseline <file>   Suppress findings whose fingerprints are in this baseline
       --policy <file>     Use this policy file instead of the project's .vigilsutra.yml
@@ -92,7 +94,7 @@ interface Args {
 
 const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "sha256", "signature", "public-key"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
 
@@ -220,11 +222,11 @@ function packageFiles(root: string): string[] {
  * Writes report.md, report.html, results.json and results.sarif, readable by the owner only.
  * A folder that holds nothing else also gets a .gitignore so reports are not committed by accident.
  */
-function writeReportFolder(dir: string, result: ScanResult, root: string): void {
+function writeReportFolder(dir: string, result: ScanResult, root: string, theme?: Theme): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const ours = new Set([".gitignore", ...REPORT_FILES.map(([name]) => name)]);
   const shared = readdirSync(dir).some((name) => !ours.has(name));
-  for (const [name, format] of REPORT_FILES) writeFileSync(join(dir, name), render(result, format), { mode: 0o600 });
+  for (const [name, format] of REPORT_FILES) writeFileSync(join(dir, name), render(result, format, false, theme), { mode: 0o600 });
   // Never replace or add an ignore-everything file in a folder with other content, such as the project root.
   if (shared) process.stderr.write(`Warning: ${dir} holds other files, so no .gitignore was written. Do not commit or publish the reports.\n`);
   else writeFileSync(join(dir, ".gitignore"), "# Reports contain file paths and redacted excerpts; do not commit them.\n*\n");
@@ -287,14 +289,16 @@ function main(): void {
         baselineFile: typeof baselineFile === "string" ? resolve(baselineFile) : undefined
       });
       const took = ((Date.now() - started) / 1000).toFixed(1);
+      const theme = flags.get("theme") as Theme | undefined;
+      if (theme !== undefined && !THEMES.includes(theme)) fail("--theme must be auto, light, dark or mix");
       const failOn = sev(flags.get("fail-on")) ?? loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy }).failOn;
       const out = flags.get("out");
       if (typeof out === "string") {
-        writeOut(out, render(result, format as Format, false));
+        writeOut(out, render(result, format as Format, false, theme));
         process.stderr.write(`Report written to ${out} (${result.summary.total} findings)\n`);
       } else if (quiet && format === "text") process.stdout.write(`${result.summary.total} finding(s): ${[...SEVERITY_ORDER].reverse().map((s) => `${result.summary.bySeverity[s]} ${s}`).join(", ")}\n`);
       else {
-        process.stdout.write(render(result, format as Format, color));
+        process.stdout.write(render(result, format as Format, color, theme));
         const first = result.findings.find((f) => !f.pathContext) ?? result.findings[0];
         if (format === "text" && first) process.stdout.write(`Next step: ${first.ruleId} at ${first.path}:${first.startLine}. ${first.remediation.split(". ")[0].replace(/\.$/, "")}.\n`);
       }
@@ -303,7 +307,7 @@ function main(): void {
       const dirFlag = flags.get("report-dir");
       if (!flags.has("no-report")) {
         const dir = resolve(typeof dirFlag === "string" ? dirFlag : "vigilsutra-report");
-        writeReportFolder(dir, result, root);
+        writeReportFolder(dir, result, root, theme);
         if (!quiet) process.stderr.write(`Reports written to ${dir}\n  report.html  open this in a browser\n  report.md    Markdown version\n  results.json, results.sarif  for tools and CI\n`);
       }
       if (!quiet && (process.stderr.isTTY || flags.has("verbose"))) process.stderr.write(`Scanned ${result.scope.filesScanned} files in ${took} s.\n`);

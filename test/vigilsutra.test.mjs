@@ -175,7 +175,8 @@ test("HTML severity badges meet 4.5:1 contrast in both themes and filter without
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const themes = [...html.matchAll(/:root\{([^}]*)\}/g)].map((m) => Object.fromEntries(m[1].split(";").map((d) => d.split(":"))));
+  // The light palette and the chosen dark palette.
+  const themes = [...html.matchAll(/:root(?:\[data-theme=dark\])?\{(--bg[^}]*)\}/g)].map((m) => Object.fromEntries(m[1].split(";").map((d) => d.split(":"))));
   assert.equal(themes.length, 2);
   for (const t of themes) for (const k of ["--crit", "--high", "--med", "--low", "--info"]) {
     const [hi, lo] = [lum(t[k]), lum(t["--on"])].sort((a, b) => b - a);
@@ -1156,6 +1157,33 @@ test("a git object that inflates past the limit is refused", async () => {
   };
   assert.equal(history(10), true, "a normal commit is read");
   assert.equal(history(40 * 1024 * 1024), false, "an oversized commit is refused");
+});
+
+test("the HTML report has themes with readable contrast, a verdict and a fix-first list", () => {
+  const root = project({ "a.js": "eval(userInput)\neval(userInput2)\n", "Dockerfile": "FROM node\n" });
+  const result = audit({ root, history: false, advisories: false });
+  const html = render(result, "html", false, "mix");
+  onlyHashedScript(html);
+  assert.ok(html.includes('<html lang="en" data-theme="mix">'));
+  assert.match(html, /Do not release as is/);
+  assert.equal(html.split("<h2>Fix first</h2>")[1].split("</ol>")[0].split("VS-CODE-001").length, 2, "one action per rule");
+  for (const name of ["auto", "light", "dark", "mix"]) assert.ok(html.includes(`data-theme-set="${name}"`), name);
+  assert.match(render({ ...result, findings: [] }, "html"), /No blocking findings/);
+  // WCAG AA contrast of text on both palettes.
+  const blocks = [...html.matchAll(/--bg:#[0-9a-f]+;[^}]*?--on:#[0-9a-f]+/g)].map((m) => Object.fromEntries([...m[0].matchAll(/--(\w+):#([0-9a-f]{3,6})/g)].map((v) => [v[1], v[2]])));
+  assert.ok(blocks.length >= 2);
+  const light = (hex) => {
+    const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  for (const p of blocks) {
+    for (const [fg, bg] of [["text", "bg"], ["text", "card"], ["muted", "bg"], ["muted", "card"], ["accent", "card"], ...["crit", "high", "med", "low", "info"].map((s) => ["on", s])]) {
+      assert.ok(ratio(p[fg], p[bg]) >= 4.5, `${fg} #${p[fg]} on ${bg} #${p[bg]}: ${ratio(p[fg], p[bg]).toFixed(2)}`);
+    }
+  }
+  assert.equal(cli(["audit", root, "--theme", "pink", "--no-report"]).status, 2);
 });
 
 test("every rule has metadata and unique id", () => {

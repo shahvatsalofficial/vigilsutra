@@ -1,3 +1,4 @@
+import type { Theme } from "./rich.js";
 import { ALL_RULES } from "../rules/index.js";
 import type { Finding, ScanResult, Severity } from "../types.js";
 import { toHtml, toMarkdown, htmlEsc } from "./rich.js";
@@ -114,7 +115,7 @@ export function toSarif(r: ScanResult): string {
   return JSON.stringify(sarif, null, 2) + "\n";
 }
 
-export function render(r: ScanResult, f: Format, color = false): string {
+export function render(r: ScanResult, f: Format, color = false, theme?: Theme): string {
   switch (f) {
     case "json":
       return toJson(r);
@@ -131,7 +132,7 @@ export function render(r: ScanResult, f: Format, color = false): string {
     case "sarif":
       return toSarif(r);
     case "html":
-      return toHtml(r);
+      return toHtml(r, theme);
     default:
       return toText(r, color);
   }

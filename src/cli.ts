@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { audit, contentKey, exceeds, VERSION } from "./engine.js";
 import { loadPolicy } from "./policy.js";
 import { render, FORMATS, type Format } from "./reporters/index.js";
@@ -58,6 +59,7 @@ Commands:
   rules test <path>       Run the examples in custom rule files and check for slow patterns
   explain <RULE-ID>       Show rule details, fix and false-positive notes
   doctor                  Environment and offline-readiness check
+      --prove-offline     Audit [path] with network and process calls blocked, and report any attempt
   completion <shell>      Print a completion script for bash, zsh, fish or powershell
   waivers [path]          List waivers with owner, reason and days left
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
@@ -85,7 +87,7 @@ const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules
 
 const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "sha256", "signature", "public-key"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -441,14 +443,39 @@ function main(): void {
       return;
     }
     case "doctor": {
+      if (flags.has("prove-offline")) {
+        const root = checkRoot(pos[0] ?? ".");
+        type Prove = (work: () => void) => Promise<{ call: string; from: string }[]>;
+        void (import(pathToFileURL(join(PACKAGE_ROOT, "offline", "prove.mjs")).href) as Promise<{ prove: Prove }>)
+          .then(async ({ prove }) => {
+            let files = 0;
+            const attempts = await prove(() => {
+              const result = audit(auditOpts(root, flags));
+              files = result.scope.filesScanned;
+              for (const format of FORMATS) render(result, format);
+            });
+            for (const a of attempts) process.stdout.write(`BLOCKED ${a.call}\n  from ${a.from}\n`);
+            process.stdout.write(`Audited ${files} files and built every report format: ${attempts.length} network or process call(s) attempted.\n`);
+            if (attempts.length) process.exitCode = 1;
+          })
+          .catch((e: Error) => {
+            process.stderr.write(`offline proof failed: ${e.message}\n`);
+            process.exitCode = 4;
+          });
+        return;
+      }
+      const snapshot = snapshotInfo(loadAdvisoryDb(defaultAdvisoryPath()));
       const lines = [
         `VigilSutra AI ${VERSION}`,
         `Node: ${process.version} ${/^v(2\d|[3-9]\d)\./.test(process.version) ? "(ok)" : "(needs >=20)"}`,
         `OS: ${process.platform} ${process.arch}`,
+        `Installed at: ${PACKAGE_ROOT}`,
+        `Advisory snapshot: ${snapshot.generated ?? "undated"}${snapshot.ageDays === undefined ? "" : ` (${snapshot.ageDays} day(s) old)`}, ${snapshot.packages} packages. It is not signed.`,
+        "Networked commands: none.",
         `Working dir: ${process.cwd()}`,
         `Policy file (.vigilsutra.yml): ${existsSync(join(process.cwd(), ".vigilsutra.yml")) ? "present" : "absent (defaults used)"}`,
         `Rules: ${ALL_RULES.length} (version ${RULES_VERSION})`,
-        "Offline readiness: ready. The audit path makes no network requests, needs no API key or model, and executes no scanned code.",
+        "Offline readiness: ready. The audit path makes no network requests, needs no API key or model, and executes no scanned code. Check it: doctor --prove-offline.",
         "Telemetry: none.",
         "Adapters:",
         ...ADAPTERS.map((a) => `  ${a.name.padEnd(12)} ${a.status.padEnd(10)} ${a.detail}`),

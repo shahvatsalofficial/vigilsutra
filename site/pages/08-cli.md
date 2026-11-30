@@ -16,6 +16,7 @@
 | `vigilsutra explain <RULE-ID>` | Explain one rule: why, fix, verification, false positives | No |
 | `vigilsutra rules list` | List all rules | No |
 | `vigilsutra doctor` | Environment and offline-readiness check | No |
+| `vigilsutra doctor --prove-offline [path]` | Audit with network and process calls blocked, and report any attempt |  |
 | `vigilsutra init [path]` | Create `.vigilsutra.yml` (never overwrites); `--hook` adds a pre-commit hook | The policy file, the hook |
 | `vigilsutra adapters ...` | Install or remove AI-assistant skills | Skill files |
 

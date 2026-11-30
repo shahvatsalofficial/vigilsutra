@@ -223,6 +223,10 @@ Then ask: *"Use vigilsutra-prime to audit this repository and cite exact evidenc
 
 Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `infraguard`, `verify`, `supplywatch`, `identityguard`, `apishield`, `webshield`, `mobileshield`, `pipelineguard`, `datashield`, `agentshield`, `threatmap`, `compliancemap`, `remedy`, `riskrank` ([agent contract](docs/agent-contract.md)). Skills with no matching rule say what is not assessed.
 
+## Privacy
+
+Nothing is sent anywhere. Check it on your machine with `vigilsutra doctor --prove-offline .`; [PRIVACY.md](PRIVACY.md) lists what is read and written.
+
 ## Docker
 
 ```bash

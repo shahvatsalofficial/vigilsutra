@@ -51,6 +51,8 @@
     "docs",
     "templates",
     "advisories",
+    "offline",
+    "PRIVACY.md",
     "README.md",
     "LICENSE",
     "NOTICE",

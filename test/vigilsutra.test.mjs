@@ -1061,6 +1061,25 @@ test("advisories are grouped per package, with fix, path, dev use and old baseli
   assert.equal(accepted(["T-1"]), true);
 });
 
+test("doctor proves an audit is offline, and the proof catches a rule that calls out", async () => {
+  const root = project({ "a.js": "eval(x)\n" });
+  const r = cli(["doctor", "--prove-offline", root]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /: 0 network or process call\(s\) attempted/);
+  assert.match(cli(["doctor"]).stdout, /Networked commands: none/);
+
+  const { prove } = await import("../offline/prove.mjs");
+  const calls = {
+    id: "VS-CUSTOM-999", version: "1", title: "calls out", category: "custom", severity: "low", confidence: "low", status: "potential", agent: "Custom",
+    description: "", remediation: "", falsePositives: "", verification: "", applies: () => true,
+    check: () => { globalThis.fetch("http://example.invalid"); return []; }
+  };
+  // The engine swallows a rule's error, so the record is what reveals the call.
+  const attempts = await prove(() => audit({ root, extraRules: [calls], advisories: false, history: false }));
+  assert.deepEqual(attempts.map((a) => a.call), ["fetch"]);
+  assert.equal(typeof globalThis.fetch, "function");
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

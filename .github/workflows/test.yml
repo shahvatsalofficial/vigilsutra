@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run audit:self
+      - run: node dist/cli.js doctor --prove-offline .
       - name: Audit inside a network namespace with no interfaces (Linux only)
         if: runner.os == 'Linux'
         run: |

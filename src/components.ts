@@ -86,6 +86,7 @@ function resolveNpm(packages: Record<string, LockPackage>, from: string, name: s
 
 interface V1Dependency {
   version?: string;
+  dev?: boolean;
   dependencies?: Record<string, V1Dependency>;
 }
 
@@ -162,7 +163,7 @@ export function readComponents(root: string, skip: (rel: string) => boolean = ()
         // Lockfile version 1 has only a nested dependency tree.
         const walk = (deps: Record<string, V1Dependency>) => {
           for (const [name, meta] of Object.entries(deps)) {
-            add({ ecosystem: "npm", name, version: meta.version ?? "", path });
+            add({ ecosystem: "npm", name, version: meta.version ?? "", path, scope: meta.dev ? "excluded" : "required" });
             if (meta.dependencies) walk(meta.dependencies);
           }
         };

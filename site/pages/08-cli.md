@@ -26,6 +26,7 @@
 | `--format <f>` | `text` (default), `json`, `markdown`, `sarif`, `html`, `csv`, `junit`, `gitlab`, `codeclimate` |
 | `--out <file>` | Write that format to a file instead of the screen |
 | `--fail-on <sev>` | Exit 1 if any finding is at or above `critical`, `high`, `medium`, `low` or `info` |
+| `--ignore-dev` | With `--fail-on`, do not fail on development-only dependencies |
 | `--baseline <file>` | Hide findings recorded in the baseline; the count is still shown |
 | `--policy <file>` / `--no-policy` | Use a policy file you trust / ignore the project's own policy |
 | `--report`, `--report-dir <dir>`, `--no-report` | Control the report folder |

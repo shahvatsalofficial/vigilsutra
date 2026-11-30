@@ -27,7 +27,11 @@ export function toText(r: ScanResult, color = false): string {
   if (r.project.detected.length) out.push(`Detected: ${r.project.detected.join(", ")}`);
   out.push("");
   if (!r.findings.length) out.push("No findings from the implemented rules. This is not proof of security; see limitations.");
-  for (const f of r.findings) {
+  // Package advisories come last, so they do not bury findings in the project's own files.
+  const own = r.findings.filter((f) => !f.dependency);
+  const packages = r.findings.length - own.length;
+  for (const f of own.concat(r.findings.filter((f) => f.dependency))) {
+    if (packages && f === r.findings.find((x) => x.dependency)) out.push("", `Dependencies: ${packages} package(s) with recorded advisories`);
     out.push(`${c(paint[f.severity], f.severity.toUpperCase().padEnd(8))} ${f.ruleId}  ${f.title}`);
     out.push(`         ${safe(f.path)}:${f.startLine}  [${f.status}, confidence ${f.confidence}]`);
     out.push(`         evidence: ${f.excerpt}`);

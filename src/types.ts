@@ -60,6 +60,22 @@ export interface Rule {
   check(file: ScannedFile): Hit[];
 }
 
+/** What is known about a package with recorded advisories. */
+export interface DependencyInfo {
+  ecosystem: string;
+  name: string;
+  version: string;
+  advisories: { id: string; severity: Severity; fixed?: string }[];
+  ids: string[];
+  /** The lowest recorded version that no advisory covers. */
+  fixedIn?: string;
+  direct?: boolean;
+  /** The manifest says it is used for development or tests only. */
+  devOnly?: boolean;
+  /** Packages from a direct dependency down to the one that requires this one. */
+  introducedBy?: string[];
+}
+
 export interface Finding {
   id: string;
   fingerprint: string;
@@ -87,6 +103,7 @@ export interface Finding {
   /** "test-or-example" when the path looks like a test, fixture, example, archive or vendored code. */
   pathContext?: "test-or-example";
   baseline?: boolean;
+  dependency?: DependencyInfo;
 }
 
 export interface ScopeStats {

@@ -71,7 +71,16 @@ export function toMarkdown(r: ScanResult): string {
   if (!r.findings.length) o.push("No findings from the implemented rules. This is not proof of security.", "");
   else {
     o.push("| # | Severity | Rule | What | Where | Status |", "|---|---|---|---|---|---|");
-    r.findings.forEach((f, i) => o.push(`| ${i + 1} | ${SEV_LABEL[f.severity]} | ${f.ruleId} | ${mdEsc(f.title)} | \`${mdCode(f.path)}:${f.startLine}\` | ${f.status}${f.pathContext ? ", test/example" : ""} |`));
+    r.findings.forEach((f, i) => f.dependency || o.push(`| ${i + 1} | ${SEV_LABEL[f.severity]} | ${f.ruleId} | ${mdEsc(f.title)} | \`${mdCode(f.path)}:${f.startLine}\` | ${f.status}${f.pathContext ? ", test/example" : ""} |`));
+    o.push("");
+  }
+  const packages = r.findings.filter((f) => f.dependency);
+  if (packages.length) {
+    o.push("## Dependencies", "", "| Severity | Package | Advisories | Fixed in | Use |", "|---|---|---|---|---|");
+    for (const f of packages) {
+      const d = f.dependency!;
+      o.push(`| ${SEV_LABEL[f.severity]} | \`${mdCode(`${d.name}@${d.version}`)}\` | ${d.ids.length} | ${d.fixedIn ? mdEsc(d.fixedIn) : "no single fix"} | ${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"} |`);
+    }
     o.push("");
   }
 
@@ -196,7 +205,14 @@ export function toHtml(r: ScanResult): string {
     if (!g.length) return "";
     return `<h3 class="f-${s}">${SEV_LABEL[s]} (${g.length})</h3>\n${g.map((f) => findingHtml(f, ++n)).join("\n")}`;
   }).join("\n");
-  const rows = r.findings.map((f, i) => `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
+  const rows = r.findings.map((f, i) => f.dependency ? "" : `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td>${i + 1}</td><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${htmlEsc(f.ruleId)}</td><td>${htmlEsc(f.title)}</td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(f.path)}:${f.startLine}</a></td><td>${htmlEsc(f.status)}</td></tr>`).join("");
+  const deps = r.findings
+    .filter((f) => f.dependency)
+    .map((f) => {
+      const d = f.dependency!;
+      return `<tr class="f-${f.severity}"${f.pathContext ? ' data-test="1"' : ""}><td><span class="sev ${f.severity}">${f.severity}</span></td><td class="where"><a href="#f-${htmlEsc(f.fingerprint.slice(0, 12))}">${htmlEsc(`${d.name}@${d.version}`)}</a></td><td>${d.ids.length}</td><td>${htmlEsc(d.fixedIn ?? "no single fix")}</td><td>${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"}</td></tr>`;
+    })
+    .join("");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${SCRIPT_HASH}'">
@@ -216,6 +232,7 @@ ${top.length ? `<h2>Top priorities</h2><ol>${top.map((f) => `<li><a href="#f-${h
 ${r.findings.length ? `<div id="tools" class="filters" hidden><label>Search <input type="search" id="q" placeholder="rule, path or text"></label><label><input type="checkbox" id="notest"> Hide test and example paths</label><label><input type="checkbox" id="byfile"> Group details by file</label><span id="count" class="meta" aria-live="polite"></span></div>` : ""}
 ${r.findings.length ? `<fieldset class="filters"><legend class="meta">Show severities</legend>${SEV.filter((s) => r.summary.bySeverity[s]).map((s) => `<label><input type="checkbox" id="show-${s}" checked> ${SEV_LABEL[s]} (${r.summary.bySeverity[s]})</label>`).join("")}</fieldset>` : ""}
 ${r.findings.length ? `<div class="tw card"><table><thead><tr><th>#</th><th>Severity</th><th>Rule</th><th>What</th><th>Where</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : "<p>No findings from the implemented rules. This is not proof of security.</p>"}
+${deps ? `<h2>Dependencies</h2><div class="tw card"><table><thead><tr><th>Severity</th><th>Package</th><th>Advisories</th><th>Fixed in</th><th>Use</th></tr></thead><tbody>${deps}</tbody></table></div>` : ""}
 <h2>Details</h2>
 ${groups ? `<div id="findings">\n${groups}\n</div>` : "<p>Nothing to show.</p>"}
 <h2>Next steps</h2><ol>${NEXT_STEPS.map((t) => `<li>${md(t)}</li>`).join("")}</ol>

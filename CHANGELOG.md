@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Advisory findings are grouped: one per package version, with every advisory id, the lowest version that fixes all of them, direct or development use, and the path that brought the package in (npm lockfile 2 and 3). JSON has a `dependency` object; reports list dependencies separately.
+- Advisory findings are `potential`, since reachability is not checked, and development-only packages rank one severity lower. `--ignore-dev` keeps them from failing `--fail-on`.
+- A baseline that accepted every old per-advisory finding of a package still covers it.
+
 ## 0.11.0 - 2026-11-30
 
 ### Read before upgrading

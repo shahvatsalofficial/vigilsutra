@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { audit } from "../dist/engine.js";
+import { audit, exceeds } from "../dist/engine.js";
 import { render } from "../dist/reporters/index.js";
 import { ALL_RULES } from "../dist/rules/index.js";
 import { parsePolicy } from "../dist/policy.js";
@@ -1019,6 +1019,46 @@ test("every codeql-action step is pinned to the same commit", () => {
   const pins = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/github\/codeql-action\/[\w-]+@(\S+)/g)].map((m) => m[1]));
   assert.ok(pins.length >= 5);
   assert.equal(new Set(pins).size, 1, pins.join(" "));
+});
+
+test("advisories are grouped per package, with fix, path, dev use and old baselines", () => {
+  const lock = { lockfileVersion: 3, packages: {
+    "": { dependencies: { a: "1" }, devDependencies: { t: "1" } },
+    "node_modules/a": { version: "1.0.0", dependencies: { b: "1" } },
+    "node_modules/b": { version: "1.0.0" },
+    "node_modules/t": { version: "1.0.0", dev: true }
+  } };
+  const adv = (id, fixed, severity = "high", introduced = "0") => ({ id, introduced, ...(fixed ? { fixed } : {}), severity });
+  const db = { generated: "2026-11-29", packages: {
+    // 1.2.0 fixes T-1 but is covered by T-3, so the lowest clean version is 1.4.0.
+    "npm\u0000b": [adv("T-2", "1.1.0", "critical"), adv("T-1", "1.2.0"), adv("T-3", "1.4.0", "low", "1.2.0")],
+    "npm\u0000t": [adv("T-9", undefined)]
+  } };
+  const root = project({ "package-lock.json": JSON.stringify(lock), "db.json": JSON.stringify(db) });
+  const opts = { root, advisoriesFile: join(root, "db.json"), history: false };
+  const result = audit(opts);
+  const found = Object.fromEntries(result.findings.filter((f) => f.dependency).map((f) => [f.dependency.name, f]));
+  assert.deepEqual(Object.keys(found).sort(), ["b", "t"]);
+  assert.deepEqual(found.b.dependency.ids, ["T-1", "T-2"]);
+  assert.equal(found.b.dependency.fixedIn, "1.4.0");
+  assert.deepEqual(found.b.dependency.introducedBy, ["a@1.0.0"]);
+  assert.equal(found.b.severity, "critical");
+  assert.equal(found.b.status, "potential");
+  assert.equal(found.t.severity, "medium");
+  assert.equal(found.t.dependency.devOnly, true);
+  assert.match(found.t.note, /No single recorded version/);
+  assert.ok(exceeds(result, "medium"));
+  assert.ok(!exceeds({ ...result, findings: [found.t] }, "medium", true));
+  for (const format of ["text", "markdown", "html"]) assert.match(render(result, format), /Dependencies/, format);
+
+  // Fingerprints as 0.11.0 wrote them: one per advisory.
+  const old = (id) => createHash("sha256").update(`VS-SUPPLY-004|1.0.0|package-lock.json|b@1.0.0 ${id}|0`).digest("hex").slice(0, 32);
+  const accepted = (ids) => {
+    writeFileSync(join(root, "bl.json"), JSON.stringify({ fingerprints: ids.map(old) }));
+    return audit({ ...opts, baselineFile: join(root, "bl.json") }).findings.some((f) => f.dependency?.name === "b");
+  };
+  assert.equal(accepted(["T-1", "T-2"]), false);
+  assert.equal(accepted(["T-1"]), true);
 });
 
 test("every rule has metadata and unique id", () => {

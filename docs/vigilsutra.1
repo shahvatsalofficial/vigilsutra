@@ -10,6 +10,7 @@ Commands:
       \-\-format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
       \-\-out <file>        Write the report to a file instead of stdout
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
+      \-\-ignore\-dev        With \-\-fail\-on, do not fail on development\-only dependencies
       \-\-baseline <file>   Suppress findings whose fingerprints are in this baseline
       \-\-policy <file>     Use this policy file instead of the project's .vigilsutra.yml
       \-\-no\-policy         Ignore the project's .vigilsutra.yml (use when auditing code you do not own)

@@ -111,7 +111,7 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-SUPPLY-001 | Dependency fetched over an unauthenticated URL | high | high | confirmed | SupplyWatch | CWE-829 |
 | VS-SUPPLY-002 | Dependency version is a wildcard | medium | medium | potential | SupplyWatch | CWE-829 |
 | VS-SUPPLY-003 | Install script downloads code | medium | medium | potential | SupplyWatch | CWE-829 |
-| VS-SUPPLY-004 | Dependency version matches a recorded advisory | high | high | confirmed | SupplyWatch | CWE-1395 |
+| VS-SUPPLY-004 | Dependency version matches a recorded advisory | high | high | potential | SupplyWatch | CWE-1395 |
 
 ## Details
 
@@ -973,7 +973,7 @@ A package.json lifecycle script (preinstall, install, or postinstall) downloads 
 
 ### VS-SUPPLY-004: Dependency version matches a recorded advisory
 
-A resolved package version falls inside a range recorded in the advisory database shipped with VigilSutra. The database is a snapshot, not a live feed, and the scan does not call the network.
+A resolved package version falls inside one or more ranges recorded in the advisory database shipped with VigilSutra. The database is a snapshot, not a live feed, and the scan does not call the network. Whether your code reaches the vulnerable part is not checked.
 
 - **Fix:** Upgrade to the fixed version named in the finding, then re-run the audit. If the database has no fix, remove the package or replace it.
 - **Verify:** The lockfile resolves to a version outside the recorded range. Re-run `vigilsutra audit`.

@@ -12,6 +12,7 @@
 ### Changes
 
 - Rules version `1.15.0`, 108 rules.
+- The GitHub Action uploads with `codeql-action` 4.39.5.
 - New secret rules `VS-SECRET-015` to `VS-SECRET-027`: OpenAI, Anthropic, Hugging Face, SendGrid, Slack and Discord webhooks, AWS secret access key, Twilio, Mailgun, DigitalOcean, PyPI, Shopify, Stripe webhook secret, Telegram. Secrets in Docker `ARG` lines are found.
 - New Docker rules `VS-DOCKER-004` to `VS-DOCKER-007`. `VS-DOCKER-001` judges the last `USER` of the final stage. `Containerfile` is read.
 - The Docker image is built in two stages from a pinned base, holds everything `init` and `adapters` need, and writes reports to `/out`.

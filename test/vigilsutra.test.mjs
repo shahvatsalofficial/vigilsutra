@@ -1186,6 +1186,19 @@ test("the HTML report has themes with readable contrast, a verdict and a fix-fir
   assert.equal(cli(["audit", root, "--theme", "pink", "--no-report"]).status, 2);
 });
 
+test("readRegular reads only a regular file within the limit", async (t) => {
+  const { readRegular } = await import("../dist/read-regular.js");
+  const root = project({ "a.txt": "hello", "dir/b": "x" });
+  assert.equal(readRegular(join(root, "a.txt"), 5).toString(), "hello");
+  for (const [path, max] of [["a.txt", 4], ["dir", 100], ["missing", 100]]) assert.equal(readRegular(join(root, path), max), null, path);
+  try {
+    symlinkSync(join(root, "a.txt"), join(root, "link"));
+  } catch {
+    return t.skip("cannot create symlinks on this system");
+  }
+  assert.equal(readRegular(join(root, "link"), 100), null);
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

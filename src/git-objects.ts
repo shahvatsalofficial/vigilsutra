@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { scrubTokens, tidy } from "./redact.js";
 import { decodeText } from "./decode.js";
+import { readRegular } from "./read-regular.js";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, extname, basename, isAbsolute } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -150,9 +151,8 @@ class Store {
   private loose(sha: string): GitObj | null {
     const p = join(this.gitDir, "objects", sha.slice(0, 2), sha.slice(2));
     try {
-      const st = lstatSync(p);
-      if (!st.isFile() || st.isSymbolicLink() || st.size > 8 * 1024 * 1024) return null;
-      return parseLoose(inflateSync(readFileSync(p), { maxOutputLength: MAX_OBJECT_BYTES }));
+      const raw = readRegular(p, 8 * 1024 * 1024);
+      return raw ? parseLoose(inflateSync(raw, { maxOutputLength: MAX_OBJECT_BYTES })) : null;
     } catch {
       return null;
     }

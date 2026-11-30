@@ -1,7 +1,8 @@
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { audit } from "./engine.js";
 import { DEFAULT_POLICY, loadPolicy } from "./policy.js";
+import { readRegular } from "./read-regular.js";
 import { inventory } from "./scope.js";
 import type { Finding } from "./types.js";
 
@@ -69,14 +70,7 @@ function ignoreRules(text: string, anchored: boolean, base = ""): Rule[] {
 
 const excluded = (path: string, rules: Rule[]): boolean => rules.reduce((out, r) => (r.re.test(path) ? !r.negate : out), false);
 
-function read(root: string, rel: string): string | undefined {
-  try {
-    const abs = join(root, rel);
-    return lstatSync(abs).isFile() ? readFileSync(abs, "utf8") : undefined;
-  } catch {
-    return undefined;
-  }
-}
+const read = (root: string, rel: string): string | undefined => readRegular(join(root, rel), 5 * LARGE_FILE)?.toString("utf8");
 
 /** The files `npm publish` would pack, following the `files` list or the ignore files. */
 function npmFiles(root: string, all: string[]): string[] {

@@ -297,9 +297,10 @@ function main(): void {
         baselineFile: typeof baselineFile === "string" ? resolve(baselineFile) : undefined
       });
       const took = ((Date.now() - started) / 1000).toFixed(1);
-      const theme = flags.get("theme") as Theme | undefined;
+      const projectPolicy = loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy });
+      const failOn = sev(flags.get("fail-on")) ?? projectPolicy.failOn;
+      const theme = (flags.get("theme") as Theme | undefined) ?? projectPolicy.reportTheme;
       if (theme !== undefined && !THEMES.includes(theme)) fail("--theme must be auto, light, dark or mix");
-      const failOn = sev(flags.get("fail-on")) ?? loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy }).failOn;
       const out = flags.get("out");
       if (typeof out === "string") {
         writeOut(out, render(result, format as Format, false, theme));

@@ -1276,6 +1276,26 @@ test("hostile rule files are refused quickly", () => {
   }
 });
 
+test("a large HTML report stays small, says what it omits, and the policy sets the theme", () => {
+  const files = {};
+  for (let i = 0; i < 40; i++) files[`src/a-rather-long-folder-name/component-number-${i}/index.js`] = Array.from({ length: 25 }, (_, n) => `eval(userSuppliedValueNumber${n});`).join("\n");
+  const root = project({ ...files, ".vigilsutra.yml": "report.theme: dark\n" });
+  const result = audit({ root, history: false, advisories: false });
+  assert.ok(result.findings.length >= 1000, String(result.findings.length));
+  const html = render(result, "html");
+  onlyHashedScript(html);
+  assert.ok(Buffer.byteLength(html) < 150 * 1024, `${Math.round(Buffer.byteLength(html) / 1024)} KB`);
+  assert.match(html, /50 most severe of \d+ findings/);
+  assert.equal(html.split('<details class="finding').length - 1, 50);
+  // No link points to a detail that was left out.
+  for (const [, id] of html.matchAll(/href="#(f-[0-9a-f]+)"/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const part of ['id="cat"', 'id="groupby"', 'class="card donut"', "Files with the most findings", "Copy locations"]) assert.ok(html.includes(part), part);
+  assert.equal(cli(["audit", root, "--no-history"]).status, 0);
+  assert.equal(cli(["audit", root, "--policy", join(root, ".vigilsutra.yml"), "--no-report", "--format", "html", "--out", join(root, "r.html")]).status, 0);
+  assert.ok(readFileSync(join(root, "r.html"), "utf8").includes('data-theme="dark"'));
+  assert.throws(() => parsePolicy("report.theme: pink\n"), /report\.theme/);
+});
+
 test("every rule has metadata and unique id", () => {
   const seen = new Set();
   for (const r of ALL_RULES) {

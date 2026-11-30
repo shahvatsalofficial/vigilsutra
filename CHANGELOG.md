@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- HTML report: severity ring, files with the most findings, category filter, grouping by file, rule or category, copy locations, and a `report.theme` policy key. Large reports show the most severe findings and point to `results.json`.
 - Security: reports, `--out`, `baseline --out`, `fix --apply` and `adapters install` refuse to write through a symlink or junction inside the project, which a hostile repository could use to overwrite files elsewhere.
 - The rule fuzz tests also run nightly with a new seed.
 - `publish-check --archive <file>` checks a built wheel, sdist, npm tarball, zip or tar, unpacked in memory.

@@ -1,4 +1,4 @@
-import { statSync, readFileSync } from "node:fs";
+import { readRegular } from "./read-regular.js";
 import { SEVERITY_ORDER, type Finding, type ScanResult, type Severity } from "./types.js";
 
 const MAX_REPORT_BYTES = 100 * 1024 * 1024;
@@ -7,10 +7,11 @@ const COMMENT_ROWS = 20;
 
 /** A JSON report written by VigilSutra, checked enough to be compared. It may come from anywhere. */
 export function loadReport(file: string): ScanResult {
-  if (statSync(file).size > MAX_REPORT_BYTES) throw new Error(`${file}: larger than 100 MB`);
+  const raw = readRegular(file, MAX_REPORT_BYTES);
+  if (!raw) throw new Error(`${file}: cannot be read, is not a regular file, or is larger than 100 MB`);
   let data: unknown;
   try {
-    data = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    data = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
   } catch (e) {
     throw new Error(`${file}: not JSON (${(e as Error).message})`);
   }
@@ -69,7 +70,9 @@ export function deltaText(d: Delta): string {
 
 /** Text from a report inside a table cell: no markup, no mention that notifies a person, no issue link. */
 const prose = (t: string): string => plain(t).replace(/[\\`*_[\]<>|~]/g, "\\$&").replace(/#/g, "&#35;").replace(/@/g, "&#64;");
-const code = (t: string): string => `\`${plain(t).replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
+/** Code in a table cell. A backslash is shown as a slash and a backtick as a quote, so nothing can end the span early. */
+export const codeCell = (t: string): string => `\`${plain(t).replace(/\\/g, "/").replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
+const code = codeCell;
 
 /**
  * A short comment for a pull or merge request. It holds rule names and places only, never evidence,

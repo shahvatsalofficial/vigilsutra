@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { codeCell } from "../delta.js";
 import type { Finding, ScanResult, Severity } from "../types.js";
 
 const SEV: Severity[] = ["critical", "high", "medium", "low", "info"];
@@ -104,7 +105,7 @@ export function toMarkdown(r: ScanResult): string {
 
   if (r.waived?.length) {
     o.push(`## Waived findings (${r.waived.length})`, "", "| Rule | Where | Accepted by | Until | Reason |", "|---|---|---|---|---|");
-    for (const w of r.waived) o.push(`| ${w.ruleId} | \`${mdCode(`${w.path}:${w.line}`).replace(/\|/g, "\\|")}\` | ${mdEsc(w.owner)} | ${w.until} | ${mdEsc(w.reason ?? "no reason given")} |`);
+    for (const w of r.waived) o.push(`| ${w.ruleId} | ${codeCell(`${w.path}:${w.line}`)} | ${mdEsc(w.owner)} | ${w.until} | ${mdEsc(w.reason ?? "no reason given")} |`);
     o.push("");
   }
   o.push("## Next steps", "");

@@ -1376,7 +1376,7 @@ test("a comment cannot mention people, link issues or break its table", async ()
   assert.match(text, /11 more are in the full report/);
   // A backslash or backtick in a path cannot end the code span or the cell.
   const tricky = prComment([{ ...hostile, path: "a\\`|b\\" }]).split("\n").find((l) => l.startsWith("| high"));
-  assert.ok(tricky.includes("`a/'\\|b/:1`"), tricky);
+  assert.ok(tricky.includes("`a/'¦b/:1`"), tricky);
   assert.match(prComment([]), /No findings/);
 });
 

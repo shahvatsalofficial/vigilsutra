@@ -70,8 +70,8 @@ export function deltaText(d: Delta): string {
 
 /** Text from a report inside a table cell: no markup, no mention that notifies a person, no issue link. */
 const prose = (t: string): string => plain(t).replace(/[\\`*_[\]<>|~]/g, "\\$&").replace(/#/g, "&#35;").replace(/@/g, "&#64;");
-/** Code in a table cell. A backslash is shown as a slash and a backtick as a quote, so nothing can end the span early. */
-export const codeCell = (t: string): string => `\`${plain(t).replace(/\\/g, "/").replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
+/** Code in a table cell. A backslash is shown as a slash, a backtick as a quote and a pipe as a broken bar, so nothing can end the span or the cell. */
+export const codeCell = (t: string): string => `\`${plain(t).replace(/[\\`|]/g, (c) => (c === "\\" ? "/" : c === "`" ? "'" : "¦"))}\``;
 const code = codeCell;
 
 /**

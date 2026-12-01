@@ -14,3 +14,11 @@ site/dist/
 
 # Local steering knowledge base. Never commit.
 steering/
+
+# Local agent tooling. Not part of the public project.
+.cursor/
+.agents/
+.claude/
+.impeccable/
+AGENTS.md
+CLAUDE.md

@@ -4,7 +4,11 @@ A public ledger of security reports against VigilSutra and independent reviews. 
 
 ## Advisories
 
-None published. As of 2026-11-01 no vulnerability has been reported externally.
+| Published | Advisory | Severity | Affected | Fixed in | Found by |
+|---|---|---|---|---|---|
+| 2026-11-30 | [GHSA-42wx-wv3c-5q5f](https://github.com/shahvatsalofficial/vigilsutra/security/advisories/GHSA-42wx-wv3c-5q5f): output files written through links committed to the scanned project | Medium (CVSS 6.1) | `<= 0.12.0` | 0.13.0 | The project's own review |
+
+No CVE was requested. As of 2026-11-01 no vulnerability had been reported externally.
 
 ## Fixes found by the project's own review
 

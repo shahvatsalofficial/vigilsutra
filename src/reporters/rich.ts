@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { codeCell } from "../delta.js";
 import type { Finding, ScanResult, Severity } from "../types.js";
 
 const SEV: Severity[] = ["critical", "high", "medium", "low", "info"];
@@ -102,6 +103,11 @@ export function toMarkdown(r: ScanResult): string {
     }
   }
 
+  if (r.waived?.length) {
+    o.push(`## Waived findings (${r.waived.length})`, "", "| Rule | Where | Accepted by | Until | Reason |", "|---|---|---|---|---|");
+    for (const w of r.waived) o.push(`| ${w.ruleId} | ${codeCell(`${w.path}:${w.line}`)} | ${mdEsc(w.owner)} | ${w.until} | ${mdEsc(w.reason ?? "no reason given")} |`);
+    o.push("");
+  }
   o.push("## Next steps", "");
   NEXT_STEPS.forEach((t, i) => o.push(`${i + 1}. ${t}`));
   o.push("");
@@ -176,7 +182,7 @@ const SCRIPT = `
   if (byId("themes")) byId("themes").hidden = false;
   addEventListener("beforeprint", () => { for (const el of document.querySelectorAll("details")) el.open = true; });
   const cards = [...document.querySelectorAll("details.finding")];
-  const rows = [...document.querySelectorAll("tbody tr")];
+  const rows = [...document.querySelectorAll("tbody:not(.waived) tr")];
   const holder = byId("findings");
   const home = holder ? [...holder.childNodes] : [];
   const apply = () => {
@@ -327,6 +333,7 @@ ${deps ? `<h2>Dependencies</h2><div class="tw card"><table><thead><tr><th>Severi
 <h2>Details</h2>
 ${r.findings.length > detailed.length || own.length > ROW_CAP ? `<p class="card">To keep this file small it shows details for the ${detailed.length} most severe of ${r.findings.length} findings, and at most ${ROW_CAP} table rows. results.json holds every finding.</p>` : ""}
 ${groups ? `<div id="findings">\n${groups}\n</div>` : "<p>Nothing to show.</p>"}
+${r.waived?.length ? `<h2>Waived findings (${r.waived.length})</h2><div class="tw card"><table><thead><tr><th>Rule</th><th>Where</th><th>Accepted by</th><th>Until</th><th>Reason</th></tr></thead><tbody class="waived">${r.waived.slice(0, ROW_CAP).map((w) => `<tr><td>${htmlEsc(w.ruleId)}</td><td class="where">${htmlEsc(`${w.path}:${w.line}`)}</td><td>${htmlEsc(w.owner)}</td><td>${htmlEsc(w.until)}</td><td>${htmlEsc(w.reason ?? "no reason given")}</td></tr>`).join("")}</tbody></table></div>` : ""}
 <h2>Next steps</h2><ol>${NEXT_STEPS.map((t) => `<li>${md(t)}</li>`).join("")}</ol>
 ${r.findings.length ? `<div class="card"><p>Accept what exists today and fail only on new findings:</p><pre>vigilsutra baseline --out .vigilsutra-baseline.json\nvigilsutra audit --baseline .vigilsutra-baseline.json --fail-on high</pre></div>` : ""}
 <h2>Scope and limits</h2>

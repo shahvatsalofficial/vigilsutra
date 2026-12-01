@@ -12,7 +12,7 @@ VigilSutra AI collects nothing. It has no telemetry, account, cloud service or u
 
 - A `vigilsutra-report/` folder (or `--report-dir`), readable by its owner only. `--no-report` writes none.
 - Files you ask for with `--out`.
-- `init`, `fix --apply` and `adapters install` write into your project, and only when you run them.
+- `init`, `fix --apply`, `baseline`, `triage` and `adapters install` write into your project, and only when you run them. `triage` stores the name you pass with `--owner` in each waiver.
 
 Reports hold file paths and redacted excerpts. Secret values are not written. Treat reports of private code as private.
 

@@ -66,6 +66,9 @@
 | `vigilsutra advisories status [file]` | Date, age and ecosystems of a snapshot |
 | `vigilsutra advisories verify <file>` | Check a snapshot with `--sha256 <hex>`, or `--signature <file>` with `--public-key <file>`. Nothing is downloaded |
 | `vigilsutra publish-check [path]` | Check what would be published (`--target npm` or `docker`, or a built package with `--archive <file>`) for secrets and files that should not ship |
+| `vigilsutra diff <base.json> <head.json>` | New, fixed and unchanged findings of two JSON reports; `--fail-on` judges only new ones; `--format pr-comment` |
+| `vigilsutra triage [path] --owner <name>` | Accept, waive or mark findings one by one; `--days` sets the usual waiver life |
+| `--report-url <url>` | Link to the full report in a `pr-comment` |
 | `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
 
 ## Exit codes

@@ -17,6 +17,8 @@ import { THEMES, type Theme } from "./reporters/rich.js";
 import { defaultAdvisoryPath, loadAdvisoryDb, snapshotInfo } from "./advisories.js";
 import { verifyFile } from "./verify-file.js";
 import { refuseLinks } from "./safe-path.js";
+import { deltaText, diffReports, loadReport, prComment, reportUrl } from "./delta.js";
+import { triage } from "./triage.js";
 import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
@@ -27,7 +29,8 @@ Usage: vigilsutra <command> [options]
 
 Commands:
   audit [path]            Scan a project (default: .). Read-only; no network; no code execution.
-      --format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
+      --format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate | pr-comment
+      --report-url <url>  With --format pr-comment, link to the full report (https only)
       --out <file>        Write the report to a file instead of stdout
       --fail-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
       --theme <name>      HTML report theme: auto (default) | light | dark | mix
@@ -61,6 +64,14 @@ Commands:
   baseline [path] --out <file>   Record current findings as an accepted baseline
       --prune             Drop entries that no longer match; add nothing new
   verify [path] --previous <results.json>   Re-scan and compare with an earlier JSON result
+  diff <base.json> <head.json>  Compare two JSON reports: new, fixed and unchanged findings
+      --fail-on <sev>     Exit 1 only if a NEW finding is at/above this severity
+      --format <f>        text (default) | json | pr-comment
+      --report-url <url>  With pr-comment, link to the full report
+      --out <file>        Write to a file instead of stdout
+  triage [path] --owner <name>  Decide finding by finding: accept, waive, false positive or fix
+      --baseline <file>   Accepted findings go here (default .vigilsutra-baseline.json)
+      --days <n>          Usual life of a waiver in days (default 90, at most 365)
   rules list              List implemented rules
       --maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
@@ -95,9 +106,9 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "quiet", "verbose", "debug"]);
 
@@ -176,6 +187,8 @@ const EXAMPLES: Record<string, string[]> = {
   fix: ["vigilsutra fix .", "vigilsutra fix . --apply"],
   baseline: ["vigilsutra baseline . --out .vigilsutra-baseline.json", "vigilsutra baseline . --prune --out .vigilsutra-baseline.json"],
   verify: ["vigilsutra verify . --previous vigilsutra-report/results.json"],
+  diff: ["vigilsutra diff base/results.json head/results.json --fail-on high", "vigilsutra diff base.json head.json --format pr-comment --out comment.md"],
+  triage: ["vigilsutra triage . --owner ada"],
   rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
   explain: ["vigilsutra explain VS-SECRET-001"],
   doctor: ["vigilsutra doctor"],
@@ -302,13 +315,17 @@ function main(): void {
       const failOn = sev(flags.get("fail-on")) ?? projectPolicy.failOn;
       const theme = (flags.get("theme") as Theme | undefined) ?? projectPolicy.reportTheme;
       if (theme !== undefined && !THEMES.includes(theme)) fail("--theme must be auto, light, dark or mix");
+      const url = flags.get("report-url");
+      if (url !== undefined && format !== "pr-comment") fail("--report-url works with --format pr-comment");
+      const show = (colored: boolean): string =>
+        typeof url === "string" ? prComment(result.findings, { reportUrl: reportUrl(url), notes: result.scope.truncated ? ["This scan is incomplete."] : [] }) : render(result, format as Format, colored, theme);
       const out = flags.get("out");
       if (typeof out === "string") {
-        writeOut(out, render(result, format as Format, false, theme));
+        writeOut(out, show(false));
         process.stderr.write(`Report written to ${out} (${result.summary.total} findings)\n`);
       } else if (quiet && format === "text") process.stdout.write(`${result.summary.total} finding(s): ${[...SEVERITY_ORDER].reverse().map((s) => `${result.summary.bySeverity[s]} ${s}`).join(", ")}\n`);
       else {
-        process.stdout.write(render(result, format as Format, color, theme));
+        process.stdout.write(show(color));
         const first = result.findings.find((f) => !f.pathContext) ?? result.findings[0];
         if (format === "text" && first) process.stdout.write(`Next step: ${first.ruleId} at ${first.path}:${first.startLine}. ${first.remediation.split(". ")[0].replace(/\.$/, "")}.\n`);
       }
@@ -366,6 +383,62 @@ function main(): void {
       for (const f of persisting) process.stdout.write(`  remaining ${f.ruleId} ${f.path}:${f.startLine} [${f.severity}]\n`);
       process.stdout.write("'No longer detected' means the rule no longer matches; it is not proof the weakness is fixed. Review the change and re-test.\n");
       if (added.length) process.exit(1);
+      return;
+    }
+    case "diff": {
+      if (pos.length !== 2) fail("usage: vigilsutra diff <base.json> <head.json>");
+      const format = (flags.get("format") as string | undefined) ?? "text";
+      if (!["text", "json", "pr-comment"].includes(format)) fail("diff --format must be text, json or pr-comment");
+      const url = flags.get("report-url");
+      if (url !== undefined && format !== "pr-comment") fail("--report-url works with --format pr-comment");
+      const read = (file: string): ScanResult => {
+        try {
+          return loadReport(resolve(file));
+        } catch (e) {
+          fail((e as Error).message);
+        }
+      };
+      const [base, head] = [read(pos[0]), read(pos[1])];
+      const delta = diffReports(base, head);
+      const text =
+        format === "json"
+          ? `${JSON.stringify(delta, null, 2)}\n`
+          : format === "pr-comment"
+            ? prComment(delta.added, { fixed: delta.fixed.length, notes: delta.notes, reportUrl: typeof url === "string" ? reportUrl(url) : undefined })
+            : deltaText(delta);
+      const out = flags.get("out");
+      if (typeof out === "string") writeOut(out, text);
+      else process.stdout.write(text);
+      const failOn = sev(flags.get("fail-on"));
+      if (failOn && exceeds({ ...head, findings: delta.added }, failOn, flags.has("ignore-dev"), flags.has("stable-only"))) process.exitCode = 1;
+      else if (failOn && head.scope.truncated) fail("the new report is incomplete; --fail-on cannot pass", 3);
+      return;
+    }
+    case "triage": {
+      const root = checkRoot(pos[0] ?? ".");
+      const owner = flags.get("owner");
+      if (typeof owner !== "string") fail("triage needs --owner <your name>; it is written into each waiver");
+      if (flags.has("no-policy")) fail("triage writes waivers to the policy file, so it cannot run with --no-policy");
+      const days = flags.has("days") ? Number(flags.get("days")) : 90;
+      if (!Number.isInteger(days) || days < 1 || days > 365) fail("--days must be a whole number from 1 to 365");
+      const named = flags.get("baseline");
+      const baselineFile = typeof named === "string" ? resolve(named) : join(root, ".vigilsutra-baseline.json");
+      const policyFile = policyOpts(flags).policyFile ?? join(root, ".vigilsutra.yml");
+      // What the baseline already accepts is not asked again.
+      const result = audit({ ...auditOpts(root, flags), baselineFile: existsSync(baselineFile) ? baselineFile : undefined });
+      void triage(result, { root, owner, baselineFile, policyFile, days, input: process.stdin, output: (t) => process.stdout.write(t) })
+        .then(({ written, decisions }) => {
+          if (!written.length && (decisions.accepted.length || decisions.waivers.length)) {
+            process.stderr.write("Input ended before the review was finished, so nothing was written.\n");
+            process.exitCode = 2;
+          }
+          process.stdin.destroy();
+        })
+        .catch((e: Error) => {
+          process.stderr.write(`vigilsutra: ${e.message}\n`);
+          process.exitCode = 2;
+          process.stdin.destroy();
+        });
       return;
     }
     case "sbom": {

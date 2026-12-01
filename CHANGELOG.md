@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs only. README status and the CI example say 0.13.0. The advisory snapshot date in the README and the security model is 2026-11-29, matching `advisories/db.json.gz`. The 18-repository study is still not re-run. Coverage figures in the README are still the 2026-11-07 measurement. No scanner behavior changed.
+
 ## 0.13.0 - 2026-12-01
 
 ### Read before upgrading

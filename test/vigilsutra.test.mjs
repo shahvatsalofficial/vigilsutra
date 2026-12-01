@@ -290,7 +290,7 @@ test("docs, rule counts and help match the code", () => {
   assert.ok(read("README.md").includes(`the ${ALL_RULES.length} implemented rules`), "README rule count");
   assert.ok(read("site/diagrams.mjs").includes(`"${ALL_RULES.length} rules per file"`), "site diagram rule count");
   const help = cli(["--help"]).stdout;
-  for (const command of ["publish-check", "advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  for (const command of ["diff", "triage", "publish-check", "advisories", "waivers", "audit", "report", "sbom", "fix", "baseline", "verify", "rules", "explain", "doctor", "init", "adapters", "completion"]) assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
 });
 
 test("completion scripts list the commands and options", () => {
@@ -1326,6 +1326,98 @@ test("the limits page matches the scanner", () => {
   const made = spawnSync(process.execPath, ["docs/gen-limits.mjs"], { encoding: "utf8" });
   assert.equal(made.status, 0, made.stderr);
   assert.equal(readFileSync("docs/limits.md", "utf8").replace(/\r\n/g, "\n"), made.stdout, "run: node docs/gen-limits.mjs > docs/limits.md");
+});
+
+test("diff fails only on new findings, and a change that adds nothing passes", () => {
+  const root = project({ "a.js": "eval(first)\n" });
+  const scanTo = (name) => {
+    const out = join(root, "..", `${name}-${process.pid}.json`);
+    assert.equal(cli(["audit", root, "--format", "json", "--out", out, "--no-report", "--no-history"]).status, 0);
+    return out;
+  };
+  const base = scanTo("base");
+  assert.equal(cli(["diff", base, scanTo("same"), "--fail-on", "low"]).status, 0);
+  writeFileSync(join(root, "b.js"), `const t = "${"ghp" + "_" + "aB3d".repeat(9)}";\n`);
+  const head = scanTo("head");
+  const r = cli(["diff", base, head, "--fail-on", "high", "--format", "json"]);
+  assert.equal(r.status, 1, r.stderr);
+  const delta = JSON.parse(r.stdout);
+  assert.deepEqual(delta.added.map((f) => f.ruleId), ["VS-SECRET-003"]);
+  assert.equal(delta.fixed.length, 0);
+  assert.equal(cli(["diff", base, head, "--fail-on", "critical"]).status, 0);
+  assert.equal(cli(["diff", head, base]).status, 0, "without a gate it only reports");
+  assert.match(cli(["diff", head, base]).stdout, /0 new, 1 no longer detected/);
+  const comment = cli(["diff", base, head, "--format", "pr-comment", "--report-url", "https://ci.example/r?a=(1)"]).stdout;
+  assert.match(comment, /\*\*1 new finding\*\*: 1 high/);
+  assert.ok(comment.includes("[Full report](https://ci.example/r?a=%281%29)"));
+  assert.ok(!comment.includes("aB3daB3d") && !comment.toLowerCase().includes("evidence"));
+  for (const bad of ["javascript:alert(1)", "http://x.example", "https://u:p@x.example", "nope"]) assert.equal(cli(["diff", base, head, "--format", "pr-comment", "--report-url", bad]).status, 2, bad);
+  assert.equal(cli(["audit", root, "--report-url", "https://x.example", "--no-report"]).status, 2);
+  const cut = JSON.parse(readFileSync(head, "utf8"));
+  cut.scope.truncated = true;
+  const cutFile = join(root, "..", `cut-${process.pid}.json`);
+  writeFileSync(cutFile, JSON.stringify(cut));
+  assert.equal(cli(["diff", head, cutFile, "--fail-on", "low"]).status, 3, "an incomplete report cannot pass");
+  for (const [name, body] of [["empty", ""], ["null", "null"], ["other", '{"tool":{"name":"x"},"findings":[]}'], ["broken", '{"tool":{"name":"vigilsutra"},"scope":{},"findings":[{"fingerprint":1}]}']]) {
+    const file = join(root, "..", `${name}-${process.pid}.json`);
+    writeFileSync(file, body);
+    assert.equal(cli(["diff", base, file]).status, 2, name);
+  }
+  assert.equal(cli(["diff", base]).status, 2);
+});
+
+test("a comment cannot mention people, link issues or break its table", async () => {
+  const { prComment } = await import("../dist/delta.js");
+  const hostile = { fingerprint: "x", ruleId: "VS-CODE-001", title: "@someone #12 | <b>", severity: "high", path: "a|b`@team\n#9‮.js", startLine: 1 };
+  const text = prComment([hostile, ...Array.from({ length: 30 }, () => hostile)]);
+  const row = text.split("\n").find((l) => l.startsWith("| high"));
+  assert.equal(row.replace(/\\\|/g, "").split("|").length, 6, row);
+  assert.ok(row.includes("&#64;someone") && row.includes("&#35;12") && !row.includes("<b>") && !row.includes("‮"));
+  assert.match(text, /11 more are in the full report/);
+  assert.match(prComment([]), /No findings/);
+});
+
+test("triage writes accepted findings and waivers, and nothing when the input stops early", () => {
+  const files = { "a.js": "eval(one)\n", "b.js": "eval(two)\n", "c.js": "eval(three)\n", "d.js": "eval(four)\n", ".vigilsutra.yml": "version: 1\r\n# keep me\r\nwaivers:\r\n  - VS-DOCKER-001|Dockerfile|old|2099-01-01\r\nfailOn: high\r\n", "SECURITY.md": "x" };
+  const root = project(files);
+  const run = (answers) => spawnSync(process.execPath, [resolve("dist/cli.js"), "triage", root, "--owner", "Ada | #1", "--no-history", "--no-advisories"], { input: answers, encoding: "utf8" });
+  const early = run("a\n");
+  assert.equal(early.status, 2, early.stdout);
+  assert.equal(existsSync(join(root, ".vigilsutra-baseline.json")), false);
+  assert.equal(readFileSync(join(root, ".vigilsutra.yml"), "utf8"), files[".vigilsutra.yml"]);
+
+  // accept a.js; waive b.js after an empty reason and a bad number; false positive c.js; fix d.js
+  const done = run("a\nw\n\nw\nlegacy # code | here\n500\nw\nlegacy # code | here\n30\np\ntest only\n\nf\n");
+  assert.equal(done.status, 0, done.stderr + done.stdout);
+  assert.match(done.stdout, /Accepted 1, waived 2, to fix 1/);
+  const policy = readFileSync(join(root, ".vigilsutra.yml"), "utf8");
+  assert.ok(policy.includes("# keep me") && policy.includes("old|2099-01-01") && policy.includes("failOn: high") && !/[^\r]\n/.test(policy));
+  const waivers = parsePolicy(policy).waivers;
+  assert.equal(waivers.length, 3);
+  const days = (w) => Math.round((Date.parse(`${w.until}T00:00:00Z`) - Date.parse(new Date().toISOString().slice(0, 10))) / 86400000);
+  const byPath = Object.fromEntries(waivers.map((w) => [w.path, w]));
+  assert.deepEqual([byPath["b.js"].owner, byPath["b.js"].reason, byPath["b.js"].line, days(byPath["b.js"])], ["Ada 1", "legacy code here", 1, 30]);
+  assert.deepEqual([byPath["c.js"].reason, days(byPath["c.js"])], ["false positive: test only", 365]);
+  const after = audit({ root, baselineFile: join(root, ".vigilsutra-baseline.json"), history: false, advisories: false });
+  assert.deepEqual(after.findings.filter((f) => f.ruleId === "VS-CODE-001").map((f) => f.path), ["d.js"]);
+  assert.equal(after.waived.length, 2);
+  for (const format of ["text", "markdown", "html"]) assert.ok(render(after, format).includes("legacy code here"), format);
+  // A second run asks only about what is left, and keeps the earlier baseline entry.
+  const again = run("a\nq\n");
+  assert.match(again.stdout, /\[1\/1\]|\[1\/\d+\]/);
+  assert.equal(JSON.parse(readFileSync(join(root, ".vigilsutra-baseline.json"), "utf8")).fingerprints.length, 2);
+  assert.equal(cli(["triage", root]).status, 2);
+  assert.equal(cli(["triage", root, "--owner", "a", "--days", "0"]).status, 2);
+  assert.equal(cli(["triage", root, "--owner", "a", "--no-policy"]).status, 2);
+});
+
+test("waivers are added without rewriting a policy, or not at all", async () => {
+  const { addWaivers } = await import("../dist/triage.js");
+  const item = "VS-CODE-001|a.js:1|ada|2099-01-01|why";
+  assert.equal(parsePolicy(addWaivers("", [item])).waivers.length, 1);
+  assert.equal(parsePolicy(addWaivers("failOn: high\n", [item])).failOn, "high");
+  assert.throws(() => addWaivers("waivers: none\n", [item]), /one line/);
+  assert.throws(() => addWaivers("bogus: 1\n", [item]), /unknown key/);
 });
 
 test("every rule has metadata and unique id", () => {

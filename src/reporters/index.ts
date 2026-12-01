@@ -4,12 +4,13 @@ import type { Finding, ScanResult, Severity } from "../types.js";
 import { toHtml, toMarkdown, htmlEsc } from "./rich.js";
 import { toCodeClimate, toCsv, toGitlab, toJunit } from "./tables.js";
 import { realPath } from "./paths.js";
+import { prComment } from "../delta.js";
 import { suppressedOf } from "../suppressed.js";
 
 export { toHtml, toMarkdown, htmlEsc };
 
-export type Format = "text" | "json" | "markdown" | "sarif" | "html" | "csv" | "junit" | "gitlab" | "codeclimate";
-export const FORMATS: Format[] = ["text", "json", "markdown", "sarif", "html", "csv", "junit", "gitlab", "codeclimate"];
+export type Format = "text" | "json" | "markdown" | "sarif" | "html" | "csv" | "junit" | "gitlab" | "codeclimate" | "pr-comment";
+export const FORMATS: Format[] = ["text", "json", "markdown", "sarif", "html", "csv", "junit", "gitlab", "codeclimate", "pr-comment"];
 
 const SEV: Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -38,6 +39,7 @@ export function toText(r: ScanResult, color = false): string {
     out.push(`         evidence: ${f.excerpt}`);
     if (f.note) out.push(`         note: ${safe(f.note)}`);
   }
+  for (const w of r.waived ?? []) out.push(`Waived   ${w.ruleId}  ${safe(w.path)}:${w.line}  by ${safe(w.owner)} until ${w.until}${w.reason ? `: ${safe(w.reason)}` : ""}`);
   out.push("");
   out.push(`Summary: ${SEV.map((s) => `${r.summary.bySeverity[s]} ${s}`).join(", ")}${r.summary.baselineSuppressed ? `; ${r.summary.baselineSuppressed} suppressed by baseline` : ""}`);
   out.push("Limits: pattern-based, offline, no taint analysis. Run `vigilsutra explain <RULE-ID>` for fixes.");
@@ -123,6 +125,8 @@ export function render(r: ScanResult, f: Format, color = false, theme?: Theme): 
       return toMarkdown(r);
     case "gitlab":
       return toGitlab(r);
+    case "pr-comment":
+      return prComment(r.findings, { notes: r.scope.truncated ? ["This scan is incomplete."] : [] });
     case "codeclimate":
       return toCodeClimate(r);
     case "csv":

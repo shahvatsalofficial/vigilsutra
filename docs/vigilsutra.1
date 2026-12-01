@@ -7,7 +7,8 @@ Usage: vigilsutra <command> [options]
 
 Commands:
   audit [path]            Scan a project (default: .). Read\-only; no network; no code execution.
-      \-\-format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate
+      \-\-format <f>        text (default) | json | markdown | sarif | html | csv | junit | gitlab | codeclimate | pr\-comment
+      \-\-report\-url <url>  With \-\-format pr\-comment, link to the full report (https only)
       \-\-out <file>        Write the report to a file instead of stdout
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above critical|high|medium|low|info
       \-\-theme <name>      HTML report theme: auto (default) | light | dark | mix
@@ -41,6 +42,14 @@ Commands:
   baseline [path] \-\-out <file>   Record current findings as an accepted baseline
       \-\-prune             Drop entries that no longer match; add nothing new
   verify [path] \-\-previous <results.json>   Re\-scan and compare with an earlier JSON result
+  diff <base.json> <head.json>  Compare two JSON reports: new, fixed and unchanged findings
+      \-\-fail\-on <sev>     Exit 1 only if a NEW finding is at/above this severity
+      \-\-format <f>        text (default) | json | pr\-comment
+      \-\-report\-url <url>  With pr\-comment, link to the full report
+      \-\-out <file>        Write to a file instead of stdout
+  triage [path] \-\-owner <name>  Decide finding by finding: accept, waive, false positive or fix
+      \-\-baseline <file>   Accepted findings go here (default .vigilsutra\-baseline.json)
+      \-\-days <n>          Usual life of a waiver in days (default 90, at most 365)
   rules list              List implemented rules
       \-\-maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns

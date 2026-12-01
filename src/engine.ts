@@ -15,7 +15,7 @@ import { DEFAULT_POLICY, loadPolicy, makeIgnoreMatcher, SECRETS_ONLY, waiverCove
 import { redactSpan, scrubTokens, tidy } from "./redact.js";
 import { stamp } from "./clock.js";
 import { keepSuppressed, type Suppressed } from "./suppressed.js";
-import { SEVERITY_ORDER, type Finding, type Hit, type Rule, type ScanResult, type ScannedFile, type Severity } from "./types.js";
+import { SEVERITY_ORDER, type Finding, type Hit, type Rule, type ScanResult, type AppliedWaiver, type ScannedFile, type Severity } from "./types.js";
 
 export const VERSION = "0.13.0";
 
@@ -411,6 +411,7 @@ export function audit(opts: AuditOptions): ScanResult {
   let suppressed = 0;
   let waiversApplied = 0;
   let waiversExpired = 0;
+  const waived: AppliedWaiver[] = [];
   const today = new Date().toISOString().slice(0, 10);
   const lineMap = new Map(files.map((f) => [f.path, f.lines]));
   let inlineApplied = 0;
@@ -447,6 +448,7 @@ export function audit(opts: AuditOptions): ScanResult {
       return true;
     }
     waiversApplied++;
+    waived.push({ ruleId: f.ruleId, path: f.path, line: f.startLine, owner: waiver.owner, until: waiver.until, ...(waiver.reason ? { reason: waiver.reason } : {}) });
     return hide(f, `waiver by ${waiver.owner} until ${waiver.until}${waiver.reason ? `: ${waiver.reason}` : ""}`);
   });
 
@@ -518,7 +520,8 @@ export function audit(opts: AuditOptions): ScanResult {
       "object-field, dynamic-import, and call-return taint"
     ],
     limitations,
-    findings
+    findings,
+    ...(waived.length ? { waived } : {})
   };
   if (opts.includeSuppressed) keepSuppressed(result, hidden);
   return result;

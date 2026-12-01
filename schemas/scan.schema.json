@@ -15,6 +15,11 @@
     "categoriesAssessed": { "type": "array", "items": { "type": "string" } },
     "notAssessed": { "type": "array", "items": { "type": "string" } },
     "limitations": { "type": "array", "items": { "type": "string" } },
-    "findings": { "type": "array", "items": { "$ref": "finding.schema.json" } }
+    "findings": { "type": "array", "items": { "$ref": "finding.schema.json" } },
+    "waived": {
+      "type": "array",
+      "description": "Present when a waiver hid a finding.",
+      "items": { "type": "object", "required": ["ruleId", "path", "line", "owner", "until"] }
+    }
   }
 }

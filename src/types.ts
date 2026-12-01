@@ -122,6 +122,16 @@ export interface ScopeStats {
   cappedFindings?: number;
 }
 
+/** A finding a waiver hid, so the report can show who accepted what and until when. */
+export interface AppliedWaiver {
+  ruleId: string;
+  path: string;
+  line: number;
+  owner: string;
+  until: string;
+  reason?: string;
+}
+
 export interface ScanResult {
   schemaVersion: "1.0";
   tool: { name: "vigilsutra"; version: string; rulesVersion: string };
@@ -141,4 +151,6 @@ export interface ScanResult {
   notAssessed: string[];
   limitations: string[];
   findings: Finding[];
+  /** Present when at least one waiver hid a finding. */
+  waived?: AppliedWaiver[];
 }

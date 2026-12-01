@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New `diff <base.json> <head.json>`: new, fixed and unchanged findings; `--fail-on` judges only new ones.
+- New `triage`: accept, waive or mark findings one by one, writing the baseline and policy waivers.
+- New format `pr-comment` for a pull or merge request, without evidence. Reports list waived findings with owner, end date and reason.
 - Docs only. README status and the CI example say 0.13.0. The advisory snapshot date in the README and the security model is 2026-11-29, matching `advisories/db.json.gz`. The 18-repository study is still not re-run. Coverage figures in the README are still the 2026-11-07 measurement. No scanner behavior changed.
 
 ## 0.13.0 - 2026-12-01

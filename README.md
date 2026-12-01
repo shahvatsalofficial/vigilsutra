@@ -227,6 +227,23 @@ Shipped skills: `vigilsutra-prime`, `codeguard`, `secretwatch`, `privacylens`, `
 
 `--theme auto|light|dark|mix`, or `report.theme: dark` in `.vigilsutra.yml`, sets the colours. Large reports show details for the 50 most severe findings; `results.json` holds all of them.
 
+## Review only what is new
+
+```bash
+vigilsutra audit base-checkout --format json --out base.json --no-report
+vigilsutra audit . --format json --out head.json --no-report
+vigilsutra diff base.json head.json --fail-on high
+vigilsutra diff base.json head.json --format pr-comment --out comment.md
+```
+
+`diff` matches findings by fingerprint and fails only on new ones; a moved file counts as new. The comment holds rule names and places, never evidence. VigilSutra does not post it: use your CI's own step.
+
+```bash
+vigilsutra triage . --owner ada
+```
+
+`triage` asks about each finding: accept it into a baseline, waive it with a reason and an end date (90 days unless you say otherwise), mark it a false positive, or fix it. Nothing is written until you finish or press `q`. Reports list what waivers hid, by whom and until when.
+
 ## Limits at a glance
 
 [docs/limits.md](docs/limits.md) lists what VigilSutra does not detect.

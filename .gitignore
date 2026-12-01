@@ -11,3 +11,6 @@ vigilsutra-results.json
 vigilsutra.sarif
 vigilsutra-report/
 site/dist/
+
+# Local steering knowledge base. Never commit.
+steering/

@@ -18,7 +18,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com). Status: **v0.13.0**. Everything marked *Implemented* is covered by automated tests in this repo. Everything else is marked *Planned*. See [Proof](#proof-what-has-actually-been-verified) and [Limitations](#limitations-please-read).
+> Created by **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com). Status: **v0.14.0**. Everything marked *Implemented* is covered by automated tests in this repo. Everything else is marked *Planned*. See [Proof](#proof-what-has-actually-been-verified) and [Limitations](#limitations-please-read).
 
 **Contents:** [What is it](#what-is-vigilsutra-ai) · [Why trust it](#why-you-can-trust-it) · [Quickstart](#quickstart) · [Example output](#example-output) · [Commands](#commands) · [What it checks](#what-it-checks-feature-matrix) · [AI IDE use](#use-it-from-an-ai-ide-optional) · [CI](#ci-example) · [Proof](#proof-what-has-actually-been-verified) · [How it compares](#how-it-fits-with-other-tools) · [FAQ](#faq) · [Limitations](#limitations-please-read) · [Legal](#legal-and-responsible-use) · [Contributing](#contributing-security-license)
 
@@ -277,14 +277,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.13.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.14.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Proof: what has actually been verified
 
-Everything here can be re-run; the full evidence index is [docs/assurance](docs/assurance/README.md). Measured 2026-11-01 unless stated. The test and coverage rows are the 2026-11-07 run. They were not remeasured for 0.13.0.
+Everything here can be re-run; the full evidence index is [docs/assurance](docs/assurance/README.md). Measured 2026-11-01 unless stated. The test and coverage rows are the 2026-11-07 run. They were not remeasured for 0.14.0.
 
 | Check | Result |
 |---|---|
@@ -293,7 +293,7 @@ Everything here can be re-run; the full evidence index is [docs/assurance](docs/
 | CI | GitHub Actions on Ubuntu and Windows, Node 20, 22, 24 and 26. macOS is not in the required matrix: hosted `macos-latest` jobs were queued and cancelled with zero steps, so they failed the check before any test ran. The suite is plain Node with no native addon. Linux also runs an audit inside a network namespace with no network |
 | Offline claim | Runtime test blocks network, DNS and subprocess APIs and fails if any attempt is made ([how](docs/assurance/offline-verification.md)) |
 | Fuzzing / ReDoS | Every shipped rule, 16 adversarial shapes, 12 file kinds, under 1,500 ms per 1,000-line file. The 94 ms figure is from 2026-11-01 and was not re-measured as a leaderboard ([details](docs/assurance/fuzzing.md)) |
-| Real-world accuracy | The v0.1.0 study ran on **18 public repositories** (Juice Shop, NodeGoat, TerraGoat, Kubernetes Goat, Django, Prometheus and more). 240 findings labeled in three samples: false-positive share **18 %** with the released rules, **10 %** after round 1, **0 of 32** on a final untouched sample (95 % upper bound about 9 %). That study was **not** re-run for 0.13.0 ([method and caveats](docs/assurance/benchmark.md)) |
+| Real-world accuracy | The v0.1.0 study ran on **18 public repositories** (Juice Shop, NodeGoat, TerraGoat, Kubernetes Goat, Django, Prometheus and more). 240 findings labeled in three samples: false-positive share **18 %** with the released rules, **10 %** after round 1, **0 of 32** on a final untouched sample (95 % upper bound about 9 %). That study was **not** re-run for 0.14.0 ([method and caveats](docs/assurance/benchmark.md)) |
 | Compared with other tools | Same commits through Gitleaks and Semgrep. Gitleaks finds more secret types; Semgrep covers code VigilSutra does not; overlap is small. Use them together ([results](docs/assurance/benchmark.md#comparison-with-other-open-source-scanners)) |
 | Independent static analysis | GitHub CodeQL (`security-extended`) runs on every push; its 5 alerts were fixed or dismissed with reasons. OpenSSF Scorecard result is public: 5.5 / 10 at first run (weak spots: no branch protection or code review requirement, repository age, no OpenSSF best-practices badge) |
 | Supply chain | Zero runtime dependencies, SBOMs published, `npm audit` clean, Actions pinned to SHAs ([details](docs/assurance/supply-chain.md)) |

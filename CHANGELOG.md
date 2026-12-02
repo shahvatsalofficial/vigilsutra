@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The package now ships the maintainer public key for intel bundles (`3c4618b64d3a53ae`, valid until 2028-12-31), so bundles signed by the maintainer verify without `intel trust`.
 - New `intel` command (`status`, `import`, `verify`, `export`, `trust`) for signed offline intel bundles, with `audit --no-intel` and `--max-intel-age`. JSON reports record the data source in `intel`. Design: `docs/decisions/0001-intel-bundles.md`; guide: `docs/air-gap.md`; builder: `scripts/build-intel.mjs`. Nothing is downloaded.
 - New `diff <base.json> <head.json>`: new, fixed and unchanged findings; `--fail-on` judges only new ones.
 - New `triage`: accept, waive or mark findings one by one, writing the baseline and policy waivers.

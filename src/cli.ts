@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { audit, contentKey, exceeds, VERSION } from "./engine.js";
+import { audit, contentKey, exceeds, threatGate, VERSION } from "./engine.js";
 import { loadPolicy } from "./policy.js";
 import { render, FORMATS, type Format } from "./reporters/index.js";
 import { ALL_RULES, findRule, maturityOf, referencesOf, RULES_VERSION } from "./rules/index.js";
@@ -52,6 +52,8 @@ Commands:
       --no-advisories     Do not match the shipped advisory snapshot
       --advisories <file> Match this advisory snapshot instead of the shipped one
       --no-intel          Ignore an installed intel bundle; use the snapshot shipped with the package
+      --fail-on-kev       Exit 1 if a dependency has an advisory on the known-exploited list (needs an intel bundle with kev.json)
+      --min-epss <0-1>    Exit 1 if a dependency has an exploit-probability score at or above this (needs epss.json in the bundle)
       --max-intel-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
       --no-color          Plain output (also honours NO_COLOR)
       --rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
@@ -118,9 +120,9 @@ interface Args {
 
 const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -367,6 +369,12 @@ function main(): void {
       if (flags.has("debug")) process.stderr.write(`debug: ${JSON.stringify({ version: VERSION, node: process.version, platform: process.platform, flags: [...flags.keys()].sort(), seconds: Number(took), files: result.scope.filesScanned, bytes: result.scope.bytesScanned, findings: result.summary.total, truncated: result.scope.truncated })}\n`);
       if (failOn && exceeds(result, failOn, flags.has("ignore-dev"), flags.has("stable-only"))) process.exit(1);
       if (staleIntel) fail(`${staleIntel}; --max-intel-age cannot pass.`, 3);
+      const minEpssFlag = flags.get("min-epss");
+      const minEpss = minEpssFlag === undefined ? undefined : Number(minEpssFlag);
+      if (minEpss !== undefined && !(minEpss >= 0 && minEpss <= 1)) fail("--min-epss needs a number from 0 to 1, such as 0.1");
+      const gate = threatGate(result, flags.has("fail-on-kev"), minEpss);
+      if (gate === "fail") process.exit(1);
+      if (gate === "nodata") fail("--fail-on-kev and --min-epss need known-exploited or score data: import an intel bundle that has it (vigilsutra intel import). The gate cannot pass without it.", 3);
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;

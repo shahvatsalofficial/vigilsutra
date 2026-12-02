@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { packBundle } from "../scripts/intel-pack.mjs";
+import { parseEpss, parseKev, splitByEcosystem } from "../scripts/intel-sources.mjs";
+import { readBundle, keyId } from "../dist/intel.js";
+import { threatOf, threatFor } from "../dist/threat-data.js";
+import { threatGate } from "../dist/engine.js";
+
+const CLI = resolve("dist/cli.js");
+
+test("the known-exploited and score files are read strictly", () => {
+  const kev = parseKev(JSON.stringify({ dateReleased: "2026-12-01T10:00:00Z", vulnerabilities: [{ cveID: "CVE-2021-44228" }, { cveID: "bad" }, { cveID: "CVE-2021-44228" }, {}] }));
+  assert.deepEqual(kev, { date: "2026-12-01", cves: ["CVE-2021-44228"] });
+  assert.throws(() => parseKev("{}"), /no vulnerability list/);
+  assert.throws(() => parseKev(JSON.stringify({ vulnerabilities: [{ cveID: "x" }] })), /no CVE/);
+  const epss = parseEpss("#model_version:v2025.03.14,score_date:2026-12-01T00:00:00Z\ncve,epss,percentile\nCVE-2021-44228,0.97,1\nCVE-2020-0001,1.5,1\nnot-a-cve,0.1,0\nCVE-2020-0002,,0\n");
+  assert.deepEqual(epss, { date: "2026-12-01", scores: { "CVE-2021-44228": 0.97 } });
+  assert.throws(() => parseEpss("cve,epss\n"), /no scores/);
+});
+
+test("advisory tables are split per ecosystem and an odd name is refused", () => {
+  const shards = splitByEcosystem({ packages: { "npm\0a": [1], "pypi\0b": [2], "npm\0c": [3] } });
+  assert.deepEqual([...shards.keys()].sort(), ["npm", "pypi"]);
+  assert.equal(Object.keys(shards.get("npm")).length, 2);
+  assert.throws(() => splitByEcosystem({ packages: { "../x\0a": [1] } }), /unexpected ecosystem/);
+});
+
+function bundleWith(extra) {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const pub = publicKey.export({ type: "spki", format: "pem" });
+  const priv = privateKey.export({ type: "pkcs8", format: "pem" });
+  const advisories = gzipSync(Buffer.from(JSON.stringify({ generated: "2026-12-01", packages: { "npm\0left-pad": [{ id: "GHSA-aaaa-bbbb-cccc", introduced: "0", fixed: "9.9.9", severity: "high", aliases: ["CVE-2030-0001"] }] } })));
+  const files = new Map([["advisories/npm.json.gz", advisories], ...extra]);
+  const buffer = packBundle({ files, sources: [{ name: "t", license: "CC0-1.0" }], generatedAt: new Date(Date.now() - 3600000).toISOString(), privateKey: priv });
+  return { buffer, pub, trusted: [{ id: keyId(pub), publicKey: pub }] };
+}
+const kevFile = (cves) => ["kev.json", Buffer.from(JSON.stringify({ date: "2026-12-01", cves }))];
+const epssFile = (scores) => ["epss.json.gz", gzipSync(Buffer.from(JSON.stringify({ date: "2026-12-01", scores })))];
+
+test("threat data is read from a bundle and matched through CVE aliases", () => {
+  const { buffer, trusted } = bundleWith([kevFile(["CVE-2030-0001"]), epssFile({ "CVE-2030-0001": 0.42, "CVE-2030-0002": 0.9 })]);
+  const data = threatOf(readBundle(buffer, trusted));
+  assert.equal(data.kev.size, 1);
+  assert.equal(data.epssDate, "2026-12-01");
+  const both = threatFor([{ id: "GHSA-aaaa-bbbb-cccc", introduced: "0", severity: "high", aliases: ["CVE-2030-0001"] }], data);
+  assert.deepEqual(both, { exploited: true, epss: 0.42 });
+  assert.deepEqual(threatFor([{ id: "GHSA-x", introduced: "0", severity: "low" }], data), { exploited: false });
+  const bare = bundleWith([]);
+  assert.equal(threatOf(readBundle(bare.buffer, bare.trusted)), undefined);
+});
+
+test("the gate cannot pass without data and judges by the data it has", () => {
+  const dep = (x) => ({ intel: { source: "bundle", generatedAt: "x", threat: true }, findings: [{ dependency: x }] });
+  assert.equal(threatGate({ findings: [] }, false, undefined), "pass");
+  assert.equal(threatGate({ findings: [], intel: { source: "snapshot", generatedAt: "x" } }, true), "nodata");
+  assert.equal(threatGate(dep({ exploited: true }), true), "fail");
+  assert.equal(threatGate(dep({ epss: 0.2 }), true), "pass");
+  assert.equal(threatGate(dep({ epss: 0.2 }), false, 0.2), "fail");
+  assert.equal(threatGate(dep({ epss: 0.19 }), false, 0.2), "pass");
+});
+
+test("audit marks exploited packages and --fail-on-kev and --min-epss gate on them", () => {
+  const { buffer, pub } = bundleWith([kevFile(["CVE-2030-0001"]), epssFile({ "CVE-2030-0001": 0.42 })]);
+  const dir = mkdtempSync(join(tmpdir(), "vs-intel-data-"));
+  const env = { ...process.env, VIGILSUTRA_INTEL_DIR: join(dir, "store") };
+  const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", cwd: dir, env });
+  const app = join(dir, "app");
+  mkdirSync(app, { recursive: true });
+  writeFileSync(join(app, "package.json"), JSON.stringify({ name: "app", version: "1.0.0", dependencies: { "left-pad": "1.0.0" } }));
+  writeFileSync(join(app, "package-lock.json"), JSON.stringify({ name: "app", lockfileVersion: 3, packages: { "": { name: "app", dependencies: { "left-pad": "1.0.0" } }, "node_modules/left-pad": { version: "1.0.0" } } }));
+  writeFileSync(join(dir, "pub.pem"), pub);
+  writeFileSync(join(dir, "b.tar.gz"), buffer);
+  const audit = (...extra) => run("audit", app, "--format", "json", "--no-history", "--no-report", ...extra);
+  // No bundle yet: the gates cannot pass.
+  assert.equal(audit("--fail-on-kev").status, 3);
+  assert.equal(run("intel", "trust", "pub.pem").status, 0);
+  assert.equal(run("intel", "import", "b.tar.gz").status, 0);
+  const plain = JSON.parse(audit().stdout);
+  assert.equal(plain.intel.threat, true);
+  const dependency = plain.findings.find((f) => f.dependency)?.dependency;
+  assert.equal(dependency.exploited, true);
+  assert.equal(dependency.epss, 0.42);
+  assert.equal(audit("--fail-on-kev").status, 1);
+  assert.equal(audit("--min-epss", "0.4").status, 1);
+  assert.equal(audit("--min-epss", "0.5").status, 0);
+  assert.equal(audit("--min-epss", "2").status, 2);
+  assert.equal(audit("--no-intel", "--fail-on-kev").status, 3);
+});

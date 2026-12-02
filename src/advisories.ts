@@ -14,6 +14,8 @@ export interface Advisory {
   /** Inclusive. Set for an exact version or a `last_affected` event. */
   lastAffected?: string | null;
   severity: Severity;
+  /** CVE names for the same flaw, used to look up known-exploited and score data. */
+  aliases?: string[];
 }
 
 export type AdvisoryDb = Map<string, Advisory[]>;

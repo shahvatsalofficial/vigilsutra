@@ -1,5 +1,7 @@
 # Using VigilSutra on a machine with no network
 
+The maintainers publish a signed bundle every hour: see [the hourly intel bundle](intel-pipeline.md). The steps below are for building your own.
+
 VigilSutra never downloads anything. To refresh its advisory data on a machine that cannot reach the internet, move a signed intel bundle onto it.
 
 1. **On a machine with a network**, build or download a bundle from someone you trust. To build your own from a snapshot you made with `scripts/build-advisories.mjs`:

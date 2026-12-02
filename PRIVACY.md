@@ -18,6 +18,10 @@ VigilSutra AI collects nothing. It has no telemetry, account, cloud service or u
 
 Reports hold file paths and redacted excerpts. Secret values are not written. Treat reports of private code as private.
 
+## The hourly intel job
+
+The maintainers' GitHub Actions job downloads public data (OSV, CISA KEV, FIRST EPSS) and publishes a bundle. That job is not part of the package. The scanner never contacts the bundle host; you download the file yourself. See docs/intel-pipeline.md.
+
 ## What it sends
 
 Nothing. Check it yourself:

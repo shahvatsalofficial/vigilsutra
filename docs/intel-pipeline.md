@@ -1,0 +1,39 @@
+# The hourly intel bundle
+
+The `intel` workflow (`.github/workflows/intel.yml`) builds one signed intel bundle every hour from public data and publishes it. The scanner itself never contacts anything: you download the file with your own tool and import it.
+
+## What users do
+
+1. Download `intel-latest.tar.gz` and `intel-latest.tar.gz.sha256` from the [`intel-latest` release](https://github.com/shahvatsalofficial/vigilsutra/releases/tag/intel-latest), or the same files from the `intel-data` branch (one commit, always the newest).
+2. Check it: `sha256sum -c intel-latest.tar.gz.sha256`, then `vigilsutra intel verify intel-latest.tar.gz`. The maintainer key ships inside the package, so no `intel trust` is needed.
+3. `vigilsutra intel import intel-latest.tar.gz`. Audits then use it and work offline.
+4. Require fresh data: `vigilsutra audit . --max-intel-age 3d`. Block known-exploited and likely-exploited dependencies: `--fail-on-kev`, `--min-epss 0.1`.
+
+## What the job downloads
+
+| Source | File in the bundle | Licence and attribution |
+|---|---|---|
+| OSV, 8 ecosystems (npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven, NuGet) | `advisories/<ecosystem>.json.gz` | Records are CC-BY-4.0 or compatible, see https://osv.dev. The bundle manifest lists the source. |
+| CISA Known Exploited Vulnerabilities | `kev.json` | US government work. |
+| FIRST EPSS | `epss.json.gz` | Free to use with attribution to FIRST (https://www.first.org/epss). |
+
+The data is only matched by package name and version range. It is a snapshot made at the time in the manifest, not a live feed.
+
+## Publishing rules
+
+- Runs hourly at minute 17, and by hand. Only on the real repository, never on a fork.
+- Publishes when the data changed, or when the last bundle is older than 12 hours, so the date keeps moving.
+- Signs with the private key held in the `INTEL_SIGNING_KEY` secret of the `intel-signing` environment. Before publishing, the job runs `intel verify` on the file it made with the shipped key.
+- The `intel-latest` release is excluded from the npm publish workflow, and the `intel-data` branch is one force-pushed commit, so history does not grow.
+
+## One-time setup (maintainer)
+
+1. Repository Settings, Environments, New environment `intel-signing`. Limit it to the `main` branch.
+2. In that environment add a secret `INTEL_SIGNING_KEY` holding the whole PEM text of the private key. Never paste it anywhere else.
+3. Run the workflow once by hand (Actions, intel, Run workflow) and check the release.
+
+If the secret is missing the job says so and publishes nothing.
+
+## Rotating or losing the key
+
+Ship a new public key in `intel/trusted-keys.json` in a release, keep the old key until its `notAfter` date, then replace the secret. Bundles signed with a key the installed package does not know are refused.

@@ -1,0 +1,42 @@
+// Turns the public files that the scheduled intel job downloads into the compact files an intel bundle holds.
+// No network here: the downloads happen in scripts/fetch-intel.mjs, so these can be tested with small fixtures.
+
+const CVE = /^CVE-\d{4}-\d{4,}$/;
+
+/** CISA's known-exploited catalogue (JSON) as `{date, cves}`. */
+export function parseKev(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data.vulnerabilities)) throw new Error("the known-exploited file has no vulnerability list");
+  const cves = [...new Set(data.vulnerabilities.map((v) => v?.cveID).filter((id) => typeof id === "string" && CVE.test(id)))].sort();
+  if (!cves.length) throw new Error("the known-exploited file lists no CVE");
+  const date = typeof data.dateReleased === "string" ? data.dateReleased.slice(0, 10) : undefined;
+  return { date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined, cves };
+}
+
+/** FIRST's EPSS CSV (`#model_version:...,score_date:...` then `cve,epss,percentile`) as `{date, scores}`. */
+export function parseEpss(text) {
+  const scores = {};
+  let date;
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("#")) {
+      date = /score_date:(\d{4}-\d{2}-\d{2})/.exec(line)?.[1] ?? date;
+      continue;
+    }
+    const [cve, score] = line.split(",");
+    const n = Number(score);
+    if (CVE.test(cve) && score !== "" && n >= 0 && n <= 1) scores[cve] = Math.round(n * 100000) / 100000;
+  }
+  if (!Object.keys(scores).length) throw new Error("the EPSS file holds no scores");
+  return { date, scores };
+}
+
+/** Splits one advisory table (key `ecosystem\0name`) into one table per ecosystem. */
+export function splitByEcosystem(db) {
+  const shards = new Map();
+  for (const [key, list] of Object.entries(db.packages ?? {})) {
+    const ecosystem = key.split("\0")[0];
+    if (!/^[a-z0-9.-]+$/.test(ecosystem)) throw new Error(`unexpected ecosystem name: ${ecosystem}`);
+    shards.set(ecosystem, { ...(shards.get(ecosystem) ?? {}), [key]: list });
+  }
+  return shards;
+}

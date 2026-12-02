@@ -28,6 +28,8 @@ Commands:
       \-\-no\-advisories     Do not match the shipped advisory snapshot
       \-\-advisories <file> Match this advisory snapshot instead of the shipped one
       \-\-no\-intel          Ignore an installed intel bundle; use the snapshot shipped with the package
+      \-\-fail\-on\-kev       Exit 1 if a dependency has an advisory on the known\-exploited list (needs an intel bundle with kev.json)
+      \-\-min\-epss <0\-1>    Exit 1 if a dependency has an exploit\-probability score at or above this (needs epss.json in the bundle)
       \-\-max\-intel\-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
       \-\-no\-color          Plain output (also honours NO_COLOR)
       \-\-rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)

@@ -40,6 +40,8 @@
 | `--staged` | Scan the git index (what the next commit records) |
 | `--local` | Also read untracked `.env` files, and mark findings that are not in the last commit. They still count for `--fail-on` |
 | `--no-advisories` / `--advisories <file>` | Skip or replace the advisory snapshot |
+| `--no-intel` | Ignore an installed intel bundle and use the shipped snapshot |
+| `--max-intel-age <n>` | Exit 3 when the advisory data is older than `n` hours, days or weeks (`72h`, `3d`, `2w`) |
 | `--no-color` | Plain output; `NO_COLOR` also works |
 
 ## Flags of other commands
@@ -63,6 +65,7 @@
 | bare `vigilsutra` | In a terminal, scans the current folder and writes reports |
 | `--authors` | Add commit author name and subject to Git history findings. Off by default, because reports are shared |
 | `--prune` | `baseline`: drop entries that no longer match |
+| `vigilsutra intel status`, `import <bundle>`, `verify <bundle>`, `export <file>`, `trust <key.pem>` | Install and check a signed intel bundle on a machine with no network. `import --allow-older` replaces a newer bundle with an older one |
 | `vigilsutra advisories status [file]` | Date, age and ecosystems of a snapshot |
 | `vigilsutra advisories verify <file>` | Check a snapshot with `--sha256 <hex>`, or `--signature <file>` with `--public-key <file>`. Nothing is downloaded |
 | `vigilsutra publish-check [path]` | Check what would be published (`--target npm` or `docker`, or a built package with `--archive <file>`) for secrets and files that should not ship |

@@ -18,7 +18,7 @@ import { stamp } from "./clock.js";
 import { keepSuppressed, type Suppressed } from "./suppressed.js";
 import { SEVERITY_ORDER, type Finding, type Hit, type Rule, type ScanResult, type AppliedWaiver, type ScannedFile, type Severity } from "./types.js";
 
-export const VERSION = "0.13.0";
+export const VERSION = "0.14.0";
 
 /** Per rule, per file. Keeps one noisy file from producing an unbounded report. */
 export const MAX_PER_RULE_PER_FILE = 200;

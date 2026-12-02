@@ -1,13 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 - 2026-12-02
+
+### Read before upgrading
+
+- No rule changed: rules version stays `1.17.0`, 109 rules, so existing gates give the same findings.
+- New commands and options (`intel`, `diff`, `triage`, `--no-intel`, `--max-intel-age`, `--format pr-comment`). Nothing is downloaded; the scanner stays offline.
+- JSON reports gain `intel` and `waived`; both are optional in `schemas/scan.schema.json`.
+- `--max-intel-age` exits 3 when advisory data is older than the limit; it is off unless you pass it.
+
+### Changes
 
 - The package now ships the maintainer public key for intel bundles (`3c4618b64d3a53ae`, valid until 2028-12-31), so bundles signed by the maintainer verify without `intel trust`.
 - New `intel` command (`status`, `import`, `verify`, `export`, `trust`) for signed offline intel bundles, with `audit --no-intel` and `--max-intel-age`. JSON reports record the data source in `intel`. Design: `docs/decisions/0001-intel-bundles.md`; guide: `docs/air-gap.md`; builder: `scripts/build-intel.mjs`. Nothing is downloaded.
 - New `diff <base.json> <head.json>`: new, fixed and unchanged findings; `--fail-on` judges only new ones.
 - New `triage`: accept, waive or mark findings one by one, writing the baseline and policy waivers.
 - New format `pr-comment` for a pull or merge request, without evidence. Reports list waived findings with owner, end date and reason.
-- Docs only. README status and the CI example say 0.13.0. The advisory snapshot date in the README and the security model is 2026-11-29, matching `advisories/db.json.gz`. The 18-repository study is still not re-run. Coverage figures in the README are still the 2026-11-07 measurement. No scanner behavior changed.
+- Docs: README status and the CI example say 0.14.0. The advisory snapshot date in the README and the security model is 2026-11-29, matching `advisories/db.json.gz`. The 18-repository study is still not re-run. Coverage figures in the README are still the 2026-11-07 measurement.
 
 ## 0.13.0 - 2026-12-01
 

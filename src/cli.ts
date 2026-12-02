@@ -19,6 +19,8 @@ import { verifyFile } from "./verify-file.js";
 import { refuseLinks } from "./safe-path.js";
 import { deltaText, diffReports, loadReport, prComment, reportUrl } from "./delta.js";
 import { triage } from "./triage.js";
+import { describe, exportBundle, importBundle, installedFile, intelDir, loadInstalled, parseAge, readBundle, trustKey, trustedKeys } from "./intel.js";
+import { readRegular } from "./read-regular.js";
 import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
@@ -49,6 +51,8 @@ Commands:
       --authors           Add commit author name and subject to Git history findings
       --no-advisories     Do not match the shipped advisory snapshot
       --advisories <file> Match this advisory snapshot instead of the shipped one
+      --no-intel          Ignore an installed intel bundle; use the snapshot shipped with the package
+      --max-intel-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
       --no-color          Plain output (also honours NO_COLOR)
       --rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
       --annotate          Also print GitHub Actions annotations; use with --out
@@ -85,6 +89,12 @@ Commands:
       --archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       --format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
+  intel status            Date, age, key and sources of the installed intel bundle
+  intel import <bundle>   Check a signed bundle you obtained yourself and install it
+      --allow-older       Replace the installed bundle with an older one
+  intel verify <bundle>   Check a bundle without installing it
+  intel export <file>     Copy the installed bundle for another machine
+  intel trust <key.pem>   Trust one more Ed25519 public key for bundles
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
       --sha256 <hex>      Expected SHA-256 of the file
@@ -106,11 +116,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -171,6 +181,7 @@ function auditOpts(root: string, flags: Map<string, string | true>) {
     includeSuppressed: flags.has("include-suppressed"),
     advisories: !flags.has("no-advisories"),
     advisoriesFile: typeof advisories === "string" ? resolve(advisories) : undefined,
+    noIntel: flags.has("no-intel"),
     ...policyOpts(flags)
   };
 }
@@ -189,6 +200,7 @@ const EXAMPLES: Record<string, string[]> = {
   verify: ["vigilsutra verify . --previous vigilsutra-report/results.json"],
   diff: ["vigilsutra diff base/results.json head/results.json --fail-on high", "vigilsutra diff base.json head.json --format pr-comment --out comment.md"],
   triage: ["vigilsutra triage . --owner ada"],
+  intel: ["vigilsutra intel status", "vigilsutra intel import intel-2026-12-01.tar.gz", "vigilsutra audit . --max-intel-age 72h"],
   rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
   explain: ["vigilsutra explain VS-SECRET-001"],
   doctor: ["vigilsutra doctor"],
@@ -311,6 +323,18 @@ function main(): void {
         baselineFile: typeof baselineFile === "string" ? resolve(baselineFile) : undefined
       });
       const took = ((Date.now() - started) / 1000).toFixed(1);
+      const maxAge = flags.get("max-intel-age");
+      let staleIntel = "";
+      if (maxAge !== undefined) {
+        let limit = 0;
+        try {
+          limit = parseAge(String(maxAge));
+        } catch (e) {
+          fail(`--max-intel-age: ${(e as Error).message}`);
+        }
+        const age = result.intel ? Date.now() - Date.parse(result.intel.generatedAt) : Infinity;
+        if (age > limit) staleIntel = result.intel ? `the advisory data (${result.intel.source}) is dated ${result.intel.generatedAt.slice(0, 10)}, older than ${String(maxAge)}` : "no advisory data was used";
+      }
       const projectPolicy = loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy });
       const failOn = sev(flags.get("fail-on")) ?? projectPolicy.failOn;
       const theme = (flags.get("theme") as Theme | undefined) ?? projectPolicy.reportTheme;
@@ -342,6 +366,7 @@ function main(): void {
       // Safe to paste into a bug report: counts and versions only.
       if (flags.has("debug")) process.stderr.write(`debug: ${JSON.stringify({ version: VERSION, node: process.version, platform: process.platform, flags: [...flags.keys()].sort(), seconds: Number(took), files: result.scope.filesScanned, bytes: result.scope.bytesScanned, findings: result.summary.total, truncated: result.scope.truncated })}\n`);
       if (failOn && exceeds(result, failOn, flags.has("ignore-dev"), flags.has("stable-only"))) process.exit(1);
+      if (staleIntel) fail(`${staleIntel}; --max-intel-age cannot pass.`, 3);
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;
@@ -520,6 +545,37 @@ function main(): void {
       );
       return;
     }
+    case "intel": {
+      const [sub, arg] = pos;
+      const need = (what: string): string => {
+        if (!arg) fail(`usage: vigilsutra intel ${sub} <${what}>`);
+        return arg;
+      };
+      const show = (i: ReturnType<typeof describe>): string => `dated ${i.generatedAt.slice(0, 10)} (${i.ageDays} day(s) old), key ${i.keyId}, ${i.files} files, ${(i.bytes / 1048576).toFixed(1)} MB\n  sources: ${i.sources.map((s) => `${s.name}${s.version ? ` ${s.version}` : ""} (${s.license})`).join("; ") || "none listed"}\n`;
+      try {
+        if (sub === "status") {
+          const installed = loadInstalled(trustedKeys());
+          if (!installed) process.stdout.write(`No intel bundle installed in ${intelDir()}. Audits use the snapshot shipped with the package.\n`);
+          else if (!installed.bundle) fail(installed.problem, 1);
+          else process.stdout.write(`Installed intel bundle ${show(describe(installed.bundle))}`);
+        } else if (sub === "verify") {
+          const raw = readRegular(resolve(need("bundle")), 512 * 1024 * 1024);
+          if (!raw) fail("the bundle could not be read, or is over 512 MB");
+          process.stdout.write(`Valid bundle ${show(describe(readBundle(raw, trustedKeys())))}`);
+        } else if (sub === "import") {
+          const done = importBundle(need("bundle"), trustedKeys(), flags.has("allow-older"));
+          process.stdout.write(`Installed intel bundle ${show(done.info)}${done.replaced ? `Replaced the bundle dated ${done.replaced.slice(0, 10)}.\n` : ""}`);
+        } else if (sub === "export") {
+          const info = exportBundle(need("file"), trustedKeys());
+          process.stdout.write(`Copied intel bundle ${show(info)}`);
+        } else if (sub === "trust") {
+          process.stdout.write(`Trusted key ${trustKey(need("key.pem"))}. Only trust a key you got from the maintainer or your own team.\n`);
+        } else fail("usage: vigilsutra intel status | import <bundle> | verify <bundle> | export <file> | trust <key.pem>");
+      } catch (e) {
+        fail((e as Error).message);
+      }
+      return;
+    }
     case "advisories": {
       const file = pos[1] ? resolve(pos[1]) : undefined;
       if (pos[0] === "verify" && file) {
@@ -585,6 +641,10 @@ function main(): void {
         `OS: ${process.platform} ${process.arch}`,
         `Installed at: ${PACKAGE_ROOT}`,
         `Advisory snapshot: ${snapshot.generated ?? "undated"}${snapshot.ageDays === undefined ? "" : ` (${snapshot.ageDays} day(s) old)`}, ${snapshot.packages} packages. It is not signed.`,
+        `Intel bundle: ${(() => {
+          const i = loadInstalled(trustedKeys());
+          return !i ? "none installed (the shipped snapshot is used)" : i.bundle ? `dated ${describe(i.bundle).generatedAt.slice(0, 10)}, ${describe(i.bundle).ageDays} day(s) old` : i.problem;
+        })()}`,
         "Networked commands: none.",
         `Working dir: ${process.cwd()}`,
         `Policy file (.vigilsutra.yml): ${existsSync(join(process.cwd(), ".vigilsutra.yml")) ? "present" : "absent (defaults used)"}`,

@@ -27,6 +27,8 @@ Commands:
       \-\-authors           Add commit author name and subject to Git history findings
       \-\-no\-advisories     Do not match the shipped advisory snapshot
       \-\-advisories <file> Match this advisory snapshot instead of the shipped one
+      \-\-no\-intel          Ignore an installed intel bundle; use the snapshot shipped with the package
+      \-\-max\-intel\-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
       \-\-no\-color          Plain output (also honours NO_COLOR)
       \-\-rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
       \-\-annotate          Also print GitHub Actions annotations; use with \-\-out
@@ -63,6 +65,12 @@ Commands:
       \-\-archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       \-\-format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
+  intel status            Date, age, key and sources of the installed intel bundle
+  intel import <bundle>   Check a signed bundle you obtained yourself and install it
+      \-\-allow\-older       Replace the installed bundle with an older one
+  intel verify <bundle>   Check a bundle without installing it
+  intel export <file>     Copy the installed bundle for another machine
+  intel trust <key.pem>   Trust one more Ed25519 public key for bundles
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
       \-\-sha256 <hex>      Expected SHA\-256 of the file

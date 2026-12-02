@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New `intel` command (`status`, `import`, `verify`, `export`, `trust`) for signed offline intel bundles, with `audit --no-intel` and `--max-intel-age`. JSON reports record the data source in `intel`. Design: `docs/decisions/0001-intel-bundles.md`; guide: `docs/air-gap.md`; builder: `scripts/build-intel.mjs`. Nothing is downloaded.
 - New `diff <base.json> <head.json>`: new, fixed and unchanged findings; `--fail-on` judges only new ones.
 - New `triage`: accept, waive or mark findings one by one, writing the baseline and policy waivers.
 - New format `pr-comment` for a pull or merge request, without evidence. Reports list waived findings with owner, end date and reason.

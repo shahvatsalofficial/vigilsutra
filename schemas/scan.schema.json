@@ -16,6 +16,12 @@
     "notAssessed": { "type": "array", "items": { "type": "string" } },
     "limitations": { "type": "array", "items": { "type": "string" } },
     "findings": { "type": "array", "items": { "$ref": "finding.schema.json" } },
+    "intel": {
+      "type": "object",
+      "description": "Where the advisory data came from and its date.",
+      "required": ["source", "generatedAt"],
+      "properties": { "source": { "enum": ["bundle", "snapshot"] }, "generatedAt": { "type": "string" } }
+    },
     "waived": {
       "type": "array",
       "description": "Present when a waiver hid a finding.",

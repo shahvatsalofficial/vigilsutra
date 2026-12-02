@@ -13,6 +13,7 @@ WORKDIR /opt/vigilsutra
 COPY package.json LICENSE NOTICE ./
 COPY --from=build /build/dist ./dist
 COPY advisories ./advisories
+COPY intel ./intel
 COPY offline ./offline
 COPY agents ./agents
 COPY policies ./policies

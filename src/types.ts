@@ -153,4 +153,6 @@ export interface ScanResult {
   findings: Finding[];
   /** Present when at least one waiver hid a finding. */
   waived?: AppliedWaiver[];
+  /** Where the advisory data came from and when it was made. Absent when matching was skipped. */
+  intel?: { source: "bundle" | "snapshot"; generatedAt: string };
 }

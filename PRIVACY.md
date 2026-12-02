@@ -6,12 +6,14 @@ VigilSutra AI collects nothing. It has no telemetry, account, cloud service or u
 
 - The files of the folder you name, and the git objects of that repository.
 - The policy, baseline, rule and advisory files you point it to.
+- The installed intel bundle and trusted-key list in the intel folder (`VIGILSUTRA_INTEL_DIR`, or your user data folder), if you imported one.
 - Untracked `.env` files only with `--local`. Commit author names only with `--authors`. Email addresses are never read.
 
 ## What it writes
 
 - A `vigilsutra-report/` folder (or `--report-dir`), readable by its owner only. `--no-report` writes none.
 - Files you ask for with `--out`.
+- `intel import` and `intel trust` write into the intel folder (owner-only); `intel export` writes the file you name.
 - `init`, `fix --apply`, `baseline`, `triage` and `adapters install` write into your project, and only when you run them. `triage` stores the name you pass with `--owner` in each waiver.
 
 Reports hold file paths and redacted excerpts. Secret values are not written. Treat reports of private code as private.

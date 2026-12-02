@@ -142,7 +142,7 @@ It never rewrites secrets, and never changes a hash algorithm: protocols such as
 
 ## Advisory snapshot updates
 
-The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers all of these.
+The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers all of these. For machines with no network, `vigilsutra intel import <bundle>` installs a signed intel bundle (Ed25519, checked again on every audit); `--no-intel` ignores it and `--max-intel-age 72h` exits 3 on older data. See [using VigilSutra with no network](docs/air-gap.md).
 
 ## Custom rules
 

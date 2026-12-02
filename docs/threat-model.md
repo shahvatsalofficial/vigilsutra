@@ -15,3 +15,7 @@
 | Update-channel compromise | No auto-update exists | N/A |
 | Remote-inference leakage | No remote inference in v0.1 | N/A |
 | Server multi-tenant isolation | No server mode in v0.1 | N/A |
+
+## Intel bundles
+
+A bundle is data from outside, so it is checked before use: Ed25519 signature over the manifest with a key you trust, schema, date, and the hash and size of every file, with no unlisted file and no unsafe path. It is checked again on each audit. A forged or changed bundle is refused and the shipped snapshot is used with a note. A valid signature proves who made the bundle and that it is unchanged, not that its data is complete or correct. A bundle signed by a trusted key but built from bad data would hide advisories; trust only keys you got from the maintainer or your own team. See [decision 0001](decisions/0001-intel-bundles.md).

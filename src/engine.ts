@@ -8,7 +8,8 @@ import { inventory, type Inventory } from "./scope.js";
 import { blobHash, headReader, locateGit, revisionTree, scanHistory, stagedBlobs } from "./git-objects.js";
 import { createGitCache, gitTracks } from "./git-index.js";
 import { readComponents, unreadManifests } from "./components.js";
-import { openAdvisoryDb } from "./advisories.js";
+import { openAdvisoryDb, snapshotInfo, defaultAdvisoryPath, loadAdvisoryDb } from "./advisories.js";
+import { advisoriesOf, describe, loadInstalled, trustedKeys } from "./intel.js";
 import { packageMatches, packageNote } from "./dependency-findings.js";
 import { propagateTaint } from "./taint.js";
 import { DEFAULT_POLICY, loadPolicy, makeIgnoreMatcher, SECRETS_ONLY, waiverCovers, type Policy } from "./policy.js";
@@ -38,6 +39,8 @@ export interface AuditOptions {
   staged?: boolean;
   /** Advisory snapshot to match. Default is the database shipped with this package. */
   advisoriesFile?: string;
+  /** Ignore an installed intel bundle and use the snapshot shipped with the package. */
+  noIntel?: boolean;
   /** Skip advisory matching. */
   advisories?: boolean;
   /** Keep what a baseline, waiver or inline comment hid, for SARIF suppressions. */
@@ -291,9 +294,28 @@ export function audit(opts: AuditOptions): ScanResult {
     extraNotes.push("Git history was not scanned (--no-history).");
   }
   propagateTaint(files);
-  const opened = opts.advisories === false
-    ? { db: null, note: "Advisory matching was skipped (--no-advisories)." }
-    : openAdvisoryDb(opts.advisoriesFile);
+  let intel: ScanResult["intel"];
+  let opened: { db: ReturnType<typeof loadAdvisoryDb> | null; note: string };
+  if (opts.advisories === false) opened = { db: null, note: "Advisory matching was skipped (--no-advisories)." };
+  else if (opts.advisoriesFile || opts.noIntel) opened = openAdvisoryDb(opts.advisoriesFile);
+  else {
+    const installed = loadInstalled(trustedKeys());
+    const db = installed?.bundle ? advisoriesOf(installed.bundle) : undefined;
+    if (installed?.bundle && db?.size) {
+      const info = describe(installed.bundle);
+      opened = { db, note: `Intel bundle dated ${info.generatedAt.slice(0, 10)}, ${info.ageDays} day(s) old, signed with key ${info.keyId}, ${db.size} package names. Match is name and version against recorded ranges.` };
+      intel = { source: "bundle", generatedAt: info.generatedAt };
+    } else {
+      opened = openAdvisoryDb();
+      if (installed?.problem) extraNotes.push(installed.problem);
+      const shipped = opened.db ? snapshotInfo(opened.db).generated : undefined;
+      if (shipped) intel = { source: "snapshot", generatedAt: `${shipped}T00:00:00.000Z` };
+    }
+  }
+  if (!intel && opened.db && (opts.advisoriesFile || opts.noIntel)) {
+    const generated = snapshotInfo(opened.db).generated;
+    if (generated) intel = { source: "snapshot", generatedAt: `${generated}T00:00:00.000Z` };
+  }
   extraNotes.push(opened.note);
   let capped = 0;
   const disabled = new Set(policy.disableRules.map((r) => r.toUpperCase()));
@@ -521,7 +543,8 @@ export function audit(opts: AuditOptions): ScanResult {
     ],
     limitations,
     findings,
-    ...(waived.length ? { waived } : {})
+    ...(waived.length ? { waived } : {}),
+    ...(intel ? { intel } : {})
   };
   if (opts.includeSuppressed) keepSuppressed(result, hidden);
   return result;

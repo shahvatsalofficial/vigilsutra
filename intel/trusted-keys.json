@@ -1,3 +1,9 @@
 {
-  "keys": []
+  "keys": [
+    {
+      "id": "3c4618b64d3a53ae",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAKNtnCTghFCJ+kyRMMhioWNUQF/oF2sJFB6/5gQCwns8=\n-----END PUBLIC KEY-----\n",
+      "notAfter": "2028-12-31"
+    }
+  ]
 }

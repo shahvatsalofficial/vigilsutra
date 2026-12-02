@@ -149,3 +149,15 @@ test("audit uses the installed bundle, --no-intel ignores it, and --max-intel-ag
   assert.equal(json("--max-intel-age", "1h").status, 3);
   assert.equal(json("--max-intel-age", "soon").status, 2);
 });
+
+test("the key shipped in the package is a valid Ed25519 public key with a matching id", async () => {
+  const { shippedKeys } = await import("../dist/intel.js");
+  const { createPublicKey } = await import("node:crypto");
+  const keys = shippedKeys();
+  assert.ok(keys.length >= 1);
+  for (const k of keys) {
+    assert.equal(createPublicKey(k.publicKey).asymmetricKeyType, "ed25519");
+    assert.equal(k.id, keyId(k.publicKey));
+    assert.match(k.notAfter ?? "2099-01-01", /^\d{4}-\d{2}-\d{2}$/);
+  }
+});

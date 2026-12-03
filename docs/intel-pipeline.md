@@ -16,6 +16,7 @@ The `intel` workflow (`.github/workflows/intel.yml`) builds one signed intel bun
 | OSV, 8 ecosystems (npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven, NuGet) | `advisories/<ecosystem>.json.gz` | Records are CC-BY-4.0 or compatible, see https://osv.dev. The bundle manifest lists the source. |
 | CISA Known Exploited Vulnerabilities | `kev.json` | US government work. |
 | FIRST EPSS | `epss.json.gz` | Free to use with attribution to FIRST (https://www.first.org/epss). |
+| VigilSutra campaign list | `campaigns.json` | Apache-2.0, from `campaigns/campaigns.json` in this repository. |
 | endoflife.date | `eol.json.gz` | MIT. Its API v1 is marked beta, so the schema version it sends is stored in the file. |
 
 The data is only matched by package name and version range. It is a snapshot made at the time in the manifest, not a live feed.
@@ -39,3 +40,23 @@ If the secret is missing the job says so and publishes nothing.
 ## Rotating or losing the key
 
 Ship a new public key in `intel/trusted-keys.json` in a release, keep the old key until its `notAfter` date, then replace the secret. Bundles signed with a key the installed package does not know are refused.
+
+## Adding an attack campaign
+
+Edit `campaigns/campaigns.json` in a pull request. The next intel run publishes it; no new release of the scanner is needed.
+
+```json
+{
+  "campaigns": [
+    {
+      "id": "example-2026-01",
+      "name": "Short name",
+      "date": "2026-01-31",
+      "reference": "https://example.com/the-report-that-shows-the-evidence",
+      "packages": [{ "ecosystem": "npm", "name": "package-name", "versions": ["1.2.3"] }]
+    }
+  ]
+}
+```
+
+Rules: list only versions the reference names; every campaign needs an https reference; ecosystems are `npm`, `pypi`, `golang`, `cargo`, `composer`, `gem`, `maven` and `nuget`. A bad entry stops the intel job. The example above is not a real campaign.

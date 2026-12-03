@@ -37,6 +37,9 @@
         "fixedIn": { "type": "string" },
         "direct": { "type": "boolean" },
         "devOnly": { "type": "boolean" },
+        "malicious": { "type": "boolean" },
+        "exploited": { "type": "boolean" },
+        "epss": { "type": "number", "minimum": 0, "maximum": 1 },
         "introducedBy": { "type": "array", "items": { "type": "string" } }
       }
     }

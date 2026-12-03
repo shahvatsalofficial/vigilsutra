@@ -44,6 +44,9 @@ function fixFor(c: Component, first: AdvisoryMatch[], db: AdvisoryDb): string | 
   return undefined;
 }
 
+/** OpenSSF malicious-package reports and the curated campaign list: the package itself is the attack. */
+const MALICIOUS = /^(MAL|CAMPAIGN)-/;
+
 /** One entry per package version, with every advisory that covers it. */
 export function packageMatches(components: Component[], db: AdvisoryDb, threat?: ThreatData): PackageMatch[] {
   const chains = paths(components);
@@ -53,8 +56,9 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
     const ids = [...new Set(matches.map((m) => m.advisory.id))].sort();
     const worst = Math.max(...matches.map((m) => SEVERITY_ORDER.indexOf(m.advisory.severity)));
     const devOnly = component.scope === "excluded";
-    // Development tools do not ship, so their findings rank one level lower.
-    const severity = SEVERITY_ORDER[devOnly ? Math.max(Math.min(worst, 1), worst - 1) : worst];
+    const malicious = ids.some((id) => MALICIOUS.test(id));
+    // Development tools do not ship, so their findings rank one level lower. Malware runs wherever it is installed.
+    const severity: Severity = malicious ? "critical" : SEVERITY_ORDER[devOnly ? Math.max(Math.min(worst, 1), worst - 1) : worst];
     const fixedIn = fixFor(component, matches, db);
     const risk = threat ? threatFor(matches.map((m) => m.advisory), threat) : undefined;
     const chain = chains.get(`${component.ecosystem}\0${component.name}@${component.version}`);
@@ -66,8 +70,9 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
           ecosystem: component.ecosystem,
           name: component.name,
           version: component.version,
-          advisories: matches.map((m) => ({ id: m.advisory.id, severity: m.advisory.severity, ...(m.advisory.fixed ? { fixed: m.advisory.fixed } : {}) })),
+          advisories: matches.map((m) => ({ id: m.advisory.id, severity: MALICIOUS.test(m.advisory.id) ? ("critical" as const) : m.advisory.severity, ...(m.advisory.fixed ? { fixed: m.advisory.fixed } : {}) })),
           ids,
+          ...(malicious ? { malicious: true } : {}),
           ...(risk?.exploited ? { exploited: true } : {}),
           ...(risk?.epss !== undefined ? { epss: risk.epss } : {}),
           ...(fixedIn ? { fixedIn } : {}),
@@ -82,7 +87,9 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
 
 export function packageNote({ info }: PackageMatch): string {
   const count = `${info.ids.length} recorded advisor${info.ids.length === 1 ? "y" : "ies"}.`;
-  const fix = info.fixedIn ? `All are fixed in ${info.fixedIn}.` : "No single recorded version fixes all of them.";
+  const fix = info.malicious
+    ? "Reported as malicious: remove it, and treat secrets on any machine that installed it as exposed."
+    : info.fixedIn ? `All are fixed in ${info.fixedIn}.` : "No single recorded version fixes all of them.";
   const use = [info.exploited ? "On the known-exploited list." : "", info.epss !== undefined ? `Exploit probability ${(info.epss * 100).toFixed(1)}%.` : "", info.devOnly ? "Development dependency only." : "", info.direct ? "Direct dependency." : "", info.introducedBy ? `Introduced by ${info.introducedBy.join(" > ")}.` : ""];
   return [count, fix, ...use].filter(Boolean).join(" ");
 }

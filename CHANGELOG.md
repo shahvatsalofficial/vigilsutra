@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Read before upgrading
+
+- Packages reported as malicious (OpenSSF `MAL-` records) are now `critical`. Earlier releases rated them `medium`, so `--fail-on high` passed a known malicious package. They also fail with `--ignore-dev`. Expect new gate failures if a lockfile holds one.
+
+### Changes
+
+- Dependency findings show `dependency.malicious`; the advice is to remove the package and treat secrets on machines that installed it as exposed.
+- Attack-campaign list: `campaigns/campaigns.json` is carried in the intel bundle, matched like an advisory and listed by `vigilsutra intel campaigns`. It ships empty.
 - New `vigilsutra stack`: an inventory of runtimes, container images, database engines, Terraform providers, Helm dependencies, GitHub Actions, frameworks and packages, with purl and, for known products, CPE. See `docs/stack.md`.
 - New `vigilsutra eol`: end-of-life and support-ending report from the endoflife.date data in an intel bundle, with `--fail-on-eol`, `--warn-days` and `--ics`. The intel job now includes `eol.json.gz`.
 - Known-exploited (CISA KEV) and exploit-probability (FIRST EPSS) data from an intel bundle: dependency findings show `exploited` and `epss`, and `--fail-on-kev` and `--min-epss` gate on them. Both exit 3 when no such data is in use, so a gate never passes by accident.

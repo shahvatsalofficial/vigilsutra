@@ -80,7 +80,7 @@ export function toMarkdown(r: ScanResult): string {
     o.push("## Dependencies", "", "| Severity | Package | Advisories | Fixed in | Use |", "|---|---|---|---|---|");
     for (const f of packages) {
       const d = f.dependency!;
-      o.push(`| ${SEV_LABEL[f.severity]} | \`${mdCode(`${d.name}@${d.version}`)}\` | ${d.ids.length} | ${d.fixedIn ? mdEsc(d.fixedIn) : "no single fix"} | ${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"} |`);
+      o.push(`| ${SEV_LABEL[f.severity]} | \`${mdCode(`${d.name}@${d.version}`)}\` | ${d.ids.length} | ${d.fixedIn ? mdEsc(d.fixedIn) : "no single fix"} | ${d.malicious ? "MALICIOUS, " : ""}${d.devOnly ? "development" : d.direct ? "direct" : "indirect or unknown"} |`);
     }
     o.push("");
   }

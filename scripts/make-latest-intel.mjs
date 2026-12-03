@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { packBundle } from "./intel-pack.mjs";
-import { isCurrent, parseEol, parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
+import { isCurrent, parseCampaigns, parseEol, parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
 
 const OSV = ["npm", "PyPI", "Go", "crates.io", "Packagist", "RubyGems", "Maven", "NuGet"];
 
@@ -60,12 +60,16 @@ try {
 
   const eol = parseEol(readFileSync(source("eol.json"), "utf8"));
 
+  const campaigns = parseCampaigns(readFileSync(new URL("../campaigns/campaigns.json", import.meta.url), "utf8"));
+
   const files = new Map();
   for (const [eco, packages] of splitByEcosystem(db)) files.set(`advisories/${eco}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ generated: db.generated, packages })), { level: 9 }));
   files.set("kev.json", Buffer.from(JSON.stringify(kev)));
   files.set("epss.json.gz", gzipSync(Buffer.from(JSON.stringify(epss)), { level: 9 }));
 
   files.set("eol.json.gz", gzipSync(Buffer.from(JSON.stringify(eol)), { level: 9 }));
+
+  files.set("campaigns.json", Buffer.from(JSON.stringify(campaigns)));
 
   // A hash of the data alone, so a new timestamp does not count as a change.
   const dataSha256 = createHash("sha256");
@@ -88,6 +92,7 @@ try {
       { name: "OSV (Open Source Vulnerabilities)", version: db.generated, license: "CC-BY-4.0 (per record; GitHub Advisory Database CC-BY-4.0)", attribution: "https://osv.dev" },
       { name: "CISA Known Exploited Vulnerabilities Catalog", version: kev.date, license: "US government work, public domain", attribution: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" },
       { name: "FIRST EPSS", version: epss.date, license: "free to use with attribution", attribution: "https://www.first.org/epss" },
+      { name: "VigilSutra campaign list", license: "Apache-2.0", attribution: "https://github.com/shahvatsalofficial/vigilsutra/tree/main/campaigns" },
       { name: "endoflife.date", version: eol.date, license: "MIT", attribution: "https://endoflife.date" }
     ]
   });

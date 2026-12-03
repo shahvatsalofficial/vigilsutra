@@ -22,7 +22,7 @@ import { triage } from "./triage.js";
 import { stamp } from "./clock.js";
 import { readStack, stackComponents, type Stack } from "./stack.js";
 import { assess, eolCalendar, eolOf, type EolResult } from "./eol.js";
-import { describe, exportBundle, importBundle, installedFile, intelDir, loadInstalled, parseAge, readBundle, trustKey, trustedKeys } from "./intel.js";
+import { campaignsOf, describe, exportBundle, importBundle, installedFile, intelDir, loadInstalled, parseAge, readBundle, trustKey, trustedKeys } from "./intel.js";
 import { readRegular } from "./read-regular.js";
 import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
@@ -102,6 +102,7 @@ Commands:
       --fail-on-eol       Exit 1 if something is past end of life; exit 3 without lifecycle data
       --ics <file>        Write the end dates as a calendar file
   intel status            Date, age, key and sources of the installed intel bundle
+  intel campaigns         Attack campaigns listed in the installed bundle
   intel import <bundle>   Check a signed bundle you obtained yourself and install it
       --allow-older       Replace the installed bundle with an older one
   intel verify <bundle>   Check a bundle without installing it
@@ -631,6 +632,11 @@ function main(): void {
           if (!installed) process.stdout.write(`No intel bundle installed in ${intelDir()}. Audits use the snapshot shipped with the package.\n`);
           else if (!installed.bundle) fail(installed.problem, 1);
           else process.stdout.write(`Installed intel bundle ${show(describe(installed.bundle))}`);
+        } else if (sub === "campaigns") {
+          const installed = loadInstalled(trustedKeys());
+          if (!installed?.bundle) fail(installed?.problem ?? "no intel bundle is installed; import one first", 3);
+          const list = campaignsOf(installed.bundle);
+          process.stdout.write(list.length ? list.map((c) => plain(`${c.id}  ${c.date ?? ""}  ${c.name}  ${c.packages.length} package(s)  ${c.reference ?? ""}`) + "\n").join("") : "The installed bundle lists no campaign. Malicious-package reports from OSV are still matched by audit.\n");
         } else if (sub === "verify") {
           const raw = readRegular(resolve(need("bundle")), 512 * 1024 * 1024);
           if (!raw) fail("the bundle could not be read, or is over 512 MB");
@@ -643,7 +649,7 @@ function main(): void {
           process.stdout.write(`Copied intel bundle ${show(info)}`);
         } else if (sub === "trust") {
           process.stdout.write(`Trusted key ${trustKey(need("key.pem"))}. Only trust a key you got from the maintainer or your own team.\n`);
-        } else fail("usage: vigilsutra intel status | import <bundle> | verify <bundle> | export <file> | trust <key.pem>");
+        } else fail("usage: vigilsutra intel status | campaigns | import <bundle> | verify <bundle> | export <file> | trust <key.pem>");
       } catch (e) {
         fail((e as Error).message);
       }

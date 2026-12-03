@@ -7,6 +7,7 @@
 - Known-exploited (CISA KEV) and exploit-probability (FIRST EPSS) data from an intel bundle: dependency findings show `exploited` and `epss`, and `--fail-on-kev` and `--min-epss` gate on them. Both exit 3 when no such data is in use, so a gate never passes by accident.
 - The `intel` workflow builds a signed bundle every hour from OSV, CISA KEV, FIRST EPSS and endoflife.date and publishes it as the `intel-latest` release asset and the `intel-data` branch. The scanner never downloads it. See `docs/intel-pipeline.md`.
 - `scripts/build-advisories.mjs` records CVE aliases and takes `--out`. The release workflow ignores the `intel-latest` release.
+- Rolling `intel-latest` bundles built before 2026-12-04 lack the CVE aliases, so `--fail-on-kev` and `--min-epss` miss advisories listed under other ids. Download a newer bundle.
 
 ## 0.14.0 - 2026-12-02
 

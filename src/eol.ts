@@ -80,7 +80,7 @@ export function assess(items: StackItem[], data: EolData, today: string, warnDay
   });
 }
 
-const icsText = (s: string): string => s.replace(/[\x00-\x1f\x7f]/g, " ").replace(/([\;,])/g, "\\$1");
+const icsText = (s: string): string => s.replace(/[\x00-\x1f\x7f]/g, " ").replace(/([\\;,])/g, "\\$1");
 
 /** One all-day calendar entry per product cycle with a known end date. */
 export function eolCalendar(results: EolResult[], now: string): string {

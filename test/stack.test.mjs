@@ -82,6 +82,8 @@ test("end of life is judged from the data only, with no guessing", () => {
   const ics = eolCalendar(results, "2026-12-04T00:00:00.000Z");
   assert.match(ics, /DTSTART;VALUE=DATE:20270115\r\n/);
   assert.equal(ics.match(/UID:postgresql-12@vigilsutra/g).length, 1);
+  const odd = { item: { product: "p", file: String.raw`a\b;c,d` }, cycle: "1", eolFrom: "2027-01-01" };
+  assert.ok(eolCalendar([odd], "2026-12-04T00:00:00.000Z").includes(String.raw`Used in a\\b\;c\,d.`));
 });
 
 test("the eol command needs bundle data and gates on it", () => {

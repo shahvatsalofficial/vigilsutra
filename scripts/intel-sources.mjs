@@ -43,3 +43,10 @@ export function splitByEcosystem(db) {
   }
   return new Map([...shards].map(([ecosystem, pairs]) => [ecosystem, Object.fromEntries(pairs)]));
 }
+
+/** True when the published bundle was built from sources with these change tags and is younger than the limit. */
+export function isCurrent(previous, sourcesTag, now, maxAgeHours) {
+  if (!sourcesTag || previous?.sourcesTag !== sourcesTag) return false;
+  const age = now - Date.parse(previous.generatedAt);
+  return age >= 0 && age < maxAgeHours * 3600000;
+}

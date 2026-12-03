@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { packBundle } from "../scripts/intel-pack.mjs";
-import { parseEpss, parseKev, splitByEcosystem } from "../scripts/intel-sources.mjs";
+import { isCurrent, parseEpss, parseKev, splitByEcosystem } from "../scripts/intel-sources.mjs";
 import { readBundle, keyId } from "../dist/intel.js";
 import { threatOf, threatFor } from "../dist/threat-data.js";
 import { threatGate } from "../dist/engine.js";
@@ -132,6 +132,12 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
   assert.equal(threatOf(bundle).kev.size, 1);
   const again = job("--previous", join(dir, "out", "latest.json"));
   assert.match(again.stdout, /^unchanged$/m, again.stderr);
+  const latest = join(dir, "out", "latest.json");
+  assert.match(job("--previous", latest, "--sources-tag", "t1").stdout, /^published/m);
+  assert.equal(JSON.parse(readFileSync(latest, "utf8")).sourcesTag, "t1");
+  assert.match(job("--check", "--previous", latest, "--sources-tag", "t1").stdout, /^current$/m);
+  assert.match(job("--check", "--previous", latest, "--sources-tag", "t2").stdout, /^stale$/m);
+  assert.match(job("--previous", latest, "--sources-tag", "t1").stdout, /^unchanged$/m);
   writeFileSync(join(src, "kev.json"), "{}");
   assert.equal(job().status, 1);
 });
@@ -142,4 +148,17 @@ test("splitting a table the size of the real one stays fast", () => {
   const shards = splitByEcosystem({ packages });
   assert.equal(Object.keys(shards.get("npm")).length, 130000);
   assert.ok(Date.now() - started < 30000, "linear, not quadratic");
+});
+
+test("a run is skipped only when every source tag matches and the bundle is young", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const previous = { sourcesTag: "abc", generatedAt: "2026-12-03T06:00:00Z" };
+  assert.equal(isCurrent(previous, "abc", now, 12), true);
+  assert.equal(isCurrent(previous, "abd", now, 12), false);
+  assert.equal(isCurrent(previous, "", now, 12), false);
+  assert.equal(isCurrent({ generatedAt: previous.generatedAt }, undefined, now, 12), false);
+  assert.equal(isCurrent(previous, "abc", now, 5), false);
+  assert.equal(isCurrent({ ...previous, generatedAt: "nonsense" }, "abc", now, 12), false);
+  assert.equal(isCurrent({ ...previous, generatedAt: "2026-12-04T00:00:00Z" }, "abc", now, 12), false);
+  assert.equal(isCurrent(undefined, "abc", now, 12), false);
 });

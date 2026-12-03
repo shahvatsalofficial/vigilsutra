@@ -36,7 +36,10 @@ export function splitByEcosystem(db) {
   for (const [key, list] of Object.entries(db.packages ?? {})) {
     const ecosystem = key.split("\0")[0];
     if (!/^[a-z0-9.-]+$/.test(ecosystem)) throw new Error(`unexpected ecosystem name: ${ecosystem}`);
-    shards.set(ecosystem, { ...(shards.get(ecosystem) ?? {}), [key]: list });
+    // Collected as pairs: copying a growing object for every one of ~250,000 packages never finishes.
+    const pairs = shards.get(ecosystem);
+    if (pairs) pairs.push([key, list]);
+    else shards.set(ecosystem, [[key, list]]);
   }
-  return shards;
+  return new Map([...shards].map(([ecosystem, pairs]) => [ecosystem, Object.fromEntries(pairs)]));
 }

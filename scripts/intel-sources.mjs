@@ -48,6 +48,30 @@ export function parseEol(text) {
   return { date: day(data.generated_at), sourceSchema: String(data.schema_version ?? ""), products };
 }
 
+const ECOSYSTEMS = new Set(["npm", "pypi", "golang", "cargo", "composer", "gem", "maven", "nuget"]);
+
+/** The maintained campaign list. A bad entry stops the job: a silently dropped one would look like protection. */
+export function parseCampaigns(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data.campaigns)) throw new Error("the campaign file has no campaign list");
+  const seen = new Set();
+  for (const c of data.campaigns) {
+    const bad = (why) => {
+      throw new Error(`campaign ${String(c?.id)}: ${why}`);
+    };
+    if (typeof c?.id !== "string" || !/^[\w.-]{1,64}$/.test(c.id) || seen.has(c.id)) bad("needs a unique id of letters, digits, dot, dash or underscore");
+    seen.add(c.id);
+    if (typeof c.name !== "string" || !c.name) bad("needs a name");
+    if (typeof c.reference !== "string" || !c.reference.startsWith("https://")) bad("needs an https reference that shows the evidence");
+    if (!Array.isArray(c.packages) || !c.packages.length) bad("needs packages");
+    for (const p of c.packages) {
+      if (!ECOSYSTEMS.has(p?.ecosystem) || typeof p.name !== "string" || !p.name) bad("each package needs a known ecosystem and a name");
+      if (!Array.isArray(p.versions) || !p.versions.length || !p.versions.every((v) => typeof v === "string" && /^v?\d/.test(v))) bad(`${p.name} needs exact versions`);
+    }
+  }
+  return { campaigns: data.campaigns };
+}
+
 /** Splits one advisory table (key `ecosystem\0name`) into one table per ecosystem. */
 export function splitByEcosystem(db) {
   const shards = new Map();

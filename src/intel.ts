@@ -249,7 +249,37 @@ export function advisoriesOf(bundle: Bundle): AdvisoryDb {
     const parsed = JSON.parse(text.toString("utf8")) as { packages?: Record<string, unknown> };
     for (const [key, list] of Object.entries(parsed.packages ?? {})) if (Array.isArray(list)) db.set(key, list as never);
   }
+  for (const c of campaignsOf(bundle)) {
+    for (const p of c.packages) {
+      const key = `${p.ecosystem}\0${p.name.toLowerCase()}`;
+      db.set(key, [...(db.get(key) ?? []), ...p.versions.map((v) => ({ id: `CAMPAIGN-${c.id}`, introduced: v, lastAffected: v, severity: "critical" as const }))]);
+    }
+  }
   return db;
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  date?: string;
+  reference?: string;
+  packages: { ecosystem: string; name: string; versions: string[] }[];
+}
+
+/** `campaigns.json`: package versions named in a known attack campaign. Entries without the needed parts are skipped. */
+export function campaignsOf(bundle: Bundle): Campaign[] {
+  const raw = bundle.files.get("campaigns.json");
+  if (!raw) return [];
+  let list: unknown;
+  try {
+    list = (JSON.parse(raw.toString("utf8")) as { campaigns?: unknown }).campaigns;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  return (list as Campaign[])
+    .filter((c) => typeof c?.id === "string" && /^[\w.-]{1,64}$/.test(c.id) && typeof c.name === "string" && Array.isArray(c.packages))
+    .map((c) => ({ ...c, packages: c.packages.filter((p) => typeof p?.ecosystem === "string" && typeof p.name === "string" && Array.isArray(p.versions) && p.versions.every((v) => typeof v === "string" && /^v?\d/.test(v))) }));
 }
 
 /** `72h`, `3d` or `2w` as milliseconds; anything else is refused. */

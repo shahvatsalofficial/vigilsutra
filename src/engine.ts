@@ -403,7 +403,8 @@ export function audit(opts: AuditOptions): ScanResult {
     const skipped = makeIgnoreMatcher(policy.ignore.slice(DEFAULT_POLICY.ignore.length));
     const unread = unreadManifests(root, skipped);
     if (unread.length) extraNotes.push(`Dependency files found but not read: ${unread.slice(0, 10).join(", ")}${unread.length > 10 ? ` and ${unread.length - 10} more` : ""}.`);
-    const matches = packageMatches(readComponents(root, skipped), opened.db, threat);
+    // Malicious packages first, so the cap below can never drop one.
+    const matches = packageMatches(readComponents(root, skipped), opened.db, threat).sort((a, b) => Number(!!b.info.malicious) - Number(!!a.info.malicious));
     const shown = matches.slice(0, 500);
     if (matches.length > shown.length) extraNotes.push(`${matches.length - shown.length} package(s) with advisories were not listed (cap 500).`);
     for (const m of shown) {
@@ -561,7 +562,7 @@ export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false,
     const rule = findRule(id);
     return rule !== undefined && maturityOf(rule) === "beta";
   };
-  return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly) && !(stableOnly && beta(f.ruleId)));
+  return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly && !f.dependency.malicious) && !(stableOnly && beta(f.ruleId)));
 }
 
 /** The known-exploited and exploit-score gates. `nodata` means the gate was asked for but no such data was used, so it cannot pass. */

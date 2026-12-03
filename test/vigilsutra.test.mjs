@@ -1,4 +1,4 @@
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync, readdirSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +13,13 @@ import { createGitCache, gitTracks, parseGitIndex, sameIdentity } from "../dist/
 import { cmp, loadAdvisoryDb, matchAdvisories, defaultAdvisoryPath } from "../dist/advisories.js";
 import { cycloneDx, readComponents } from "../dist/components.js";
 import { validate } from "./json-schema.mjs";
+
+// Run alone, this file runs everything. `npm test` loads it from test/shards/, each running every n-th test in its own process.
+const [shard, shards] = (process.env.VS_SHARD ?? "1/1").split("/").map(Number);
+let seen = 0;
+const test = (...args) => {
+  if (seen++ % shards === shard - 1) nodeTest(...args);
+};
 
 const CLI = resolve("dist/cli.js");
 // Secret-shaped strings are assembled at runtime so no scanner flags this test file.
@@ -2326,6 +2333,9 @@ test("a secret older than 200 commits is still read", (t) => {
   assert.match(r.limitations.join("\n"), /213 commit/);
 });
 
-test.after(() => {
-  /* temp dirs live under the OS temp directory */
+test("npm test runs every shard of this file", () => {
+  const script = JSON.parse(readFileSync("package.json", "utf8")).scripts.test;
+  const files = script.split(" ").filter((f) => f.startsWith("test/shards/"));
+  assert.deepEqual(files.map((f) => /VS_SHARD = "(\d+\/\d+)"/.exec(readFileSync(f, "utf8"))[1]), files.map((_, i) => `${i + 1}/${files.length}`));
+  assert.ok(files.length > 1);
 });

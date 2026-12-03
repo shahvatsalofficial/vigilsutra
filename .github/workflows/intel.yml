@@ -56,9 +56,9 @@ jobs:
           echo "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000" >> "$list"
           echo "https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000" >> "$list"
           echo "https://endoflife.date/api/v1/products/full eol.json 50000000" >> "$list"
-          # One tag over every source's ETag and the build scripts, so a fix to the scripts rebuilds at once.
+          # One tag over every source's ETag, the build scripts and the campaign list, so a change to either rebuilds at once.
           # A source without an ETag leaves the tag empty, so everything is downloaded.
-          tags="scripts $(git rev-parse HEAD:scripts);"
+          tags="scripts $(git rev-parse HEAD:scripts) campaigns $(git rev-parse HEAD:campaigns);"
           while read -r url name size; do
             etag=$(curl --fail --silent --show-error --head --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 60 "$url" | tr -d '\r' | grep -i '^etag:' | tail -n 1 || true)
             if [ -z "$etag" ]; then echo "no change tag for $name"; tags=""; break; fi

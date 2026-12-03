@@ -129,7 +129,7 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.stdout.includes("PRIVATE KEY") || first.stderr.includes("PRIVATE KEY"), false);
   const bundle = readBundle(readFileSync(join(dir, "out", "intel-latest.tar.gz")), [{ id: keyId(pub), publicKey: pub }]);
-  assert.equal(bundle.manifest.files.length, 11);
+  assert.equal(bundle.manifest.files.length, 12);
   assert.equal(threatOf(bundle).kev.size, 1);
   // The whole path: an OSV record under a GHSA id must reach the known-exploited list through its CVE alias.
   const advisory = advisoriesOf(bundle).get("npm\0demo");

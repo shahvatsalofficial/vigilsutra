@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { stamp } from "./clock.js";
 
 export interface Component {
-  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven" | "nuget";
+  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven" | "nuget" | "generic" | "docker" | "github";
   name: string;
   version: string;
   path: string;
@@ -22,7 +22,7 @@ export interface Component {
 
 const MAX = 20 * 1024 * 1024;
 
-function readText(root: string, rel: string): string | null {
+export function readText(root: string, rel: string): string | null {
   const abs = join(root, rel);
   try {
     if (!existsSync(abs)) return null;
@@ -42,7 +42,7 @@ export const unreadManifests = (root: string, skip: (rel: string) => boolean = (
 const SKIP_DIRS = new Set([".angular", ".git", "node_modules", "dist", "build", "out", "vendor", ".venv", "venv", "__pycache__", "coverage", ".next", "target", "vigilsutra-report"]);
 
 /** Relative paths of manifests at any depth. Symlinks are not followed. */
-function findManifests(root: string, skip: (rel: string) => boolean, names: Set<string> = MANIFESTS, dir = "", depth = 0): string[] {
+export function findManifests(root: string, skip: (rel: string) => boolean, names: { has(name: string, rel: string): boolean } = MANIFESTS, dir = "", depth = 0): string[] {
   let entries;
   try {
     entries = readdirSync(join(root, dir), { withFileTypes: true });
@@ -53,7 +53,7 @@ function findManifests(root: string, skip: (rel: string) => boolean, names: Set<
   const out: string[] = [];
   for (const e of entries) {
     const rel = dir ? `${dir}/${e.name}` : e.name;
-    if (e.isFile() && names.has(e.name) && !skip(rel)) out.push(rel);
+    if (e.isFile() && names.has(e.name, rel) && !skip(rel)) out.push(rel);
     if (e.isDirectory() && depth < 8 && !SKIP_DIRS.has(e.name) && !skip(rel + "/placeholder")) out.push(...findManifests(root, skip, names, rel, depth + 1));
   }
   return out;

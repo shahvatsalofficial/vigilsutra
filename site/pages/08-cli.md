@@ -13,6 +13,8 @@
 | `vigilsutra verify --previous <results.json>` | Re-scan and compare with an earlier run | No |
 | `vigilsutra baseline --out <file>` | Record current findings as accepted | The baseline file |
 | `vigilsutra sbom [path]` | CycloneDX 1.6 bill of materials | Only with `--out` |
+| `vigilsutra stack [path]` | What the project runs on: runtimes, images, services, actions, frameworks and packages. `--format table`, `json` or `cyclonedx` | Only with `--out` |
+| `vigilsutra eol [path]` | Which of those are past or near end of life, from an intel bundle | Only with `--ics` |
 | `vigilsutra explain <RULE-ID>` | Explain one rule: why, fix, verification, false positives | No |
 | `vigilsutra explain <fingerprint>` | Explain one finding from the last report, or `--previous <file>` |  |
 | `vigilsutra rules list --maturity stable` | Only stable or beta rules (`--maturity`) |  |
@@ -42,6 +44,9 @@
 | `--no-advisories` / `--advisories <file>` | Skip or replace the advisory snapshot |
 | `--fail-on-kev` | Exit 1 when a dependency has an advisory on the known-exploited list. Needs an intel bundle with `kev.json`; exits 3 without one |
 | `--min-epss <0-1>` | Exit 1 when a dependency has an exploit-probability score at or above this. Needs `epss.json` in the bundle; exits 3 without one |
+| `--fail-on-eol` | `eol`: exit 1 when something is past end of life. Exits 3 without lifecycle data |
+| `--warn-days <n>` | `eol`: report support ending within this many days (default 90) |
+| `--ics <file>` | `eol`: write the end dates as a calendar file |
 | `--no-intel` | Ignore an installed intel bundle and use the shipped snapshot |
 | `--max-intel-age <n>` | Exit 3 when the advisory data is older than `n` hours, days or weeks (`72h`, `3d`, `2w`) |
 | `--no-color` | Plain output; `NO_COLOR` also works |

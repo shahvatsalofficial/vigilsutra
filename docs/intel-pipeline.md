@@ -16,6 +16,7 @@ The `intel` workflow (`.github/workflows/intel.yml`) builds one signed intel bun
 | OSV, 8 ecosystems (npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven, NuGet) | `advisories/<ecosystem>.json.gz` | Records are CC-BY-4.0 or compatible, see https://osv.dev. The bundle manifest lists the source. |
 | CISA Known Exploited Vulnerabilities | `kev.json` | US government work. |
 | FIRST EPSS | `epss.json.gz` | Free to use with attribution to FIRST (https://www.first.org/epss). |
+| endoflife.date | `eol.json.gz` | MIT. Its API v1 is marked beta, so the schema version it sends is stored in the file. |
 
 The data is only matched by package name and version range. It is a snapshot made at the time in the manifest, not a live feed.
 

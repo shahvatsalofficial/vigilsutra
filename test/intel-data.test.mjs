@@ -121,6 +121,7 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
     writeFileSync(join(src, `${eco}.zip`), zipOf("a.json", JSON.stringify({ id: `GHSA-${eco}`, aliases: ["CVE-2030-0001"], affected: [{ package: { ecosystem: eco, name: "demo" }, ranges: [{ type: "ECOSYSTEM", events: [{ introduced: "0" }] }] }] })));
   }
   writeFileSync(join(src, "kev.json"), JSON.stringify({ dateReleased: "2026-12-01", vulnerabilities: [{ cveID: "CVE-2030-0001" }] }));
+  writeFileSync(join(src, "eol.json"), JSON.stringify({ schema_version: "1.2.1", generated_at: "2026-12-01T00:00:00Z", result: [{ name: "nodejs", releases: [{ name: "18", eolFrom: "2025-04-30" }] }] }));
   writeFileSync(join(src, "epss.csv.gz"), gzipSync("#score_date:2026-12-01\ncve,epss,percentile\nCVE-2030-0001,0.5,0.9\n"));
   const env = { ...process.env, INTEL_SIGNING_KEY: privateKey.export({ type: "pkcs8", format: "pem" }) };
   const job = (...extra) => spawnSync(process.execPath, [resolve("scripts/make-latest-intel.mjs"), "--source-dir", src, "--out-dir", join(dir, "out"), ...extra], { encoding: "utf8", env });
@@ -128,7 +129,7 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.stdout.includes("PRIVATE KEY") || first.stderr.includes("PRIVATE KEY"), false);
   const bundle = readBundle(readFileSync(join(dir, "out", "intel-latest.tar.gz")), [{ id: keyId(pub), publicKey: pub }]);
-  assert.equal(bundle.manifest.files.length, 10);
+  assert.equal(bundle.manifest.files.length, 11);
   assert.equal(threatOf(bundle).kev.size, 1);
   const again = job("--previous", join(dir, "out", "latest.json"));
   assert.match(again.stdout, /^unchanged$/m, again.stderr);

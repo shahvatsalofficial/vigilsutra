@@ -7,7 +7,8 @@
 // With --check --previous latest.json --sources-tag <tag> it only prints "current" or "stale": whether the published
 // bundle was built from sources with the same change tags and is still young enough, so nothing need be downloaded.
 //
-// <folder> holds <ecosystem>.zip (OSV) for each ecosystem below, kev.json (CISA) and epss.csv.gz (FIRST).
+// <folder> holds <ecosystem>.zip (OSV) for each ecosystem below, kev.json (CISA), epss.csv.gz (FIRST) and
+// eol.json (endoflife.date).
 // Exit 0 with "unchanged" printed, and nothing written, when the data is the same as in --previous and that
 // bundle is younger than --max-age-hours, so the job does not publish identical files every hour.
 import { createHash } from "node:crypto";
@@ -18,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { packBundle } from "./intel-pack.mjs";
-import { isCurrent, parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
+import { isCurrent, parseEol, parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
 
 const OSV = ["npm", "PyPI", "Go", "crates.io", "Packagist", "RubyGems", "Maven", "NuGet"];
 
@@ -57,10 +58,14 @@ try {
   const kev = parseKev(readFileSync(source("kev.json"), "utf8"));
   const epss = parseEpss(gunzipSync(readFileSync(source("epss.csv.gz")), { maxOutputLength: 512 * 1024 * 1024 }).toString("utf8"));
 
+  const eol = parseEol(readFileSync(source("eol.json"), "utf8"));
+
   const files = new Map();
   for (const [eco, packages] of splitByEcosystem(db)) files.set(`advisories/${eco}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ generated: db.generated, packages })), { level: 9 }));
   files.set("kev.json", Buffer.from(JSON.stringify(kev)));
   files.set("epss.json.gz", gzipSync(Buffer.from(JSON.stringify(epss)), { level: 9 }));
+
+  files.set("eol.json.gz", gzipSync(Buffer.from(JSON.stringify(eol)), { level: 9 }));
 
   // A hash of the data alone, so a new timestamp does not count as a change.
   const dataSha256 = createHash("sha256");
@@ -82,7 +87,8 @@ try {
     sources: [
       { name: "OSV (Open Source Vulnerabilities)", version: db.generated, license: "CC-BY-4.0 (per record; GitHub Advisory Database CC-BY-4.0)", attribution: "https://osv.dev" },
       { name: "CISA Known Exploited Vulnerabilities Catalog", version: kev.date, license: "US government work, public domain", attribution: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" },
-      { name: "FIRST EPSS", version: epss.date, license: "free to use with attribution", attribution: "https://www.first.org/epss" }
+      { name: "FIRST EPSS", version: epss.date, license: "free to use with attribution", attribution: "https://www.first.org/epss" },
+      { name: "endoflife.date", version: eol.date, license: "MIT", attribution: "https://endoflife.date" }
     ]
   });
   const out = one("out-dir");
@@ -90,7 +96,7 @@ try {
   writeFileSync(join(out, "intel-latest.tar.gz"), bundle);
   const sha256 = createHash("sha256").update(bundle).digest("hex");
   writeFileSync(join(out, "intel-latest.tar.gz.sha256"), `${sha256}  intel-latest.tar.gz\n`);
-  writeFileSync(join(out, "latest.json"), JSON.stringify({ generatedAt, sourcesTag: one("sources-tag") || undefined, dataSha256: dataHash, sha256, bytes: bundle.length, advisoryDate: db.generated, kevDate: kev.date, epssDate: epss.date, files: files.size }, null, 2) + "\n");
+  writeFileSync(join(out, "latest.json"), JSON.stringify({ generatedAt, sourcesTag: one("sources-tag") || undefined, dataSha256: dataHash, sha256, bytes: bundle.length, advisoryDate: db.generated, kevDate: kev.date, epssDate: epss.date, eolDate: eol.date, files: files.size }, null, 2) + "\n");
   console.log(`published ${files.size} files, ${(bundle.length / 1048576).toFixed(1)} MB, dated ${generatedAt}`);
 } finally {
   rmSync(work, { recursive: true, force: true });

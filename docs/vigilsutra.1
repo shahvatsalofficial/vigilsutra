@@ -67,6 +67,13 @@ Commands:
       \-\-archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       \-\-format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
+  stack [path]            What the project runs on: runtimes, images, services, actions, frameworks, packages
+      \-\-format <f>        table (default), json or cyclonedx; \-\-out <file> writes it to a file
+  eol [path]              Which of those are past or near end of life (needs an intel bundle with eol.json)
+      \-\-format <f>        table (default) or json
+      \-\-warn\-days <n>     Warn when support ends within n days (default 90)
+      \-\-fail\-on\-eol       Exit 1 if something is past end of life; exit 3 without lifecycle data
+      \-\-ics <file>        Write the end dates as a calendar file
   intel status            Date, age, key and sources of the installed intel bundle
   intel import <bundle>   Check a signed bundle you obtained yourself and install it
       \-\-allow\-older       Replace the installed bundle with an older one

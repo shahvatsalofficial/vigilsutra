@@ -144,6 +144,8 @@ It never rewrites secrets, and never changes a hash algorithm: protocols such as
 
 The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers all of these. For machines with no network, `vigilsutra intel import <bundle>` installs a signed intel bundle (Ed25519, checked again on every audit); `--no-intel` ignores it and `--max-intel-age 72h` exits 3 on older data. See [using VigilSutra with no network](docs/air-gap.md).
 
+`vigilsutra stack` lists what a project runs on (runtimes, container images, database engines, actions, frameworks and packages) and writes CycloneDX. With a bundle that has lifecycle data, `vigilsutra eol . --fail-on-eol` reports what is past or near end of life, and `--ics` writes the dates to a calendar file. See [stack and end of life](docs/stack.md).
+
 ## Custom rules
 
 Keep project-specific patterns in YAML or JSON files and name a file, or a folder of files (a rule pack), with `--rules`. Rules are never read from the scanned project on their own, because a slow regular expression can stall a scan. In CI, take them from a trusted branch.

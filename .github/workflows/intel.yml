@@ -55,6 +55,7 @@ jobs:
           done
           echo "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000" >> "$list"
           echo "https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000" >> "$list"
+          echo "https://endoflife.date/api/v1/products/full eol.json 50000000" >> "$list"
           # One tag over every source's ETag. A source without one leaves the tag empty, so everything is downloaded.
           tags=""
           while read -r url name size; do
@@ -100,7 +101,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view intel-latest >/dev/null 2>&1 || gh release create intel-latest --title "Intel bundle (rolling)" --notes "Signed intel bundle, rebuilt every hour from OSV, CISA KEV and FIRST EPSS. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/air-gap.md." --latest=false
+          gh release view intel-latest >/dev/null 2>&1 || gh release create intel-latest --title "Intel bundle (rolling)" --notes "Signed intel bundle, rebuilt every hour from OSV, CISA KEV, FIRST EPSS and endoflife.date. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/air-gap.md." --latest=false
           gh release upload intel-latest intel-out/intel-latest.tar.gz intel-out/intel-latest.tar.gz.sha256 --clobber
       - name: Publish the data branch
         if: steps.build.outputs.changed == 'true'

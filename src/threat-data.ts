@@ -13,7 +13,7 @@ export interface ThreatData {
 const MAX = 256 * 1024 * 1024;
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 
-function json(bundle: Bundle, name: string): Record<string, unknown> | undefined {
+export function json(bundle: Bundle, name: string): Record<string, unknown> | undefined {
   const raw = bundle.files.get(name) ?? bundle.files.get(`${name}.gz`);
   if (!raw) return undefined;
   const text = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw, { maxOutputLength: MAX }) : raw;

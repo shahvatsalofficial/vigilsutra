@@ -8,7 +8,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { packBundle } from "../scripts/intel-pack.mjs";
 import { isCurrent, parseEpss, parseKev, splitByEcosystem } from "../scripts/intel-sources.mjs";
-import { readBundle, keyId } from "../dist/intel.js";
+import { readBundle, keyId, advisoriesOf } from "../dist/intel.js";
 import { threatOf, threatFor } from "../dist/threat-data.js";
 import { threatGate } from "../dist/engine.js";
 
@@ -131,6 +131,10 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
   const bundle = readBundle(readFileSync(join(dir, "out", "intel-latest.tar.gz")), [{ id: keyId(pub), publicKey: pub }]);
   assert.equal(bundle.manifest.files.length, 11);
   assert.equal(threatOf(bundle).kev.size, 1);
+  // The whole path: an OSV record under a GHSA id must reach the known-exploited list through its CVE alias.
+  const advisory = advisoriesOf(bundle).get("npm\0demo");
+  assert.deepEqual(advisory[0].aliases, ["CVE-2030-0001"]);
+  assert.deepEqual(threatFor(advisory, threatOf(bundle)), { exploited: true, epss: 0.5 });
   const again = job("--previous", join(dir, "out", "latest.json"));
   assert.match(again.stdout, /^unchanged$/m, again.stderr);
   const latest = join(dir, "out", "latest.json");

@@ -50,7 +50,7 @@ function ingest(doc) {
     const key = `${eco}\0${name.toLowerCase()}`;
     const list = packages.get(key) ?? [];
     const severity = severityOf(doc, aff);
-    const cves = [...new Set([doc.id, ...(Array.isArray(doc.aliases) ? doc.aliases : [])].filter((a) => /^CVE-d{4}-d{4,}$/.test(String(a))))].sort();
+    const cves = [...new Set([doc.id, ...(Array.isArray(doc.aliases) ? doc.aliases : [])].filter((a) => /^CVE-\d{4}-\d{4,}$/.test(String(a))))].sort();
     for (const range of rangesOf(aff)) {
       const row = { id: doc.id, introduced: range.introduced, severity };
       if (range.fixed) row.fixed = range.fixed;

@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- New `vigilsutra stack`: an inventory of runtimes, container images, database engines, Terraform providers, Helm dependencies, GitHub Actions, frameworks and packages, with purl and, for known products, CPE. See `docs/stack.md`.
+- New `vigilsutra eol`: end-of-life and support-ending report from the endoflife.date data in an intel bundle, with `--fail-on-eol`, `--warn-days` and `--ics`. The intel job now includes `eol.json.gz`.
 - Known-exploited (CISA KEV) and exploit-probability (FIRST EPSS) data from an intel bundle: dependency findings show `exploited` and `epss`, and `--fail-on-kev` and `--min-epss` gate on them. Both exit 3 when no such data is in use, so a gate never passes by accident.
-- The `intel` workflow builds a signed bundle every hour from OSV, CISA KEV and FIRST EPSS and publishes it as the `intel-latest` release asset and the `intel-data` branch. The scanner never downloads it. See `docs/intel-pipeline.md`.
+- The `intel` workflow builds a signed bundle every hour from OSV, CISA KEV, FIRST EPSS and endoflife.date and publishes it as the `intel-latest` release asset and the `intel-data` branch. The scanner never downloads it. See `docs/intel-pipeline.md`.
 - `scripts/build-advisories.mjs` records CVE aliases and takes `--out`. The release workflow ignores the `intel-latest` release.
 
 ## 0.14.0 - 2026-12-02

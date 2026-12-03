@@ -30,6 +30,24 @@ export function parseEpss(text) {
   return { date, scores };
 }
 
+/** endoflife.date's full product list (API v1) as `{date, sourceSchema, products}`. */
+export function parseEol(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data.result)) throw new Error("the end-of-life file has no product list");
+  const day = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined);
+  const products = {};
+  for (const p of data.result) {
+    if (typeof p?.name !== "string" || !/^[a-z0-9][a-z0-9.+-]*$/.test(p.name) || !Array.isArray(p.releases)) continue;
+    const releases = p.releases.flatMap((r) =>
+      typeof r?.name === "string" ? [{ name: r.name, codename: typeof r.codename === "string" ? r.codename : undefined, eol: day(r.eolFrom) ?? (r.isEol === true ? true : undefined), eoas: day(r.eoasFrom), latest: typeof r.latest?.name === "string" ? r.latest.name : undefined }] : []
+    );
+    if (releases.length) products[p.name] = { label: typeof p.label === "string" ? p.label : p.name, releases };
+  }
+  if (!Object.keys(products).length) throw new Error("the end-of-life file lists no product");
+  // The API is still marked beta, so the schema version it sent is kept.
+  return { date: day(data.generated_at), sourceSchema: String(data.schema_version ?? ""), products };
+}
+
 /** Splits one advisory table (key `ecosystem\0name`) into one table per ecosystem. */
 export function splitByEcosystem(db) {
   const shards = new Map();

@@ -20,7 +20,7 @@ Reports hold file paths and redacted excerpts. Secret values are not written. Tr
 
 ## The hourly intel job
 
-The maintainers' GitHub Actions job downloads public data (OSV, CISA KEV, FIRST EPSS) and publishes a bundle. That job is not part of the package. The scanner never contacts the bundle host; you download the file yourself. See docs/intel-pipeline.md.
+The maintainers' GitHub Actions job downloads public data (OSV, CISA KEV, FIRST EPSS, endoflife.date) and publishes a bundle. That job is not part of the package. The scanner never contacts the bundle host; you download the file yourself. See docs/intel-pipeline.md.
 
 ## What it sends
 

@@ -19,6 +19,9 @@ import { verifyFile } from "./verify-file.js";
 import { refuseLinks } from "./safe-path.js";
 import { deltaText, diffReports, loadReport, prComment, reportUrl } from "./delta.js";
 import { triage } from "./triage.js";
+import { stamp } from "./clock.js";
+import { readStack, stackComponents, type Stack } from "./stack.js";
+import { assess, eolCalendar, eolOf, type EolResult } from "./eol.js";
 import { describe, exportBundle, importBundle, installedFile, intelDir, loadInstalled, parseAge, readBundle, trustKey, trustedKeys } from "./intel.js";
 import { readRegular } from "./read-regular.js";
 import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
@@ -91,6 +94,13 @@ Commands:
       --archive <file>    Check a built package instead: wheel, sdist, npm tarball, zip or tar
       --format json       Machine readable result
   waivers [path]          List waivers with owner, reason and days left
+  stack [path]            What the project runs on: runtimes, images, services, actions, frameworks, packages
+      --format <f>        table (default), json or cyclonedx; --out <file> writes it to a file
+  eol [path]              Which of those are past or near end of life (needs an intel bundle with eol.json)
+      --format <f>        table (default) or json
+      --warn-days <n>     Warn when support ends within n days (default 90)
+      --fail-on-eol       Exit 1 if something is past end of life; exit 3 without lifecycle data
+      --ics <file>        Write the end dates as a calendar file
   intel status            Date, age, key and sources of the installed intel bundle
   intel import <bundle>   Check a signed bundle you obtained yourself and install it
       --allow-older       Replace the installed bundle with an older one
@@ -118,11 +128,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-eol", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -202,6 +212,8 @@ const EXAMPLES: Record<string, string[]> = {
   verify: ["vigilsutra verify . --previous vigilsutra-report/results.json"],
   diff: ["vigilsutra diff base/results.json head/results.json --fail-on high", "vigilsutra diff base.json head.json --format pr-comment --out comment.md"],
   triage: ["vigilsutra triage . --owner ada"],
+  stack: ["vigilsutra stack .", "vigilsutra stack . --format cyclonedx --out stack.cdx.json"],
+  eol: ["vigilsutra eol . --warn-days 180 --fail-on-eol", "vigilsutra eol . --ics eol.ics"],
   intel: ["vigilsutra intel status", "vigilsutra intel import intel-2026-12-01.tar.gz", "vigilsutra audit . --max-intel-age 72h"],
   rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
   explain: ["vigilsutra explain VS-SECRET-001"],
@@ -213,6 +225,26 @@ const EXAMPLES: Record<string, string[]> = {
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
 };
+
+/** Text taken from scanned files must not drive the terminal. */
+const plain = (s: string): string => s.replace(/[\x00-\x1f\x7f-\x9f]/g, "?");
+
+function stackTable(stack: Stack): string {
+  const rows = stack.items.map((i) => plain(`${i.kind.padEnd(10)}${i.name} ${i.version}  ${i.file}${i.line ? `:${i.line}` : ""}`));
+  const unknown = stack.notIdentified.map((u) => plain(`  ${u.file}:${u.line}  ${u.text} (${u.why})`));
+  return [...(rows.length ? rows : ["Nothing identified."]), `${stack.packages.length} package(s) from dependency files; list them with: vigilsutra stack --format json`, ...(unknown.length ? ["Not identified:", ...unknown] : []), ""].join("\n");
+}
+
+function eolTable(results: EolResult[], date?: string): string {
+  const rank = { eol: 0, ending: 1, supported: 2, unknown: 3 };
+  const label = { eol: "END OF LIFE", ending: "ENDING", supported: "supported", unknown: "unknown" };
+  const rows = [...results].sort((a, b) => rank[a.state] - rank[b.state]).map((r) => {
+    const when = r.eolFrom ? (r.state === "eol" ? ` since ${r.eolFrom}` : ` until ${r.eolFrom} (${r.daysLeft} days)`) : "";
+    const more = [r.securityOnly ? "security fixes only" : "", r.latest ? `latest in cycle ${r.latest}` : "", r.why ?? ""].filter(Boolean).join("; ");
+    return plain(`${label[r.state].padEnd(12)}${r.item.name} ${r.item.version}${when}${more ? `; ${more}` : ""}  ${r.item.file}`);
+  });
+  return [...(rows.length ? rows : ["Nothing identified."]), `Lifecycle data: endoflife.date${date ? `, ${date}` : ""}.`, ""].join("\n");
+}
 
 /** The part of the help text about one command, with examples. */
 function commandHelp(command: string): string {
@@ -482,6 +514,39 @@ function main(): void {
         writeOut(out, text);
         process.stderr.write(`SBOM written to ${out}\n`);
       } else process.stdout.write(text);
+      return;
+    }
+    case "stack": {
+      const root = checkRoot(pos[0] ?? ".");
+      const format = String(flags.get("format") ?? "table");
+      if (!["table", "json", "cyclonedx"].includes(format)) fail("stack --format takes table, json or cyclonedx");
+      const stack = readStack(root);
+      const text = format === "cyclonedx" ? cycloneDx(stackComponents(stack), VERSION, projectIdentity(root)) : format === "json" ? JSON.stringify(stack, null, 2) + "\n" : stackTable(stack);
+      const out = flags.get("out");
+      if (typeof out === "string") {
+        writeOut(out, text);
+        process.stderr.write(`Inventory written to ${out}\n`);
+      } else process.stdout.write(text);
+      return;
+    }
+    case "eol": {
+      const root = checkRoot(pos[0] ?? ".");
+      const format = String(flags.get("format") ?? "table");
+      if (format !== "table" && format !== "json") fail("eol --format takes table or json");
+      const days = String(flags.get("warn-days") ?? "90");
+      if (!/^\d{1,4}$/.test(days)) fail("--warn-days takes a whole number of days");
+      const installed = flags.has("no-intel") ? null : loadInstalled(trustedKeys());
+      if (installed && !installed.bundle) process.stderr.write(`vigilsutra: ${installed.problem}\n`);
+      const data = installed?.bundle ? eolOf(installed.bundle) : undefined;
+      if (!data) fail("no end-of-life data: import an intel bundle that has eol.json (vigilsutra intel import). Nothing was judged.", 3);
+      const results = assess(readStack(root).items, data, stamp(), Number(days));
+      process.stdout.write(format === "json" ? JSON.stringify({ dataDate: data.date, warnDays: Number(days), results }, null, 2) + "\n" : eolTable(results, data.date));
+      const ics = flags.get("ics");
+      if (typeof ics === "string") {
+        writeOut(ics, eolCalendar(results, stamp()));
+        process.stderr.write(`Calendar written to ${ics}\n`);
+      }
+      if (flags.has("fail-on-eol") && results.some((r) => r.state === "eol")) process.exitCode = 1;
       return;
     }
     case "fix": {

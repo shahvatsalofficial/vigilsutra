@@ -44,26 +44,51 @@ jobs:
           gh api "repos/${GITHUB_REPOSITORY}/contents/latest.json?ref=intel-data" --jq .content 2>/dev/null | base64 -d > previous/latest.json || rm -f previous/latest.json
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Download the public data
+      - name: Ask the sources whether anything changed
+        id: sources
         if: steps.key.outputs.ready == 'true'
         run: |
-          mkdir -p "$RUNNER_TEMP/intel-src"
-          get() { curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors --max-time 600 --max-filesize "$3" --output "$RUNNER_TEMP/intel-src/$2" "$1"; }
+          list="$RUNNER_TEMP/sources.txt"
+          : > "$list"
           for eco in npm PyPI Go crates.io Packagist RubyGems Maven NuGet; do
-            get "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip" "$eco.zip" 1500000000
+            echo "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip $eco.zip 1500000000" >> "$list"
           done
-          get https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000
-          get https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000
+          echo "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000" >> "$list"
+          echo "https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000" >> "$list"
+          # One tag over every source's ETag. A source without one leaves the tag empty, so everything is downloaded.
+          tags=""
+          while read -r url name size; do
+            etag=$(curl --fail --silent --show-error --head --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 60 "$url" | tr -d '\r' | grep -i '^etag:' | tail -n 1 || true)
+            if [ -z "$etag" ]; then echo "no change tag for $name"; tags=""; break; fi
+            tags="$tags$name $etag;"
+          done < "$list"
+          tag=""
+          [ -n "$tags" ] && tag=$(printf '%s' "$tags" | sha256sum | cut -d' ' -f1)
+          state=stale
+          if [ -s previous/latest.json ] && [ -n "$tag" ]; then
+            state=$(node scripts/make-latest-intel.mjs --check --previous previous/latest.json --sources-tag "$tag")
+          fi
+          echo "sources: $state"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - name: Download the public data
+        if: steps.sources.outputs.state == 'stale'
+        run: |
+          mkdir -p "$RUNNER_TEMP/intel-src"
+          while read -r url name size; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors --max-time 600 --max-filesize "$size" --output "$RUNNER_TEMP/intel-src/$name" "$url"
+          done < "$RUNNER_TEMP/sources.txt"
           ls -l "$RUNNER_TEMP/intel-src"
       - name: Build the bundle
         id: build
-        if: steps.key.outputs.ready == 'true'
+        if: steps.sources.outputs.state == 'stale'
         env:
+          SOURCES_TAG: ${{ steps.sources.outputs.tag }}
           INTEL_SIGNING_KEY: ${{ secrets.INTEL_SIGNING_KEY }}
         run: |
           PREV=""
           [ -s previous/latest.json ] && PREV="--previous previous/latest.json"
-          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out $PREV | tee build.log
+          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out --sources-tag "$SOURCES_TAG" $PREV | tee build.log
           if grep -q '^unchanged$' build.log; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - name: Check the bundle with the scanner before publishing
         if: steps.build.outputs.changed == 'true'

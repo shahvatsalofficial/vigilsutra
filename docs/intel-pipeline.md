@@ -22,7 +22,8 @@ The data is only matched by package name and version range. It is a snapshot mad
 ## Publishing rules
 
 - Runs hourly at minute 17, and by hand. Only on the real repository, never on a fork.
-- Publishes when the data changed, or when the last bundle is older than 12 hours, so the date keeps moving.
+- Before downloading, the job asks each source for its change tag (`ETag`). When every tag is the same as for the published bundle, and that bundle is under 12 hours old, the run stops there.
+- Publishes when the data or a source tag changed, or when the last bundle is older than 12 hours, so the date keeps moving.
 - Signs with the private key held in the `INTEL_SIGNING_KEY` secret of the `intel-signing` environment. Before publishing, the job runs `intel verify` on the file it made with the shipped key.
 - The `intel-latest` release is excluded from the npm publish workflow, and the `intel-data` branch is one force-pushed commit, so history does not grow.
 

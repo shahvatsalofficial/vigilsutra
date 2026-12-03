@@ -1,9 +1,10 @@
-// Run by the scheduled "intel" workflow, never by the scanner. Downloads public vulnerability data, builds one
-// signed intel bundle and writes it with a small latest.json. The signing key comes from the INTEL_SIGNING_KEY
-// environment variable and is never printed.
+// Run by the scheduled "intel" workflow, never by the scanner. Reads public vulnerability data that the workflow
+// already downloaded, builds one signed intel bundle and writes it with a small latest.json. No network here.
+// The signing key comes from the INTEL_SIGNING_KEY environment variable and is never printed.
 //
-//   node scripts/fetch-intel.mjs --out-dir intel-out [--previous latest.json] [--max-age-hours 12]
+//   node scripts/make-latest-intel.mjs --source-dir <folder> --out-dir intel-out [--previous latest.json] [--max-age-hours 12]
 //
+// <folder> holds <ecosystem>.zip (OSV) for each ecosystem below, kev.json (CISA) and epss.csv.gz (FIRST).
 // Exit 0 with "unchanged" printed, and nothing written, when the data is the same as in --previous and that
 // bundle is younger than --max-age-hours, so the job does not publish identical files every hour.
 import { createHash } from "node:crypto";
@@ -11,52 +12,35 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { packBundle } from "./intel-pack.mjs";
 import { parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
 
 const OSV = ["npm", "PyPI", "Go", "crates.io", "Packagist", "RubyGems", "Maven", "NuGet"];
-const KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
-const EPSS_URL = "https://epss.cyentia.com/epss_scores-current.csv.gz";
 
 const args = process.argv.slice(2);
-const one = (name) => args[args.indexOf(`--${name}`) + 1];
+const one = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
 const has = (name) => args.includes(`--${name}`);
 const fail = (why) => {
-  console.error(`fetch-intel: ${why}`);
+  console.error(`make-latest-intel: ${why}`);
   process.exit(1);
 };
-if (!has("out-dir")) fail("usage: node scripts/fetch-intel.mjs --out-dir <folder> [--previous latest.json] [--max-age-hours 12]");
+if (!has("out-dir") || !has("source-dir")) fail("usage: node scripts/make-latest-intel.mjs --source-dir <folder> --out-dir <folder> [--previous latest.json] [--max-age-hours 12]");
 const key = process.env.INTEL_SIGNING_KEY;
 if (!key || !key.includes("PRIVATE KEY")) fail("INTEL_SIGNING_KEY is not set");
 
-async function download(url, what) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(url, { headers: { "user-agent": "vigilsutra-intel-job" }, signal: AbortSignal.timeout(10 * 60 * 1000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return Buffer.from(await res.arrayBuffer());
-    } catch (e) {
-      if (attempt >= 3) fail(`${what}: ${e.message}`);
-      await new Promise((r) => setTimeout(r, attempt * 10000));
-    }
-  }
-}
+const source = (name) => join(one("source-dir"), name);
 
 const work = mkdtempSync(join(tmpdir(), "vs-intel-"));
 try {
-  const zips = [];
-  for (const eco of OSV) {
-    const file = join(work, `${eco}.zip`);
-    writeFileSync(file, await download(`https://osv-vulnerabilities.storage.googleapis.com/${eco}/all.zip`, `OSV ${eco}`));
-    zips.push(file);
-  }
+  const zips = OSV.map((eco) => source(`${eco}.zip`));
   const advisoryFile = join(work, "advisories.json");
-  execFileSync(process.execPath, ["scripts/build-advisories.mjs", "--out", advisoryFile, ...zips], { stdio: ["ignore", "ignore", "inherit"], maxBuffer: 1 << 26 });
+  execFileSync(process.execPath, [fileURLToPath(new URL("./build-advisories.mjs", import.meta.url)), "--out", advisoryFile, ...zips], { stdio: ["ignore", "ignore", "inherit"], maxBuffer: 1 << 26 });
   const db = JSON.parse(readFileSync(advisoryFile, "utf8"));
 
-  const kev = parseKev((await download(KEV_URL, "CISA KEV")).toString("utf8"));
-  const epss = parseEpss(gunzipSync(await download(EPSS_URL, "EPSS")).toString("utf8"));
+  const kev = parseKev(readFileSync(source("kev.json"), "utf8"));
+  const epss = parseEpss(gunzipSync(readFileSync(source("epss.csv.gz")), { maxOutputLength: 512 * 1024 * 1024 }).toString("utf8"));
 
   const files = new Map();
   for (const [eco, packages] of splitByEcosystem(db)) files.set(`advisories/${eco}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ generated: db.generated, packages })), { level: 9 }));

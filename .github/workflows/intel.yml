@@ -44,6 +44,16 @@ jobs:
           gh api "repos/${GITHUB_REPOSITORY}/contents/latest.json?ref=intel-data" --jq .content 2>/dev/null | base64 -d > previous/latest.json || rm -f previous/latest.json
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Download the public data
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/intel-src"
+          get() { curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors --max-time 600 --max-filesize "$3" --output "$RUNNER_TEMP/intel-src/$2" "$1"; }
+          for eco in npm PyPI Go crates.io Packagist RubyGems Maven NuGet; do
+            get "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip" "$eco.zip" 1500000000
+          done
+          get https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000
+          get https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000
       - name: Build the bundle
         id: build
         if: steps.key.outputs.ready == 'true'
@@ -52,7 +62,7 @@ jobs:
         run: |
           PREV=""
           [ -s previous/latest.json ] && PREV="--previous previous/latest.json"
-          node scripts/fetch-intel.mjs --out-dir intel-out $PREV | tee build.log
+          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out $PREV | tee build.log
           if grep -q '^unchanged$' build.log; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - name: Check the bundle with the scanner before publishing
         if: steps.build.outputs.changed == 'true'

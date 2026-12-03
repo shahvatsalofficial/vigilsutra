@@ -1,5 +1,5 @@
 // Turns the public files that the scheduled intel job downloads into the compact files an intel bundle holds.
-// No network here: the downloads happen in scripts/fetch-intel.mjs, so these can be tested with small fixtures.
+// No network here: the workflow downloads them and scripts/make-latest-intel.mjs reads them, so these can be tested with small fixtures.
 
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 

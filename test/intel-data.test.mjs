@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -91,4 +91,47 @@ test("audit marks exploited packages and --fail-on-kev and --min-epss gate on th
   assert.equal(audit("--min-epss", "0.5").status, 0);
   assert.equal(audit("--min-epss", "2").status, 2);
   assert.equal(audit("--no-intel", "--fail-on-kev").status, 3);
+});
+
+/** A zip holding one stored (uncompressed) entry, enough for the advisory builder. */
+function zipOf(name, text) {
+  const data = Buffer.from(text);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(46 + name.length, 12);
+  end.writeUInt32LE(30 + name.length + data.length, 16);
+  return Buffer.concat([local, Buffer.from(name), data, central, Buffer.from(name), end]);
+}
+
+test("the scheduled job's script builds a bundle the scanner accepts, and skips unchanged data", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const pub = publicKey.export({ type: "spki", format: "pem" });
+  const dir = mkdtempSync(join(tmpdir(), "vs-intel-job-"));
+  const src = join(dir, "src");
+  mkdirSync(src);
+  for (const eco of ["npm", "PyPI", "Go", "crates.io", "Packagist", "RubyGems", "Maven", "NuGet"]) {
+    writeFileSync(join(src, `${eco}.zip`), zipOf("a.json", JSON.stringify({ id: `GHSA-${eco}`, aliases: ["CVE-2030-0001"], affected: [{ package: { ecosystem: eco, name: "demo" }, ranges: [{ type: "ECOSYSTEM", events: [{ introduced: "0" }] }] }] })));
+  }
+  writeFileSync(join(src, "kev.json"), JSON.stringify({ dateReleased: "2026-12-01", vulnerabilities: [{ cveID: "CVE-2030-0001" }] }));
+  writeFileSync(join(src, "epss.csv.gz"), gzipSync("#score_date:2026-12-01\ncve,epss,percentile\nCVE-2030-0001,0.5,0.9\n"));
+  const env = { ...process.env, INTEL_SIGNING_KEY: privateKey.export({ type: "pkcs8", format: "pem" }) };
+  const job = (...extra) => spawnSync(process.execPath, [resolve("scripts/make-latest-intel.mjs"), "--source-dir", src, "--out-dir", join(dir, "out"), ...extra], { encoding: "utf8", env });
+  const first = job();
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout.includes("PRIVATE KEY") || first.stderr.includes("PRIVATE KEY"), false);
+  const bundle = readBundle(readFileSync(join(dir, "out", "intel-latest.tar.gz")), [{ id: keyId(pub), publicKey: pub }]);
+  assert.equal(bundle.manifest.files.length, 10);
+  assert.equal(threatOf(bundle).kev.size, 1);
+  const again = job("--previous", join(dir, "out", "latest.json"));
+  assert.match(again.stdout, /^unchanged$/m, again.stderr);
+  writeFileSync(join(src, "kev.json"), "{}");
+  assert.equal(job().status, 1);
 });

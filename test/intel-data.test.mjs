@@ -135,3 +135,11 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
   writeFileSync(join(src, "kev.json"), "{}");
   assert.equal(job().status, 1);
 });
+
+test("splitting a table the size of the real one stays fast", () => {
+  const packages = Object.fromEntries(Array.from({ length: 260000 }, (_, i) => [`${i % 2 ? "npm" : "pypi"}\0p${i}`, []]));
+  const started = Date.now();
+  const shards = splitByEcosystem({ packages });
+  assert.equal(Object.keys(shards.get("npm")).length, 130000);
+  assert.ok(Date.now() - started < 30000, "linear, not quadratic");
+});

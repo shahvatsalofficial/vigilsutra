@@ -54,6 +54,7 @@ jobs:
           done
           get https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000
           get https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000
+          ls -l "$RUNNER_TEMP/intel-src"
       - name: Build the bundle
         id: build
         if: steps.key.outputs.ready == 'true'

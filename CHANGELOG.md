@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 - 2026-12-04
 
 ### Read before upgrading
 
+- No rule was added or removed: rules version stays `1.17.0`, 109 rules.
+- New commands `stack`, `eol` and `intel campaigns`, and gates `--fail-on-kev`, `--min-epss`, `--fail-on-eol`. Nothing is downloaded; the scanner stays offline.
 - Packages reported as malicious (OpenSSF `MAL-` records) are now `critical`. Earlier releases rated them `medium`, so `--fail-on high` passed a known malicious package. They also fail with `--ignore-dev`. Expect new gate failures if a lockfile holds one.
 
 ### Changes

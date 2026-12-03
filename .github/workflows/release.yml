@@ -10,6 +10,8 @@ permissions:
   contents: read
 jobs:
   publish:
+    # The rolling intel-latest release carries data, not code: it must never publish to npm.
+    if: startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     environment: npm
     permissions:

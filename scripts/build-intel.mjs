@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { packBundle } from "./intel-pack.mjs";
+import { splitByEcosystem } from "./intel-sources.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []));
@@ -28,13 +29,7 @@ if (advisories) {
   let raw = readFileSync(advisories);
   if (raw[0] === 0x1f && raw[1] === 0x8b) raw = gunzipSync(raw);
   const db = JSON.parse(raw.toString("utf8"));
-  const shards = new Map();
-  for (const [key, list] of Object.entries(db.packages ?? {})) {
-    const ecosystem = key.split("\0")[0];
-    if (!/^[a-z0-9.-]+$/.test(ecosystem)) fail(`unexpected ecosystem name: ${ecosystem}`);
-    shards.set(ecosystem, { ...(shards.get(ecosystem) ?? {}), [key]: list });
-  }
-  for (const [ecosystem, packages] of shards) files.set(`advisories/${ecosystem}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ generated: db.generated, packages })), { level: 9 }));
+  for (const [ecosystem, packages] of splitByEcosystem(db)) files.set(`advisories/${ecosystem}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ generated: db.generated, packages })), { level: 9 }));
 }
 for (const spec of flag("file")) {
   const at = spec.indexOf("=");

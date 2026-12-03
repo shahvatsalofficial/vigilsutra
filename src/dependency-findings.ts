@@ -1,5 +1,6 @@
 import { cmp, matchAdvisories, normalise, type AdvisoryDb, type AdvisoryMatch } from "./advisories.js";
 import type { Component } from "./components.js";
+import { threatFor, type ThreatData } from "./threat-data.js";
 import { SEVERITY_ORDER, type DependencyInfo, type Severity } from "./types.js";
 
 export interface PackageMatch {
@@ -44,7 +45,7 @@ function fixFor(c: Component, first: AdvisoryMatch[], db: AdvisoryDb): string | 
 }
 
 /** One entry per package version, with every advisory that covers it. */
-export function packageMatches(components: Component[], db: AdvisoryDb): PackageMatch[] {
+export function packageMatches(components: Component[], db: AdvisoryDb, threat?: ThreatData): PackageMatch[] {
   const chains = paths(components);
   return components.flatMap((component) => {
     const matches = matchAdvisories([component], db);
@@ -55,6 +56,7 @@ export function packageMatches(components: Component[], db: AdvisoryDb): Package
     // Development tools do not ship, so their findings rank one level lower.
     const severity = SEVERITY_ORDER[devOnly ? Math.max(Math.min(worst, 1), worst - 1) : worst];
     const fixedIn = fixFor(component, matches, db);
+    const risk = threat ? threatFor(matches.map((m) => m.advisory), threat) : undefined;
     const chain = chains.get(`${component.ecosystem}\0${component.name}@${component.version}`);
     return [
       {
@@ -66,6 +68,8 @@ export function packageMatches(components: Component[], db: AdvisoryDb): Package
           version: component.version,
           advisories: matches.map((m) => ({ id: m.advisory.id, severity: m.advisory.severity, ...(m.advisory.fixed ? { fixed: m.advisory.fixed } : {}) })),
           ids,
+          ...(risk?.exploited ? { exploited: true } : {}),
+          ...(risk?.epss !== undefined ? { epss: risk.epss } : {}),
           ...(fixedIn ? { fixedIn } : {}),
           ...(component.direct ? { direct: true } : {}),
           ...(devOnly ? { devOnly: true } : {}),
@@ -79,6 +83,6 @@ export function packageMatches(components: Component[], db: AdvisoryDb): Package
 export function packageNote({ info }: PackageMatch): string {
   const count = `${info.ids.length} recorded advisor${info.ids.length === 1 ? "y" : "ies"}.`;
   const fix = info.fixedIn ? `All are fixed in ${info.fixedIn}.` : "No single recorded version fixes all of them.";
-  const use = [info.devOnly ? "Development dependency only." : "", info.direct ? "Direct dependency." : "", info.introducedBy ? `Introduced by ${info.introducedBy.join(" > ")}.` : ""];
+  const use = [info.exploited ? "On the known-exploited list." : "", info.epss !== undefined ? `Exploit probability ${(info.epss * 100).toFixed(1)}%.` : "", info.devOnly ? "Development dependency only." : "", info.direct ? "Direct dependency." : "", info.introducedBy ? `Introduced by ${info.introducedBy.join(" > ")}.` : ""];
   return [count, fix, ...use].filter(Boolean).join(" ");
 }

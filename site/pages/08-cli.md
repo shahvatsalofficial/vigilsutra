@@ -40,6 +40,8 @@
 | `--staged` | Scan the git index (what the next commit records) |
 | `--local` | Also read untracked `.env` files, and mark findings that are not in the last commit. They still count for `--fail-on` |
 | `--no-advisories` / `--advisories <file>` | Skip or replace the advisory snapshot |
+| `--fail-on-kev` | Exit 1 when a dependency has an advisory on the known-exploited list. Needs an intel bundle with `kev.json`; exits 3 without one |
+| `--min-epss <0-1>` | Exit 1 when a dependency has an exploit-probability score at or above this. Needs `epss.json` in the bundle; exits 3 without one |
 | `--no-intel` | Ignore an installed intel bundle and use the shipped snapshot |
 | `--max-intel-age <n>` | Exit 3 when the advisory data is older than `n` hours, days or weeks (`72h`, `3d`, `2w`) |
 | `--no-color` | Plain output; `NO_COLOR` also works |

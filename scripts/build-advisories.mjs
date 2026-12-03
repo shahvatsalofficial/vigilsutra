@@ -6,9 +6,12 @@ import { fileURLToPath } from "node:url";
 const ECO = { npm: "npm", PyPI: "pypi", Go: "golang", "crates.io": "cargo", Packagist: "composer", RubyGems: "gem", Maven: "maven", NuGet: "nuget" };
 const SEV = { CRITICAL: "critical", HIGH: "high", MODERATE: "medium", MEDIUM: "medium", LOW: "low" };
 
-const files = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const outAt = argv.indexOf("--out");
+const outFile = outAt >= 0 ? argv.splice(outAt, 2)[1] : undefined;
+const files = argv;
 if (!files.length) {
-  process.stderr.write("usage: node scripts/build-advisories.mjs <osv.zip>...\n");
+  process.stderr.write("usage: node scripts/build-advisories.mjs [--out <file>] <osv.zip>...\n");
   process.exit(2);
 }
 
@@ -31,9 +34,9 @@ const out = {
 };
 const json = JSON.stringify(out);
 const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "advisories");
-mkdirSync(dir, { recursive: true });
-const dest = json.length > 4_000_000 ? join(dir, "db.json.gz") : join(dir, "db.json");
-writeFileSync(dest, json.length > 4_000_000 ? gzipSync(Buffer.from(json)) : json);
+if (!outFile) mkdirSync(dir, { recursive: true });
+const dest = outFile ?? (json.length > 4_000_000 ? join(dir, "db.json.gz") : join(dir, "db.json"));
+writeFileSync(dest, dest.endsWith(".gz") ? gzipSync(Buffer.from(json)) : json);
 process.stderr.write(`wrote ${dest} from ${docs} documents, ${packages.size} package names, ${json.length} json bytes\n`);
 
 function ingest(doc) {
@@ -47,10 +50,13 @@ function ingest(doc) {
     const key = `${eco}\0${name.toLowerCase()}`;
     const list = packages.get(key) ?? [];
     const severity = severityOf(doc, aff);
+    const cves = [...new Set([doc.id, ...(Array.isArray(doc.aliases) ? doc.aliases : [])].filter((a) => /^CVE-d{4}-d{4,}$/.test(String(a))))].sort();
     for (const range of rangesOf(aff)) {
       const row = { id: doc.id, introduced: range.introduced, severity };
       if (range.fixed) row.fixed = range.fixed;
       if (range.lastAffected) row.lastAffected = range.lastAffected;
+      // CVE names let known-exploited and score data from an intel bundle be matched.
+      if (cves.length) row.aliases = cves;
       const sig = `${row.id}|${row.introduced}|${row.fixed ?? ""}|${row.lastAffected ?? ""}`;
       if (!list.some((x) => `${x.id}|${x.introduced}|${x.fixed ?? ""}|${x.lastAffected ?? ""}` === sig)) list.push(row);
     }

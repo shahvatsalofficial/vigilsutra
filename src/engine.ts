@@ -10,6 +10,7 @@ import { createGitCache, gitTracks } from "./git-index.js";
 import { readComponents, unreadManifests } from "./components.js";
 import { openAdvisoryDb, snapshotInfo, defaultAdvisoryPath, loadAdvisoryDb } from "./advisories.js";
 import { advisoriesOf, describe, loadInstalled, trustedKeys } from "./intel.js";
+import { threatOf, type ThreatData } from "./threat-data.js";
 import { packageMatches, packageNote } from "./dependency-findings.js";
 import { propagateTaint } from "./taint.js";
 import { DEFAULT_POLICY, loadPolicy, makeIgnoreMatcher, SECRETS_ONLY, waiverCovers, type Policy } from "./policy.js";
@@ -295,6 +296,7 @@ export function audit(opts: AuditOptions): ScanResult {
   }
   propagateTaint(files);
   let intel: ScanResult["intel"];
+  let threat: ThreatData | undefined;
   let opened: { db: ReturnType<typeof loadAdvisoryDb> | null; note: string };
   if (opts.advisories === false) opened = { db: null, note: "Advisory matching was skipped (--no-advisories)." };
   else if (opts.advisoriesFile || opts.noIntel) opened = openAdvisoryDb(opts.advisoriesFile);
@@ -305,6 +307,9 @@ export function audit(opts: AuditOptions): ScanResult {
       const info = describe(installed.bundle);
       opened = { db, note: `Intel bundle dated ${info.generatedAt.slice(0, 10)}, ${info.ageDays} day(s) old, signed with key ${info.keyId}, ${db.size} package names. Match is name and version against recorded ranges.` };
       intel = { source: "bundle", generatedAt: info.generatedAt };
+      threat = threatOf(installed.bundle);
+      if (threat) intel = { ...intel, threat: true };
+      if (threat) extraNotes.push(`Known-exploited list ${threat.kevDate ?? "undated"} (${threat.kev.size} CVEs), exploit scores ${threat.epssDate ?? "undated"} (${threat.epss.size} CVEs), from the intel bundle.`);
     } else {
       opened = openAdvisoryDb();
       if (installed?.problem) extraNotes.push(installed.problem);
@@ -398,7 +403,7 @@ export function audit(opts: AuditOptions): ScanResult {
     const skipped = makeIgnoreMatcher(policy.ignore.slice(DEFAULT_POLICY.ignore.length));
     const unread = unreadManifests(root, skipped);
     if (unread.length) extraNotes.push(`Dependency files found but not read: ${unread.slice(0, 10).join(", ")}${unread.length > 10 ? ` and ${unread.length - 10} more` : ""}.`);
-    const matches = packageMatches(readComponents(root, skipped), opened.db);
+    const matches = packageMatches(readComponents(root, skipped), opened.db, threat);
     const shown = matches.slice(0, 500);
     if (matches.length > shown.length) extraNotes.push(`${matches.length - shown.length} package(s) with advisories were not listed (cap 500).`);
     for (const m of shown) {
@@ -557,6 +562,14 @@ export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false,
     return rule !== undefined && maturityOf(rule) === "beta";
   };
   return result.findings.some((f) => SEVERITY_ORDER.indexOf(f.severity) >= min && !(ignoreDev && f.dependency?.devOnly) && !(stableOnly && beta(f.ruleId)));
+}
+
+/** The known-exploited and exploit-score gates. `nodata` means the gate was asked for but no such data was used, so it cannot pass. */
+export function threatGate(result: ScanResult, kev: boolean, minEpss?: number): "pass" | "fail" | "nodata" {
+  if (!kev && minEpss === undefined) return "pass";
+  if (!result.intel?.threat) return "nodata";
+  const hit = result.findings.some((f) => (kev && f.dependency?.exploited) || (minEpss !== undefined && (f.dependency?.epss ?? 0) >= minEpss));
+  return hit ? "fail" : "pass";
 }
 
 export function hasFile(root: string, rel: string): boolean {

@@ -1,0 +1,91 @@
+name: intel
+# Builds a signed intel bundle from public data every hour and publishes it. The scanner never calls this;
+# people download intel-latest.tar.gz themselves and run `vigilsutra intel import`.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intel
+  cancel-in-progress: false
+jobs:
+  publish:
+    # Only on the real repository, never on a fork.
+    if: github.repository == 'shahvatsalofficial/vigilsutra'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: intel-signing
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Check the signing key is set
+        id: key
+        env:
+          INTEL_SIGNING_KEY: ${{ secrets.INTEL_SIGNING_KEY }}
+        run: |
+          if [ -z "$INTEL_SIGNING_KEY" ]; then
+            echo "INTEL_SIGNING_KEY is not set in the intel-signing environment; nothing was published."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Read the previous bundle description
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          mkdir -p previous
+          gh api "repos/${GITHUB_REPOSITORY}/contents/latest.json?ref=intel-data" --jq .content 2>/dev/null | base64 -d > previous/latest.json || rm -f previous/latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Download the public data
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/intel-src"
+          get() { curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors --max-time 600 --max-filesize "$3" --output "$RUNNER_TEMP/intel-src/$2" "$1"; }
+          for eco in npm PyPI Go crates.io Packagist RubyGems Maven NuGet; do
+            get "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip" "$eco.zip" 1500000000
+          done
+          get https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000
+          get https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000
+      - name: Build the bundle
+        id: build
+        if: steps.key.outputs.ready == 'true'
+        env:
+          INTEL_SIGNING_KEY: ${{ secrets.INTEL_SIGNING_KEY }}
+        run: |
+          PREV=""
+          [ -s previous/latest.json ] && PREV="--previous previous/latest.json"
+          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out $PREV | tee build.log
+          if grep -q '^unchanged$' build.log; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Check the bundle with the scanner before publishing
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          npm ci --ignore-scripts && npm run build
+          VIGILSUTRA_INTEL_DIR="$RUNNER_TEMP/intel" node dist/cli.js intel verify intel-out/intel-latest.tar.gz
+      - name: Publish the release asset
+        if: steps.build.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view intel-latest >/dev/null 2>&1 || gh release create intel-latest --title "Intel bundle (rolling)" --notes "Signed intel bundle, rebuilt every hour from OSV, CISA KEV and FIRST EPSS. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/air-gap.md." --latest=false
+          gh release upload intel-latest intel-out/intel-latest.tar.gz intel-out/intel-latest.tar.gz.sha256 --clobber
+      - name: Publish the data branch
+        if: steps.build.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # One commit with the newest files only, so the branch never grows.
+          cd intel-out
+          git init -q -b intel-data
+          git config user.name "vigilsutra intel job"
+          git config user.email "intel-job@users.noreply.github.com"
+          git add .
+          git commit -q -m "Intel bundle $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" intel-data

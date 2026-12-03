@@ -66,6 +66,10 @@ export interface DependencyInfo {
   name: string;
   version: string;
   advisories: { id: string; severity: Severity; fixed?: string }[];
+  /** Some advisory for this version is on the known-exploited list of the intel bundle in use. */
+  exploited?: boolean;
+  /** The highest exploit-probability score (0 to 1) among its advisories, from the intel bundle in use. */
+  epss?: number;
   ids: string[];
   /** The lowest recorded version that no advisory covers. */
   fixedIn?: string;
@@ -154,5 +158,10 @@ export interface ScanResult {
   /** Present when at least one waiver hid a finding. */
   waived?: AppliedWaiver[];
   /** Where the advisory data came from and when it was made. Absent when matching was skipped. */
-  intel?: { source: "bundle" | "snapshot"; generatedAt: string };
+  intel?: {
+    source: "bundle" | "snapshot";
+    generatedAt: string;
+    /** True when known-exploited or exploit-score data was loaded from the bundle. */
+    threat?: boolean;
+  };
 }

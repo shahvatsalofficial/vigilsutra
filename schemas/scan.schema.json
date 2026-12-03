@@ -20,7 +20,7 @@
       "type": "object",
       "description": "Where the advisory data came from and its date.",
       "required": ["source", "generatedAt"],
-      "properties": { "source": { "enum": ["bundle", "snapshot"] }, "generatedAt": { "type": "string" } }
+      "properties": { "source": { "enum": ["bundle", "snapshot"] }, "generatedAt": { "type": "string" }, "threat": { "type": "boolean" } }
     },
     "waived": {
       "type": "array",

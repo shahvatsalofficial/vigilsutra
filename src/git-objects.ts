@@ -50,7 +50,7 @@ export function locateGit(start: string): GitLocation | null {
       return { workTree: dir, gitDir: gitPath };
     }
     if (!st.isFile() || st.size > 4096 || st.size === 0) return null;
-    const text = readFileSync(gitPath, "utf8");
+    const text = readRegular(gitPath, 4096)?.toString("utf8") ?? "";
     const m = /^gitdir:[ \t]*([^\r\n]+)$/m.exec(text);
     if (!m) return null;
     const gitDir = resolve(dir, m[1].trim());
@@ -103,13 +103,7 @@ function packed(gitDir: string, ref: string): string | null {
 }
 
 function readText(p: string): string | null {
-  try {
-    const st = lstatSync(p);
-    if (!st.isFile() || st.isSymbolicLink() || st.size > 1024 * 1024) return null;
-    return readFileSync(p, "utf8");
-  } catch {
-    return null;
-  }
+  return readRegular(p, 1024 * 1024)?.toString("utf8") ?? null;
 }
 
 class Store {
@@ -526,14 +520,8 @@ export function stagedBlobs(scanRoot: string): { path: string; text: string }[] 
   const located = locateGit(scanRoot);
   if (!located) return null;
   const idx = join(located.gitDir, "index");
-  let buf: Buffer;
-  try {
-    const st = lstatSync(idx);
-    if (!st.isFile() || st.isSymbolicLink() || st.size > 32 * 1024 * 1024) return null;
-    buf = readFileSync(idx);
-  } catch {
-    return null;
-  }
+  const buf = readRegular(idx, 32 * 1024 * 1024);
+  if (!buf) return null;
   const entries = parseGitIndexEntries(buf);
   if (!entries) return null;
   const store = new Store(located.gitDir);

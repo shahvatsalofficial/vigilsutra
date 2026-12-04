@@ -70,7 +70,12 @@ const CHARTS = {
 
 /* ---------- markdown ---------- */
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/`/g, "").replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
+const stripTags = (s) => {
+  let before;
+  do { before = s; s = s.replace(/<[^<>]*>/g, ""); } while (s !== before);
+  return s;
+};
+const slug = (s) => stripTags(s.toLowerCase()).replace(/`/g, "").replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
 
 function inline(src) {
   const codes = [];
@@ -95,7 +100,7 @@ function termHtml(title, body) {
   const lines = body.split("\n").map((l) => {
     const e = esc(l);
     const sev = /^(CRITICAL|HIGH|MEDIUM|LOW|INFO)(\s+)(.*)$/.exec(l);
-    if (sev) return `<span class="c-${sev[1].toLowerCase()}">${esc(sev[1])}</span>${esc(sev[2])}${esc(sev[3])}`;
+    if (sev) return `<span class="c-${esc(sev[1].toLowerCase())}">${esc(sev[1])}</span>${esc(sev[2])}${esc(sev[3])}`;
     if (/^\$ /.test(l)) return `<span class="c-ok">$</span> <span class="c-cmd">${esc(l.slice(2))}</span>`;
     if (/^\s{4,}/.test(l) || /^(Summary|Limits|Scanned|Detected|Verify|Reports written|Baseline|Dry run)/.test(l)) return `<span class="c-dim">${e}</span>`;
     return e;
@@ -141,7 +146,7 @@ function render(md) {
     if (h) {
       const lvl = h[1].length, text = h[2], id = slug(text);
       if (lvl === 2 || lvl === 3) heads.push({ lvl, text: text.replace(/`/g, ""), id });
-      html.push(`<h${lvl} id="${id}">${inline(text)}${lvl === 2 || lvl === 3 ? `<a class="a" href="#${id}" aria-label="Link to this section">#</a>` : ""}</h${lvl}>`);
+      html.push(`<h${lvl} id="${esc(id)}">${inline(text)}${lvl === 2 || lvl === 3 ? `<a class="a" href="#${esc(id)}" aria-label="Link to this section">#</a>` : ""}</h${lvl}>`);
       i++;
       continue;
     }
@@ -153,7 +158,7 @@ function render(md) {
       continue;
     }
     if (line.startsWith("|") && /^\|?\s*:?-{2,}/.test(lines[i + 1] ?? "")) {
-      const split = (r) => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, "|"));
+      const split = (r) => r.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.replace(/\\([\\|])/g, "$1"));
       const head = split(line);
       i += 2;
       const rows = [];
@@ -230,7 +235,7 @@ const rulesMd = [
   "",
   "| ID | What it finds | Severity | Confidence | Status |",
   "|---|---|---|---|---|",
-  ...ALL_RULES.map((r) => `| \`${r.id}\` | ${r.title.replace(/\|/g, "\\|")} | ${r.severity} | ${r.confidence} | ${r.status} |`),
+  ...ALL_RULES.map((r) => `| \`${r.id}\` | ${r.title.replace(/[\\|]/g, "\\$&")} | ${r.severity} | ${r.confidence} | ${r.status} |`),
   "",
   "## Details",
   ""

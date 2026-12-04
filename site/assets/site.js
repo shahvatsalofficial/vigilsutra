@@ -43,7 +43,7 @@
     res.textContent = "";
     function row(href, title, desc) {
       var a = document.createElement("a"), s = document.createElement("small");
-      a.href = href; a.appendChild(document.createTextNode(title));
+      a.href = encodeURI(href); a.appendChild(document.createTextNode(title));
       s.textContent = desc; a.appendChild(s); res.appendChild(a);
     }
     if (hits.length) hits.forEach(function (x) { row(base + x.p.url, x.p.title, x.p.desc); });

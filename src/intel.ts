@@ -264,6 +264,8 @@ export interface Campaign {
   date?: string;
   reference?: string;
   packages: { ecosystem: string; name: string; versions: string[] }[];
+  /** File names the campaign drops into a package; compared only with `audit --installed`. */
+  files?: string[];
 }
 
 /** `campaigns.json`: package versions named in a known attack campaign. Entries without the needed parts are skipped. */
@@ -279,7 +281,7 @@ export function campaignsOf(bundle: Bundle): Campaign[] {
   if (!Array.isArray(list)) return [];
   return (list as Campaign[])
     .filter((c) => typeof c?.id === "string" && /^[\w.-]{1,64}$/.test(c.id) && typeof c.name === "string" && Array.isArray(c.packages))
-    .map((c) => ({ ...c, packages: c.packages.filter((p) => typeof p?.ecosystem === "string" && typeof p.name === "string" && Array.isArray(p.versions) && p.versions.every((v) => typeof v === "string" && /^v?\d/.test(v))) }));
+    .map((c) => ({ ...c, files: Array.isArray(c.files) ? c.files.filter((f) => typeof f === "string" && /^[\w.-]{1,128}$/.test(f)) : [], packages: c.packages.filter((p) => typeof p?.ecosystem === "string" && typeof p.name === "string" && Array.isArray(p.versions) && p.versions.every((v) => typeof v === "string" && /^v?\d/.test(v))) }));
 }
 
 /** `72h`, `3d` or `2w` as milliseconds; anything else is refused. */

@@ -41,6 +41,7 @@
 | `--since <rev>` | Scan only worktree files that differ from a git revision |
 | `--staged` | Scan the git index (what the next commit records) |
 | `--local` | Also read untracked `.env` files, and mark findings that are not in the last commit. They still count for `--fail-on` |
+| `--installed` | Also check the packages under `node_modules`: their install scripts, and file names a campaign in the intel bundle lists. Nothing is run |
 | `--no-advisories` / `--advisories <file>` | Skip or replace the advisory snapshot |
 | `--fail-on-kev` | Exit 1 when a dependency has an advisory on the known-exploited list. Needs an intel bundle with `kev.json`; exits 3 without one |
 | `--min-epss <0-1>` | Exit 1 when a dependency has an exploit-probability score at or above this. Needs `epss.json` in the bundle; exits 3 without one |

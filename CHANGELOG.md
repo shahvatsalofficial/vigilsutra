@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New rule `VS-AGENT-005`: a VS Code task that runs on folder open, or a Claude Code session-start hook that downloads, decodes or runs a script from the editor folders.
+- New rule `VS-SUPPLY-005`: an install script that bootstraps a worm-style loader, decodes base64 or names a credential file.
+- New `audit --installed`: the same install-script checks on packages under `node_modules`, and rule `VS-SUPPLY-006` for file names a campaign lists (`files` in `campaigns/campaigns.json`).
+- Rules version `1.18.0`, 112 rules; the three new ones are beta.
+
 ## 0.15.0 - 2026-12-04
 
 ### Read before upgrading

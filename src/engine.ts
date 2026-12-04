@@ -9,7 +9,8 @@ import { blobHash, headReader, locateGit, revisionTree, scanHistory, stagedBlobs
 import { createGitCache, gitTracks } from "./git-index.js";
 import { readComponents, unreadManifests } from "./components.js";
 import { openAdvisoryDb, snapshotInfo, defaultAdvisoryPath, loadAdvisoryDb } from "./advisories.js";
-import { advisoriesOf, describe, loadInstalled, trustedKeys } from "./intel.js";
+import { advisoriesOf, campaignsOf, describe, loadInstalled, trustedKeys, type Campaign } from "./intel.js";
+import { installedPackages } from "./installed.js";
 import { threatOf, type ThreatData } from "./threat-data.js";
 import { packageMatches, packageNote } from "./dependency-findings.js";
 import { propagateTaint } from "./taint.js";
@@ -50,6 +51,8 @@ export interface AuditOptions {
   authors?: boolean;
   /** Also read untracked .env files, and say which findings git does not have yet. */
   local?: boolean;
+  /** Also check the packages installed under node_modules. */
+  installed?: boolean;
   /** Apply rules to exactly these files instead of the inventory; history is not read. */
   files?: ScannedFile[];
   /** Rules from a file the caller named; see custom-rules.ts. */
@@ -297,6 +300,7 @@ export function audit(opts: AuditOptions): ScanResult {
   propagateTaint(files);
   let intel: ScanResult["intel"];
   let threat: ThreatData | undefined;
+  let campaigns: Campaign[] = [];
   let opened: { db: ReturnType<typeof loadAdvisoryDb> | null; note: string };
   if (opts.advisories === false) opened = { db: null, note: "Advisory matching was skipped (--no-advisories)." };
   else if (opts.advisoriesFile || opts.noIntel) opened = openAdvisoryDb(opts.advisoriesFile);
@@ -308,6 +312,7 @@ export function audit(opts: AuditOptions): ScanResult {
       opened = { db, note: `Intel bundle dated ${info.generatedAt.slice(0, 10)}, ${info.ageDays} day(s) old, signed with key ${info.keyId}, ${db.size} package names. Match is name and version against recorded ranges.` };
       intel = { source: "bundle", generatedAt: info.generatedAt };
       threat = threatOf(installed.bundle);
+      campaigns = campaignsOf(installed.bundle);
       if (threat) intel = { ...intel, threat: true };
       if (threat) extraNotes.push(`Known-exploited list ${threat.kevDate ?? "undated"} (${threat.kev.size} CVEs), exploit scores ${threat.epssDate ?? "undated"} (${threat.epss.size} CVEs), from the intel bundle.`);
     } else {
@@ -415,6 +420,25 @@ export function audit(opts: AuditOptions): ScanResult {
       // Earlier versions wrote one finding per advisory. A baseline that accepted all of them still covers the package.
       earlier.set(finding, m.info.ids.map((id) => fingerprint({ ...advRule, version: "1.0.0" }, m.component.path, { line: 1, excerpt: `${name} ${id}` }, 0, [])));
       findings.push(finding);
+    }
+  }
+
+  if (opts.installed) {
+    const found = installedPackages(root, deadline);
+    const checks = rules.filter((r) => r.id === "VS-SUPPLY-003" || r.id === "VS-SUPPLY-005");
+    const named = findRule("VS-SUPPLY-006");
+    for (const { manifest, names } of found.packages) {
+      for (const rule of checks) for (const [i, hit] of rule.check(manifest).entries()) findings.push(toFinding(rule, manifest, hit, i));
+      if (!named || disabled.has(named.id)) continue;
+      const folder = manifest.path.slice(0, -"/package.json".length);
+      for (const c of campaigns) for (const file of c.files ?? []) {
+        if (names.has(file)) findings.push(toFinding(named, { path: `${folder}/${file}` }, { line: 1, excerpt: `${file} (campaign ${c.id})`, note: `Listed by campaign "${c.name}": ${c.reference ?? "no reference"}` }, 0));
+      }
+    }
+    extraNotes.push(`Installed packages: ${found.packages.length} under node_modules were checked for install scripts${campaigns.some((c) => c.files?.length) ? " and campaign file names" : "; the bundle in use names no campaign files"}.`);
+    if (found.truncated) {
+      inv.stats.truncated = true;
+      inv.stats.truncatedReason = inv.stats.truncatedReason ?? "installed package limit or time limit reached";
     }
   }
 

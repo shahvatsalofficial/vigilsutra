@@ -60,3 +60,5 @@ Edit `campaigns/campaigns.json` in a pull request. The next intel run publishes 
 ```
 
 Rules: list only versions the reference names; every campaign needs an https reference; ecosystems are `npm`, `pypi`, `golang`, `cargo`, `composer`, `gem`, `maven` and `nuget`. A bad entry stops the intel job. The example above is not a real campaign.
+
+A campaign may also list `files`, plain file names such as `router_init.js` that it drops into a package. `vigilsutra audit --installed` reports an installed package that holds one (`VS-SUPPLY-006`). Only the name is compared, so list names that are unusual.

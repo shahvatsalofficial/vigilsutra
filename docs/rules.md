@@ -1,4 +1,4 @@
-# Rules (version 1.17.0)
+# Rules (version 1.18.0)
 
 Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`. CWE ids are orientation only; no standards control mapping is asserted (mapping unverified).
 
@@ -106,12 +106,15 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-AGENT-001 | Instruction file tries to override agent safety or scope | medium | low | potential | stable | AgentShield | CWE-1427 |
 | VS-AGENT-002 | Agent configuration disables permission prompts | high | medium | potential | stable | AgentShield | CWE-250 |
 | VS-AGENT-003 | MCP server launched via unpinned remote package | low | medium | potential | stable | AgentShield | CWE-829 |
+| VS-AGENT-005 | Editor or agent configuration runs a command when the project is opened | medium | medium | potential | beta | AgentShield | CWE-829 |
 | VS-PRIV-001 | Possible personal data or credential written to logs | medium | low | potential | stable | PrivacyLens | CWE-532 |
 | VS-PRIV-002 | Third-party analytics or tracking SDK referenced | info | medium | informational | stable | PrivacyLens |  |
 | VS-PROC-001 | No security policy file found | info | high | informational | stable | Prime |  |
 | VS-SUPPLY-001 | Dependency fetched over an unauthenticated URL | high | high | confirmed | stable | SupplyWatch | CWE-829 |
 | VS-SUPPLY-002 | Dependency version is a wildcard | medium | medium | potential | stable | SupplyWatch | CWE-829 |
 | VS-SUPPLY-003 | Install script downloads code | medium | medium | potential | stable | SupplyWatch | CWE-829 |
+| VS-SUPPLY-005 | Install script uses a worm-style loader or reads credential files | high | medium | potential | beta | SupplyWatch | CWE-506 |
+| VS-SUPPLY-006 | Installed package holds a file named by an attack campaign | high | low | potential | beta | SupplyWatch | CWE-506 |
 | VS-SUPPLY-004 | Dependency version matches a recorded advisory | high | high | potential | stable | SupplyWatch | CWE-1395 |
 
 ## Details
@@ -1153,6 +1156,16 @@ An MCP server entry runs `npx -y` or `uvx` without a pinned version, so each lau
 - **Maturity:** stable
 - **Reference:** https://cwe.mitre.org/data/definitions/829.html
 
+### VS-AGENT-005: Editor or agent configuration runs a command when the project is opened
+
+A VS Code task set to run on folder open, or a Claude Code session-start hook that downloads, decodes or runs a script from the project's own editor folders. Worms have planted both to start again each time a developer opens the project.
+
+- **Fix:** Read the command and the file it runs, and check who added it. Remove the entry if the team did not write it, then treat secrets on machines that opened the project as exposed.
+- **Verify:** Entry removed or reviewed and accepted in a baseline.
+- **False positives:** A task or hook the team wrote on purpose, such as starting a file watcher.
+- **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/829.html
+
 ### VS-PRIV-001: Possible personal data or credential written to logs
 
 A logging call references a variable named like a password, token, SSN, email or card number. Logs are commonly retained, shipped to third parties and broadly readable.
@@ -1210,6 +1223,26 @@ A package.json lifecycle script (preinstall, install, or postinstall) downloads 
 - **False positives:** A script that downloads a checksum-pinned artifact inside a build you already review.
 - **Maturity:** stable
 - **Reference:** https://cwe.mitre.org/data/definitions/829.html
+
+### VS-SUPPLY-005: Install script uses a worm-style loader or reads credential files
+
+A package.json lifecycle script (preinstall, install, or postinstall) bootstraps a second runtime, runs a script from an editor or agent folder, decodes base64, or names a credential file. Self-spreading packages have used these on install. The script was not run.
+
+- **Fix:** Pin a trusted version from the official registry over HTTPS. Review install scripts before they run.
+- **Verify:** Re-run `vigilsutra audit` after the manifest change.
+- **False positives:** A build that installs its own pinned runtime, or a private tool that writes a registry setting on install.
+- **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/506.html
+
+### VS-SUPPLY-006: Installed package holds a file named by an attack campaign
+
+With `--installed`, a package under node_modules holds a file whose name a campaign in the intel bundle lists. Only the name is compared, not the content.
+
+- **Fix:** Open the file and the campaign reference. If it matches, remove the package and treat secrets on machines that installed it as exposed.
+- **Verify:** The file is gone from node_modules after a clean install. Re-run `vigilsutra audit --installed`.
+- **False positives:** An unrelated file with the same name. Common names such as setup.mjs are weak evidence on their own.
+- **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/506.html
 
 ### VS-SUPPLY-004: Dependency version matches a recorded advisory
 

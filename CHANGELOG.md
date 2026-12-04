@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The `intel` workflow is scheduled four times an hour, because GitHub delayed or dropped most hourly runs, and writes the build time into the release notes.
+
 ## 0.16.0 - 2026-12-04
 
 ### Read before upgrading

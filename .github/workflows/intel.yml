@@ -1,9 +1,11 @@
 name: intel
-# Builds a signed intel bundle from public data every hour and publishes it. The scanner never calls this;
+# Builds a signed intel bundle from public data about hourly and publishes it. The scanner never calls this;
 # people download intel-latest.tar.gz themselves and run `vigilsutra intel import`.
 on:
   schedule:
-    - cron: "17 * * * *"
+    # GitHub delays and drops scheduled runs, often for hours. Four tries an hour give more chances; a try with
+    # unchanged sources stops after asking them.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -104,6 +106,8 @@ jobs:
         run: |
           gh release view intel-latest >/dev/null 2>&1 || gh release create intel-latest --title "Intel bundle (rolling)" --notes "Signed intel bundle, rebuilt every hour from OSV, CISA KEV, FIRST EPSS and endoflife.date. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/air-gap.md." --latest=false
           gh release upload intel-latest intel-out/intel-latest.tar.gz intel-out/intel-latest.tar.gz.sha256 --clobber
+          # The release keeps the date it was first created, so the notes say when these files were built.
+          gh release edit intel-latest --latest=false --notes "Signed intel bundle from OSV, CISA KEV, FIRST EPSS, endoflife.date and the campaign list. Last built $(date -u '+%Y-%m-%d %H:%M UTC'). Rebuilt when a source changes; GitHub may delay the schedule by hours. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/intel-pipeline.md."
       - name: Publish the data branch
         if: steps.build.outputs.changed == 'true'
         env:

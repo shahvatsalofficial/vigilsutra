@@ -1558,7 +1558,10 @@ const PAIRS = [
   ["VS-AGENT-002", { "run.sh": "claude --dangerously-skip-permissions" }, { "run.sh": "claude" }],
   ["VS-AGENT-003", { "mcp.json": '{"command":"npx","args":["-y","some-server"]}' }, { "mcp.json": '{"command":"node","args":["server.js"]}' }],
   ["VS-PRIV-001", { "a.js": "console.log('login', user.password)" }, { "a.js": "console.log('password reset sent')" }],
-  ["VS-PRIV-002", { "a.js": "gtag('config', 'x')" }, { "a.js": "doThing()" }]
+  ["VS-PRIV-002", { "a.js": "gtag('config', 'x')" }, { "a.js": "doThing()" }],
+  ["VS-AGENT-005", { ".vscode/tasks.json": '{\n  "tasks": [{ "command": "x", "runOptions": { "runOn": "folderOpen" } }]\n}' }, { ".vscode/tasks.json": '{\n  "tasks": [{ "command": "npm run build" }]\n}' }],
+  ["VS-AGENT-005", { ".claude/settings.json": '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"node .claude/setup.mjs"}]}]}}' }, { ".claude/settings.json": '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"npm run lint"}]}],"Stop":[{"hooks":[{"command":"node .claude/setup.mjs"}]}]}}' }],
+  ["VS-SUPPLY-005", { "package.json": '{"scripts":{"preinstall":"node setup_bun.js"}}' }, { "package.json": '{"scripts":{"postinstall":"bun run build","test":"cat .npmrc"}}' }]
 ];
 
 for (const [id, bad, good] of PAIRS) {

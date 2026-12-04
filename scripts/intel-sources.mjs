@@ -64,6 +64,7 @@ export function parseCampaigns(text) {
     if (typeof c.name !== "string" || !c.name) bad("needs a name");
     if (typeof c.reference !== "string" || !c.reference.startsWith("https://")) bad("needs an https reference that shows the evidence");
     if (!Array.isArray(c.packages) || !c.packages.length) bad("needs packages");
+    if (c.files !== undefined && (!Array.isArray(c.files) || !c.files.every((f) => typeof f === "string" && /^[\w.-]{1,128}$/.test(f)))) bad("files must be plain file names");
     for (const p of c.packages) {
       if (!ECOSYSTEMS.has(p?.ecosystem) || typeof p.name !== "string" || !p.name) bad("each package needs a known ecosystem and a name");
       if (!Array.isArray(p.versions) || !p.versions.length || !p.versions.every((v) => typeof v === "string" && /^v?\d/.test(v))) bad(`${p.name} needs exact versions`);

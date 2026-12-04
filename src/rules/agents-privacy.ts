@@ -1,5 +1,5 @@
 import { scrubTokens, tidy } from "../redact.js";
-import type { Rule } from "../types.js";
+import type { Hit, Rule, ScannedFile } from "../types.js";
 import { isCode, lineRule, stripStrings } from "./util.js";
 
 const ag = { version: "1.0.0", category: "ai-agents", agent: "AgentShield" };
@@ -21,6 +21,27 @@ const reveal = (s: string): string => s.replace(/[\u200b\u2060\u202a-\u202e\u206
 
 /** Tag characters mirror ASCII, so a hidden message can be read back. */
 const decodeTags = (s: string): string => [...s.matchAll(/[\u{e0020}-\u{e007e}]/gu)].map((m) => String.fromCharCode(m[0].codePointAt(0)! - 0xe0000)).join("");
+
+const RISKY_HOOK = /\b(?:curl|wget|Invoke-WebRequest|iwr)\b|https?:\/\/|\bbun\b|\bbase64\b|\.(?:claude|vscode)[\\/][^\s"']*\.(?:[cm]?js|ts|py|sh|ps1)\b/i;
+
+/** Session-start hook commands worth reading. Other hook events run only while the agent is already working. */
+function sessionHooks(f: ScannedFile): Hit[] {
+  let groups: unknown;
+  try {
+    groups = (JSON.parse(f.text) as { hooks?: { SessionStart?: unknown } }).hooks?.SessionStart;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(groups)) return [];
+  return groups.flatMap((g: { hooks?: unknown }) =>
+    (Array.isArray(g?.hooks) ? g.hooks : []).flatMap((h: { command?: unknown }) => {
+      if (typeof h?.command !== "string" || !RISKY_HOOK.test(h.command)) return [];
+      const quoted = JSON.stringify(h.command);
+      const at = f.lines.findIndex((l) => l.includes(quoted));
+      return [{ line: at < 0 ? 1 : at + 1, excerpt: at < 0 ? h.command : f.lines[at] }];
+    })
+  );
+}
 
 export const agentPrivacyRules: Rule[] = [
   {
@@ -97,6 +118,21 @@ export const agentPrivacyRules: Rule[] = [
           return !/["'][^"'\s]+@\d[^"'\s]*["']/.test(window);
         }
       })
+  },
+  {
+    ...ag,
+    id: "VS-AGENT-005",
+    title: "Editor or agent configuration runs a command when the project is opened",
+    severity: "medium",
+    confidence: "medium",
+    status: "potential",
+    cwe: ["CWE-829"],
+    description: "A VS Code task set to run on folder open, or a Claude Code session-start hook that downloads, decodes or runs a script from the project's own editor folders. Worms have planted both to start again each time a developer opens the project.",
+    remediation: "Read the command and the file it runs, and check who added it. Remove the entry if the team did not write it, then treat secrets on machines that opened the project as exposed.",
+    falsePositives: "A task or hook the team wrote on purpose, such as starting a file watcher.",
+    verification: "Entry removed or reviewed and accepted in a baseline.",
+    applies: (f) => /(^|\/)\.vscode\/tasks\.json$/.test(f.path) || /(^|\/)\.claude\/settings(\.local)?\.json$/.test(f.path),
+    check: (f) => (f.name === "tasks.json" ? lineRule(f, /"runOn"\s*:\s*"folderOpen"/, { skipComments: true }) : sessionHooks(f))
   },
   {
     ...pv,

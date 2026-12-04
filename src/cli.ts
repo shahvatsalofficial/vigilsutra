@@ -51,6 +51,7 @@ Commands:
       --since <rev>       Scan only worktree files that differ from this git revision (skips history)
       --staged            Scan the git index (what a commit would record) instead of the worktree
       --local             Also read untracked .env files and mark findings that are not committed
+      --installed         Also check install scripts and campaign file names under node_modules
       --authors           Add commit author name and subject to Git history findings
       --no-advisories     Do not match the shipped advisory snapshot
       --advisories <file> Match this advisory snapshot instead of the shipped one
@@ -133,7 +134,7 @@ const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff"
 
 const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-eol", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-eol", "installed", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -195,6 +196,7 @@ function auditOpts(root: string, flags: Map<string, string | true>) {
     advisories: !flags.has("no-advisories"),
     advisoriesFile: typeof advisories === "string" ? resolve(advisories) : undefined,
     noIntel: flags.has("no-intel"),
+    installed: flags.has("installed"),
     ...policyOpts(flags)
   };
 }

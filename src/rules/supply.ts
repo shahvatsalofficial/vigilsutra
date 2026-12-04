@@ -9,6 +9,9 @@ const b = {
     remediation: "Pin a trusted version from the official registry over HTTPS. Review install scripts before they run."
 };
 
+/** What an install script has little reason to do. Running `bun` alone is normal and is not matched. */
+const INSTALL_LOADER = /setup_bun\.js|bun_environment\.js|bun\.sh\/install|\.npmrc\b|\.aws[\\/]credentials|\.ssh[\\/]|\.git-credentials|application_default_credentials|\bbase64\s+(?:-d|--decode)\b|\.(?:claude|vscode)[\\/]/i;
+
 function hitAt(file: ScannedFile, needle: string): Hit {
   const idx = file.lines.findIndex((l) => l.includes(needle));
   return { line: idx >= 0 ? idx + 1 : 1, excerpt: idx >= 0 ? file.lines[idx] : needle };
@@ -69,6 +72,45 @@ export const supplyRules: Rule[] = [
       }
       return hits;
     }
+  },
+  {
+    ...b,
+    id: "VS-SUPPLY-005",
+    title: "Install script uses a worm-style loader or reads credential files",
+    severity: "high",
+    confidence: "medium",
+    status: "potential",
+    cwe: ["CWE-506"],
+    description: "A package.json lifecycle script (preinstall, install, or postinstall) bootstraps a second runtime, runs a script from an editor or agent folder, decodes base64, or names a credential file. Self-spreading packages have used these on install. The script was not run.",
+    falsePositives: "A build that installs its own pinned runtime, or a private tool that writes a registry setting on install.",
+    applies: (f) => f.name === "package.json",
+    check: (f) => {
+      let scripts: Record<string, unknown> | undefined;
+      try {
+        scripts = (JSON.parse(f.text) as { scripts?: Record<string, unknown> }).scripts;
+      } catch {
+        return [];
+      }
+      return ["preinstall", "install", "postinstall"].flatMap((key) => {
+        const script = scripts?.[key];
+        return typeof script === "string" && INSTALL_LOADER.test(script) ? [hitAt(f, `"${key}"`)] : [];
+      });
+    }
+  },
+  {
+    ...b,
+    id: "VS-SUPPLY-006",
+    title: "Installed package holds a file named by an attack campaign",
+    severity: "high",
+    confidence: "low",
+    status: "potential",
+    cwe: ["CWE-506"],
+    description: "With `--installed`, a package under node_modules holds a file whose name a campaign in the intel bundle lists. Only the name is compared, not the content.",
+    remediation: "Open the file and the campaign reference. If it matches, remove the package and treat secrets on machines that installed it as exposed.",
+    falsePositives: "An unrelated file with the same name. Common names such as setup.mjs are weak evidence on their own.",
+    verification: "The file is gone from node_modules after a clean install. Re-run `vigilsutra audit --installed`.",
+    applies: () => false,
+    check: () => []
   },
   {
     ...b,

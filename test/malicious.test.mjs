@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { packBundle } from "../scripts/intel-pack.mjs";
 import { parseCampaigns } from "../scripts/intel-sources.mjs";
@@ -39,4 +42,39 @@ test("the maintained campaign file is valid, and a bad entry stops the job", () 
     assert.throws(() => parseCampaigns(JSON.stringify({ campaigns: [bad] })), /campaign/);
   }
   assert.throws(() => parseCampaigns(JSON.stringify({ campaigns: [campaign, campaign] })), /unique/);
+});
+
+test("audit --installed reads install scripts and campaign files under node_modules, and only when asked", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const dir = mkdtempSync(join(tmpdir(), "vs-installed-"));
+  const put = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  put("package.json", '{"name":"app","version":"1.0.0"}');
+  put("node_modules/@x/bad/package.json", '{"name":"@x/bad","scripts":{"preinstall":"node setup_bun.js"}}');
+  put("node_modules/@x/bad/router_init.js", "x");
+  put("node_modules/ok/package.json", '{"name":"ok","scripts":{"postinstall":"node build.js"}}');
+  put("node_modules/ok/node_modules/deep/package.json", '{"name":"deep","scripts":{"postinstall":"curl https://example.invalid/i"}}');
+  put("node_modules/.pnpm/p@1/node_modules/p/package.json", '{"name":"p","scripts":{"install":"cat ~/.npmrc"}}');
+  const listed = { ...campaign, files: ["router_init.js"] };
+  put("pub.pem", publicKey.export({ type: "spki", format: "pem" }));
+  writeFileSync(join(dir, "b.tar.gz"), packBundle({ files: new Map([["campaigns.json", Buffer.from(JSON.stringify({ campaigns: [listed] }))], ["advisories/npm.json", Buffer.from('{"packages":{"npm\\u0000zz":[]}}')]]), sources: [{ name: "Test", license: "MIT" }], generatedAt: new Date(Date.now() - 1000).toISOString(), privateKey: privateKey.export({ type: "pkcs8", format: "pem" }) }));
+  const env = { ...process.env, VIGILSUTRA_INTEL_DIR: join(dir, "..", `${dir.split(/[\\/]/).pop()}-store`) };
+  const run = (...args) => spawnSync(process.execPath, [resolve("dist/cli.js"), ...args], { encoding: "utf8", cwd: dir, env });
+  assert.equal(run("intel", "trust", "pub.pem").status, 0);
+  const imported = run("intel", "import", "b.tar.gz");
+  assert.equal(imported.status, 0, imported.stderr);
+  const found = (...extra) => JSON.parse(run("audit", ".", "--format", "json", "--no-report", ...extra).stdout).findings.filter((f) => /^VS-SUPPLY-00[356]$/.test(f.ruleId)).map((f) => `${f.ruleId} ${f.path}`).sort();
+  assert.deepEqual(found(), []);
+  assert.deepEqual(found("--installed"), [
+    "VS-SUPPLY-003 node_modules/ok/node_modules/deep/package.json",
+    "VS-SUPPLY-005 node_modules/.pnpm/p@1/node_modules/p/package.json",
+    "VS-SUPPLY-005 node_modules/@x/bad/package.json",
+    "VS-SUPPLY-006 node_modules/@x/bad/router_init.js"
+  ]);
+});
+
+test("campaign file names must be plain names", () => {
+  assert.throws(() => parseCampaigns(JSON.stringify({ campaigns: [{ ...campaign, files: ["../x"+"/y"] }] })), /plain file names/);
 });

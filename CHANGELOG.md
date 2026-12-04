@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 - 2026-12-04
+
+### Read before upgrading
+
+- Rules version is `1.18.0`: three new beta rules, 112 in all. `VS-SUPPLY-005` is `high`, so `--fail-on high` can newly fail on a matching install script; `--stable-only` leaves beta rules out of the gate.
+- `node_modules` is read only with `--installed`. The new rules were tried on test cases only, so their false-positive rate on real projects is unknown.
+
+### Changes
 
 - New rule `VS-AGENT-005`: a VS Code task that runs on folder open, or a Claude Code session-start hook that downloads, decodes or runs a script from the editor folders.
 - New rule `VS-SUPPLY-005`: an install script that bootstraps a worm-style loader, decodes base64 or names a credential file.

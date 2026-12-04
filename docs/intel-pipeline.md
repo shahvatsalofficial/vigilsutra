@@ -1,6 +1,6 @@
-# The hourly intel bundle
+# The intel bundle
 
-The `intel` workflow (`.github/workflows/intel.yml`) builds one signed intel bundle every hour from public data and publishes it. The scanner itself never contacts anything: you download the file with your own tool and import it.
+The `intel` workflow (`.github/workflows/intel.yml`) builds a signed intel bundle about hourly from public data and publishes it. The scanner itself never contacts anything: you download the file with your own tool and import it.
 
 ## What users do
 
@@ -23,7 +23,7 @@ The data is only matched by package name and version range. It is a snapshot mad
 
 ## Publishing rules
 
-- Runs hourly at minute 17, and by hand. Only on the real repository, never on a fork.
+- Scheduled four times an hour, and run by hand. GitHub does not guarantee scheduled runs and delays or drops them, so hours can pass between runs; check the build date in the release notes, or gate with `--max-intel-age`. Only on the real repository, never on a fork.
 - Before downloading, the job asks each source for its change tag (`ETag`). When every tag is the same as for the published bundle, and that bundle is under 12 hours old, the run stops there.
 - Publishes when the data or a source tag changed, or when the last bundle is older than 12 hours, so the date keeps moving.
 - Signs with the private key held in the `INTEL_SIGNING_KEY` secret of the `intel-signing` environment. Before publishing, the job runs `intel verify` on the file it made with the shipped key.

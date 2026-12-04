@@ -1,6 +1,6 @@
 import nodeTest from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync, readdirSync, renameSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync, readdirSync, renameSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -1118,10 +1118,18 @@ test("publish-check fails on env files, source maps and secrets in the published
 });
 
 test("publish-check agrees with npm on this package's own file set", () => {
-  const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { encoding: "utf8", shell: process.platform === "win32" });
+  // A copy without scripts: npm 10.8 (Node 20) runs `prepare` despite --ignore-scripts, rebuilding dist/ under the other test processes.
+  const copy = mkdtempSync(join(tmpdir(), "vs-pack-"));
+  const skip = [".git", "node_modules", "steering", "graphify-out"].map((name) => resolve(name));
+  cpSync(resolve("."), copy, { recursive: true, filter: (from) => !skip.includes(resolve(from)) });
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  delete manifest.scripts;
+  writeFileSync(join(copy, "package.json"), JSON.stringify(manifest));
+  const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: copy, encoding: "utf8", shell: process.platform === "win32" });
   assert.equal(packed.status, 0, packed.stderr);
   const expected = JSON.parse(packed.stdout)[0].files.map((f) => f.path).sort();
-  const actual = JSON.parse(cli(["publish-check", ".", "--format", "json"]).stdout).files.sort();
+  const actual = JSON.parse(cli(["publish-check", copy, "--format", "json"]).stdout).files.sort();
+  rmSync(copy, { recursive: true, force: true });
   assert.deepEqual(actual, expected);
 });
 

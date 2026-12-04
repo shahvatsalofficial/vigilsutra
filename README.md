@@ -18,7 +18,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com). Status: **v0.15.0**. Everything marked *Implemented* is covered by automated tests in this repo. Everything else is marked *Planned*. See [Proof](#proof-what-has-actually-been-verified) and [Limitations](#limitations-please-read).
+> Created by **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com). Status: **v0.16.0**. Everything marked *Implemented* is covered by automated tests in this repo. Everything else is marked *Planned*. See [Proof](#proof-what-has-actually-been-verified) and [Limitations](#limitations-please-read).
 
 **Contents:** [What is it](#what-is-vigilsutra-ai) · [Why trust it](#why-you-can-trust-it) · [Quickstart](#quickstart) · [Example output](#example-output) · [Commands](#commands) · [What it checks](#what-it-checks-feature-matrix) · [AI IDE use](#use-it-from-an-ai-ide-optional) · [CI](#ci-example) · [Proof](#proof-what-has-actually-been-verified) · [How it compares](#how-it-fits-with-other-tools) · [FAQ](#faq) · [Limitations](#limitations-please-read) · [Legal](#legal-and-responsible-use) · [Contributing](#contributing-security-license)
 
@@ -281,7 +281,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.15.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.16.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](docs/ci-cd.md).

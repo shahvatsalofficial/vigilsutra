@@ -126,6 +126,8 @@ Full sample reports (labelled as samples, generated from the demo project): [HTM
 | `vigilsutra mcp [path]` | The same answers for an AI assistant over MCP, read-only. |
 | `vigilsutra vex <results.json>` / `audit --vex <file>` | Write and apply OpenVEX or CycloneDX VEX "not affected" statements. |
 | `vigilsutra evidence --framework soc2` | Dated, optionally signed bundle of supporting evidence (SOC 2, ISO 27001, PCI DSS). Not a certification. |
+| `vigilsutra image <image.tar>` | Check a `docker save` file offline: secrets in every layer, root user, npm and Python packages, SBOM with OS packages. |
+| `vigilsutra lsp` | Language Server: findings in your editor while you type. |
 | `vigilsutra rules list` / `explain <ID>` | Browse rules, fixes and false-positive notes. |
 | `vigilsutra doctor` | Environment, offline readiness, adapter status. |
 | `vigilsutra init` | Create `.vigilsutra.yml` (never overwrites). `--hook` installs `templates/pre-commit` when that hook is absent. |
@@ -215,6 +217,7 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | AI agents: prompt-injection phrases, disabled approvals, unpinned MCP servers | `VS-AGENT-001..003` | **Implemented** |
 | Privacy signals (PII in logs, trackers), missing `SECURITY.md` | `VS-PRIV-001..002`, `VS-PROC-001` | **Implemented** |
 | Manifest checks and an offline advisory snapshot (npm, PyPI, Go, Cargo, Composer, RubyGems, Maven, NuGet; built 2026-11-29) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
+| Container image tarballs; Language Server for editors | | **Implemented** (`image`, `lsp`). Distribution packages are not matched against advisories; no VS Code extension |
 | SARIF 2.1.0, JSON, Markdown, HTML, baselines, verify, dated waivers | | **Implemented** |
 | Terraform plan and Kubernetes JSON exports; SARIF and Prowler results | `VS-EXT-001` for other tools' results | **Implemented** (`ingest`). Other tools' results are not re-checked |
 | Exposed-secret guidance, daily brief, local questions, MCP server, VEX, evidence bundles | | **Implemented** ([details](docs/response.md)). No notifications are sent |

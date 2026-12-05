@@ -88,6 +88,8 @@
 | `vigilsutra ask <question>` | Package, advisory id or end-of-life question answered from local data. `--ecosystem` |
 | `vigilsutra mcp [path]` | Read-only Model Context Protocol server over standard input and output |
 | `vigilsutra evidence [path] --framework <f>` | Evidence bundle for `soc2`, `iso27001` or `pci`; `--sign-key`, `--state`, `--fail-on-overdue`. `evidence verify <dir>` |
+| `vigilsutra image <image.tar>` | Check a `docker save` file offline; `--sbom`, `--fail-on` |
+| `vigilsutra lsp [path]` | Language Server over standard input and output |
 | `vigilsutra vex <results.json>` | OpenVEX file to edit; apply it with `audit --vex <file>` |
 
 How each works, with limits: [after the scan](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/response.md).

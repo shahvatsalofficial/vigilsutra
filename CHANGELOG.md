@@ -13,6 +13,8 @@
 - New command `evidence`: a dated bundle mapping findings to SOC 2, ISO 27001 or PCI DSS subjects, with waivers, overdue findings (`sla.<severity>` in the policy) and an optional Ed25519 signature; `evidence verify` shows edits. Supporting evidence, not certification.
 - Releases attach the packaged tarball, a CycloneDX SBOM and `SHA256SUMS`, with a signed build attestation; the release job requires two packs to be identical.
 - `vigilsutra-evidence/` folders are never scanned.
+- New command `image`: check a `docker save` file offline for secrets in every layer, a root user, vulnerable npm and Python packages, and write an SBOM with the distribution packages (which are not matched against advisories).
+- New command `lsp`: a Language Server with findings and rule explanations while you edit.
 - New command `exposure`: ordered steps for one exposed credential, and a private disclosure note that never holds the value.
 - New command `ingest`: judge a Terraform plan or Kubernetes JSON export with the shipped rules, or list SARIF and Prowler results.
 - New command `brief`: only what is new or worse since the last run, with a local history; `--inventory-from` checks a saved CycloneDX SBOM.

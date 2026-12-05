@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { disclosureText, exposureFor, remoteOf } from "../dist/exposure.js";
@@ -13,6 +14,7 @@ import { answer, checkPackage } from "../dist/lookup.js";
 import { handler } from "../dist/mcp.js";
 import { audit } from "../dist/engine.js";
 import { buildEvidence, frameworks } from "../dist/evidence.js";
+import { imageSbom, parseDpkg, scanImage } from "../dist/image.js";
 
 const CLI = resolve("dist/cli.js");
 const temp = () => mkdtempSync(join(tmpdir(), "vs-response-"));
@@ -213,7 +215,7 @@ test("the assistant server is read-only and survives bad input", () => {
 });
 
 test("the new commands describe themselves and the server answers over a pipe", () => {
-  for (const command of ["exposure", "ingest", "brief", "vex", "ask", "mcp", "evidence"]) assert.match(run(["help", command]).stdout, new RegExp(`vigilsutra ${command}[\\s\\S]*Examples:`));
+  for (const command of ["exposure", "ingest", "brief", "vex", "ask", "mcp", "evidence", "image", "lsp"]) assert.match(run(["help", command]).stdout, new RegExp(`vigilsutra ${command}[\\s\\S]*Examples:`));
   const piped = run(["mcp", temp()], { input: '{"jsonrpc":"2.0","id":1,"method":"ping"}\n' });
   assert.equal(piped.status, 0);
   assert.deepEqual(JSON.parse(piped.stdout), { jsonrpc: "2.0", id: 1, result: {} });
@@ -260,4 +262,99 @@ test("the package keeps no runtime dependencies and no install scripts", () => {
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
   assert.equal(pkg.dependencies, undefined);
   for (const script of ["preinstall", "install", "postinstall"]) assert.equal(pkg.scripts[script], undefined, script);
+});
+
+/** A plain ustar archive, enough for the reader. */
+function tar(entries) {
+  const blocks = [];
+  for (const [name, content] of entries) {
+    const body = Buffer.from(content);
+    const head = Buffer.alloc(512);
+    head.write(name, 0);
+    head.write("0000644\0", 100);
+    head.write(body.length.toString(8).padStart(11, "0") + "\0", 124);
+    head.write("0", 156);
+    head.write("ustar\0" + "00", 257);
+    head.fill(" ", 148, 156);
+    head.write([...head].reduce((a, b) => a + b, 0).toString(8).padStart(6, "0") + "\0 ", 148);
+    blocks.push(head, body, Buffer.alloc((512 - (body.length % 512)) % 512));
+  }
+  return Buffer.concat([...blocks, Buffer.alloc(1024)]);
+}
+
+function image(layers, config) {
+  const file = join(temp(), "image.tar");
+  const names = layers.map((_, i) => `blobs/layer${i}.tar`);
+  writeFileSync(file, tar([
+    ["manifest.json", JSON.stringify([{ Config: "config.json", RepoTags: ["app:1"], Layers: names }])],
+    ["config.json", JSON.stringify({ config })],
+    ...layers.map((l, i) => [names[i], l])
+  ]));
+  return file;
+}
+
+test("an image shows secrets in deleted layers, its packages and its user", () => {
+  const key = "AKIA" + "Q3EGUIQPXYZ4T7WD";
+  const base = tar([
+    ["etc/os-release", 'PRETTY_NAME="Alpine Linux v3.20"\n'],
+    ["lib/apk/db/installed", "P:musl\nV:1.2.5-r0\n\nP:busybox\nV:1.36.1-r29\n"],
+    ["app/config.js", `const id = "${key}";\n`],
+    ["usr/share/doc/example.js", `const id = "${key}";\n`],
+    ["app/node_modules/lodash/package.json", '{"name":"lodash","version":"4.17.15"}'],
+    ["app/old/node_modules/gone/package.json", '{"name":"gone","version":"1.0.0"}']
+  ]);
+  const top = tar([["app/.wh.config.js", ""], ["app/old/.wh..wh..opq", ""], ["srv/requirements.txt", "requests==2.19.0\n"]]);
+  const file = image([base, top], { Env: ["API_TOKEN=" + "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"] });
+  const report = scanImage(file);
+  assert.match(report.os.distribution, /Alpine/);
+  assert.deepEqual(report.os.packages.map((p) => p.name), ["musl", "busybox"]);
+  assert.deepEqual(report.components.map((c) => c.name).sort(), ["lodash", "requests"]);
+  assert.equal(report.components.find((c) => c.name === "requests").path, "srv/requirements.txt");
+  const secrets = report.result.findings.filter((f) => f.category === "secrets");
+  assert.ok(secrets.some((f) => f.path === "layer-1/app/config.js" && /deleted later/.test(f.note)));
+  assert.ok(secrets.some((f) => f.path === "image-config/environment.ini"));
+  assert.ok(!secrets.some((f) => f.path.includes("usr/share")));
+  assert.ok(report.result.findings.some((f) => f.ruleId === "VS-DOCKER-001"));
+  assert.ok(report.result.findings.some((f) => f.dependency?.name === "lodash"));
+  assert.doesNotMatch(JSON.stringify(report.result), new RegExp(key));
+  assert.ok(report.result.notAssessed.includes("distribution package vulnerabilities"));
+  const sbom = JSON.parse(imageSbom(report, "0"));
+  assert.ok(sbom.components.some((c) => c.purl === "pkg:apk/alpine/musl@1.2.5-r0"));
+  assert.equal(run(["image", file, "--fail-on", "high"]).status, 1);
+});
+
+test("debian packages are read, a named user passes, and other files are refused", () => {
+  assert.deepEqual(parseDpkg("Package: a\nStatus: install ok installed\nVersion: 1:2-3\n\nPackage: b\nStatus: deinstall ok config-files\nVersion: 1\n"), [{ type: "deb", name: "a", version: "1:2-3" }]);
+  const report = scanImage(image([tar([["../../escape.js", "x"], ["var/lib/dpkg/status", "Package: a\nStatus: install ok installed\nVersion: 1\n"]]), Buffer.alloc(1024)], { User: "app" }), { advisories: false });
+  assert.ok(!report.result.findings.some((f) => f.ruleId === "VS-DOCKER-001"));
+  assert.equal(report.result.scope.truncated, false);
+  const broken = scanImage(image([Buffer.from("not a layer".repeat(100))], { User: "app" }), { advisories: false });
+  assert.equal(broken.result.scope.truncated, true);
+  const plainTar = join(temp(), "x.tar");
+  writeFileSync(plainTar, tar([["a", "b"]]));
+  assert.throws(() => scanImage(plainTar), /not a `docker save`/);
+});
+
+test("the language server marks the edited line, explains it and clears on close", () => {
+  const root = temp();
+  const uri = pathToFileURL(join(root, "app.js")).href;
+  const frame = (m) => { const t = JSON.stringify({ jsonrpc: "2.0", ...m }); return `Content-Length: ${Buffer.byteLength(t)}\r\n\r\n${t}`; };
+  const input = [
+    { id: 1, method: "initialize", params: { rootUri: pathToFileURL(root).href } },
+    { method: "initialized", params: {} },
+    { method: "textDocument/didOpen", params: { textDocument: { uri, text: "// é\neval(userInput)\n" } } },
+    { id: 2, method: "textDocument/hover", params: { textDocument: { uri }, position: { line: 1, character: 0 } } },
+    { method: "textDocument/didChange", params: { textDocument: { uri }, contentChanges: [{ text: "const a = 1;\n" }] } },
+    { id: 3, method: "workspace/unknown" },
+    { id: 4, method: "shutdown" },
+    { method: "exit" }
+  ].map(frame).join("");
+  const done = run(["lsp", root], { input });
+  assert.equal(done.status, 0, done.stderr);
+  const messages = done.stdout.split(/Content-Length: \d+\r\n\r\n/).filter(Boolean).map((t) => JSON.parse(t));
+  const [first, second] = messages.filter((m) => m.method === "textDocument/publishDiagnostics");
+  assert.equal(first.params.diagnostics.find((d) => d.code === "VS-CODE-001").range.start.line, 1);
+  assert.equal(second.params.diagnostics.length, 0);
+  assert.match(messages.find((m) => m.id === 2).result.contents.value, /VS-CODE-001[\s\S]*Fix/);
+  assert.equal(messages.find((m) => m.id === 3).error.code, -32601);
 });

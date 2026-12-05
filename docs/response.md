@@ -128,3 +128,30 @@ sla.high: 30
 `--fail-on-overdue` exits 1 when a finding is older than its limit, and 3 when there is no limit, history or complete scan to judge by. Ages start at the first `brief` run that saw the finding.
 
 The mapping of findings to controls is by rule category, in [`policies/controls.json`](../policies/controls.json). It is a short, community-editable table, not a reading of the standards by an assessor. **A bundle is supporting evidence, not certification or compliance.** CIS benchmarks are not mapped.
+
+## A container image
+
+```bash
+docker save -o app.tar app:latest
+vigilsutra image app.tar --sbom app.cdx.json --fail-on high
+```
+
+The file is read directly; no daemon is used and nothing in the image is run. You get secrets in every layer, including files deleted or replaced later (the finding names the layer), secrets in the image's environment variables, a finding when the image starts as root, advisory matches for npm and Python packages installed in the final filesystem and for lockfiles in it, and an SBOM that also lists Debian, Ubuntu and Alpine packages.
+
+Limits: distribution packages are listed but **not matched against advisories**; RPM databases are not read; only the first image of an archive is read; zstd layers are not read and make the result incomplete; the file may be at most 1 GB and a compressed layer may unpack to at most 256 MB. In layers, files under `usr/share`, `usr/lib`, `node_modules`, `site-packages` and similar are not checked for secrets.
+
+## In your editor
+
+```bash
+vigilsutra lsp .
+```
+
+A Language Server over standard input and output: findings for the open file as you type, severity mapped to the editor's, and the rule's explanation and fix on hover. It reads the text the editor sends and the project's policy, and nothing else; advisories and git history are left to `audit`. Agent instruction files are checked like any other.
+
+Neovim:
+
+```lua
+vim.lsp.start({ name = "vigilsutra", cmd = { "vigilsutra", "lsp" }, root_dir = vim.fn.getcwd() })
+```
+
+Any editor with a generic LSP client can start the same command. There is no VS Code extension yet and no quick fixes.

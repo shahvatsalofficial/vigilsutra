@@ -68,13 +68,17 @@ export interface AuditOptions {
   imported?: ImportedFinding[];
   /** Judge only what was handed in: nothing about the project itself, such as its security policy. */
   evidenceOnly?: boolean;
+  /** Apply only secret rules to the files. */
+  secretsOnly?: boolean;
 }
 
 export interface ImportedFinding {
+  /** A rule of this tool when the caller made the judgement itself; otherwise VS-EXT-001. */
+  ruleId?: string;
   path: string;
   line: number;
   severity: Severity;
-  title: string;
+  title?: string;
   excerpt: string;
   note: string;
 }
@@ -375,7 +379,7 @@ export function audit(opts: AuditOptions): ScanResult {
     const raw: { rule: Rule; hits: Hit[] }[] = [];
     // Every secret span found on a line is redacted from every finding that quotes that line.
     const lineSecrets = new Map<number, string[]>();
-    const secretsOnly = generated(file.path);
+    const secretsOnly = opts.secretsOnly || generated(file.path);
     for (const rule of rules) {
       if (secretsOnly && rule.category !== "secrets") continue;
       let applies = false;
@@ -484,15 +488,16 @@ export function audit(opts: AuditOptions): ScanResult {
     extraNotes.push(`End-of-life dates ${lifecycle.date ?? "undated"} (source endoflife.date, MIT licence), from the intel bundle.`);
   }
 
-  const external = findRule("VS-EXT-001");
-  if (external && opts.imported && !disabled.has(external.id)) {
+  if (opts.imported) {
     const seen = new Map<string, number>();
     for (const item of opts.imported) {
+      const rule = findRule(item.ruleId ?? "VS-EXT-001");
+      if (!rule || disabled.has(rule.id)) continue;
       const same = `${item.path}\0${item.excerpt}`;
       const n = seen.get(same) ?? 0;
       seen.set(same, n + 1);
-      const finding = toFinding(external, { path: item.path }, { line: item.line, excerpt: item.excerpt, severity: item.severity, note: scrubTokens(item.note) }, n);
-      findings.push({ ...finding, title: scrubTokens(item.title) });
+      const finding = toFinding(rule, { path: item.path }, { line: item.line, excerpt: item.excerpt, severity: item.severity, note: scrubTokens(item.note) }, n);
+      findings.push(item.title ? { ...finding, title: scrubTokens(item.title) } : finding);
     }
   }
 

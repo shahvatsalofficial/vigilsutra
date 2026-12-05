@@ -5,7 +5,7 @@
 
 {{stats}}
 
-> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.16.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
+> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.17.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
 
 ## Accuracy on real code
 

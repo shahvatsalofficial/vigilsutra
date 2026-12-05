@@ -1,6 +1,6 @@
 # Roadmap
 
-Plans, not promises. Order may change; nothing here is implemented unless the README feature matrix says so. The current release is 0.16.0. What shipped after 0.4.0 is in CHANGELOG.md. The advisory snapshot in this package is dated 2026-11-29.
+Plans, not promises. Order may change; nothing here is implemented unless the README feature matrix says so. The current release is 0.17.0. What shipped after 0.4.0 is in CHANGELOG.md. The advisory snapshot in this package is dated 2026-11-29.
 
 ## Shipped in 0.4.0
 - SHA-1 and SHA-256 git history until the time limit. The 200-commit and 2,500-blob caps are gone. Blobs over 1 MiB are skipped.
@@ -15,9 +15,10 @@ Plans, not promises. Order may change; nothing here is implemented unless the RE
 - File-copy adapters for Cursor, Codex, Gemini CLI, and Copilot. In-IDE invocation is still not automated-tested.
 
 ## Later
+- Matching distribution packages of container images against advisories; a VS Code extension; single-file binaries; control mapping to CIS; OWASP categories on rules.
 - Optional local-LLM adapters with an explicit redacted-content preview.
-- A public benchmark with recall measured by someone other than the maintainer. The 18-repo study was not re-run for 0.16.0, and recall is still unknown.
-- An independent human review. The 2026-11-01 review was not independent, and 0.16.0 does not add one.
+- A public benchmark with recall measured by someone other than the maintainer. The 18-repo study was not re-run for 0.17.0, and recall is still unknown.
+- An independent human review. The 2026-11-01 review was not independent, and 0.17.0 does not add one.
 
 ## Non-goals
 Exploitation, credential testing, deleting secrets automatically, telemetry, mandatory accounts or cloud services.

@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 - 2026-12-06
 
 ### Read before upgrading
 
+- Folders named `vigilsutra-evidence/` are now ignored by every scan.
 - Rules version is `1.20.0`: three new beta rules, 115 in all (`VS-EXT-001` appears only from `ingest`). With an intel bundle that has end-of-life data, `audit` now reports `VS-EOL-001` (medium) and `VS-EOL-002` (low), so `--fail-on medium` or `low` can newly fail.
 - Each advisory in a JSON report can now carry `aliases` (CVE ids), when the data has them.
 - Findings on the known-exploited list or reported as malicious are now listed first, ahead of other findings of higher severity.

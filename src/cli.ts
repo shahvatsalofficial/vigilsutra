@@ -34,6 +34,7 @@ import { readVex, vexSkeleton } from "./vex.js";
 import { answer, loadKnowledge } from "./lookup.js";
 import { serve } from "./mcp.js";
 import { serveLsp } from "./lsp.js";
+import { createGitCache, gitTracks } from "./git-index.js";
 import { imageSbom, scanImage } from "./image.js";
 import { buildEvidence, frameworks, verifyBundle, writeBundle } from "./evidence.js";
 
@@ -550,6 +551,7 @@ function main(): void {
       const base = typeof stateFlag === "string" ? process.cwd() : root;
       refuseLinks(base, file);
       const brief = makeBrief(result, readState(file), result.generatedAt);
+      if (gitTracks(file, createGitCache()) === true) brief.notes.push("The history file is tracked by git: whoever can commit can change what counts as new. Keep it outside the repository for a gate.");
       if (given?.skipped) brief.notes.push(`${given.skipped} SBOM component(s) without a usable package URL were not checked.`);
       const created = !existsSync(dirname(file));
       mkdirSync(dirname(file), { recursive: true, mode: 0o700 });

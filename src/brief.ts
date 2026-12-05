@@ -42,7 +42,7 @@ export interface Brief {
 }
 
 /** A package keeps its identity when an advisory is added, so the new advisory shows as a change. */
-const keyOf = (f: Finding): string => (f.dependency ? `dep:${f.dependency.ecosystem}:${f.dependency.name}@${f.dependency.version}:${f.path}` : f.fingerprint);
+export const keyOf = (f: Finding): string => (f.dependency ? `dep:${f.dependency.ecosystem}:${f.dependency.name}@${f.dependency.version}:${f.path}` : f.fingerprint);
 
 export function readState(file: string): BriefState | undefined {
   const raw = readRegular(file, MAX_BYTES);

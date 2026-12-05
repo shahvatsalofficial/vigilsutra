@@ -1,4 +1,4 @@
-# After the scan: exposed secrets, exports, daily briefs, questions and VEX
+# After the scan: exposed secrets, exports, daily briefs, questions, VEX and evidence
 
 Everything here runs offline. Nothing is contacted, and nothing in an input file is run.
 
@@ -107,3 +107,24 @@ vigilsutra audit . --vex project.openvex.json
 ```
 
 OpenVEX and CycloneDX VEX are read. A package finding is left out only when every advisory on it, by id or CVE alias, has a `not_affected` (or `false_positive`) statement with a reason for that exact version. A malicious package is never left out. VEX is read only from the file you name on the command line, never from the scanned project by itself, and the report says how many findings it removed.
+
+## Evidence for an audit
+
+```bash
+vigilsutra brief .                      # run regularly: it records when each finding first appeared
+vigilsutra evidence . --framework soc2  # or iso27001, pci
+vigilsutra evidence verify vigilsutra-evidence/soc2-2026-12-05 --public-key evidence.pub.pem
+```
+
+The bundle holds `evidence.md`, `evidence.json`, `results.json` and `SHA256SUMS`: scope, tool, rules and data versions, findings per control, what cannot be assessed, waivers with owner and expiry, and ages of open findings. With `--sign-key` (an unencrypted Ed25519 private key that you keep outside the project) the checksums are signed. `verify` without a public key only shows that the files match the checksums, which anyone who edits them can rewrite.
+
+Time limits come from the policy:
+
+```yaml
+sla.critical: 7
+sla.high: 30
+```
+
+`--fail-on-overdue` exits 1 when a finding is older than its limit, and 3 when there is no limit, history or complete scan to judge by. Ages start at the first `brief` run that saw the finding.
+
+The mapping of findings to controls is by rule category, in [`policies/controls.json`](../policies/controls.json). It is a short, community-editable table, not a reading of the standards by an assessor. **A bundle is supporting evidence, not certification or compliance.** CIS benchmarks are not mapped.

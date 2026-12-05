@@ -75,6 +75,12 @@ Commands:
   ask <question>          "is axios 1.14.1 safe", a CVE or GHSA id, or "eol nodejs 18"; local data only
       \-\-ecosystem <e>     npm (default), pypi, golang, cargo, composer, gem, maven or nuget
   mcp [path]              Serve those answers to an assistant over standard input and output (read\-only)
+  evidence [path] \-\-framework <f>  Write a dated evidence bundle: soc2, iso27001 or pci. Not a certification
+      \-\-out <dir>         New or empty folder (default ./vigilsutra\-evidence/<framework>\-<date>)
+      \-\-state <file>      Brief history for ages and time to fix (default <path>/.vigilsutra/brief.json)
+      \-\-sign\-key <file>   Sign the checksums with your Ed25519 private key
+      \-\-fail\-on\-overdue   Exit 1 if a finding is open longer than the policy's sla.<severity> days
+  evidence verify <dir> [\-\-public\-key <file>]  Check that a bundle was not changed
   rules list              List implemented rules
       \-\-maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns

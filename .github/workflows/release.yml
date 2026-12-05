@@ -15,8 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm
     permissions:
-      contents: read
-      id-token: write   # OIDC token for trusted publishing and provenance
+      contents: write       # attach the tarball, SBOM and checksums to the release
+      id-token: write       # OIDC token for trusted publishing and provenance
+      attestations: write   # signed build attestation for the release files
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -32,5 +33,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run audit:self
+      - name: Pack twice, require identical files, write SBOM and checksums
+        run: |
+          mkdir release second
+          npm pack --pack-destination release
+          npm pack --pack-destination second
+          cmp release/*.tgz second/*.tgz
+          node dist/cli.js sbom . --out release/sbom.cdx.json
+          cd release && sha256sum *.tgz sbom.cdx.json > SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
       - name: Publish with provenance
-        run: npm publish --provenance --access public
+        run: npm publish ./release/*.tgz --provenance --access public
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY"

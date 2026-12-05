@@ -1,0 +1,36 @@
+{
+  "note": "Which findings can be used as supporting evidence for which control. Titles are short paraphrases; read the standard for the requirement. This is not an assessment of compliance. Corrections are welcome.",
+  "frameworks": {
+    "soc2": {
+      "name": "SOC 2 Trust Services Criteria",
+      "controls": [
+        { "id": "CC6.1", "title": "Logical access protection, including credentials", "categories": ["secrets", "iac"] },
+        { "id": "CC6.8", "title": "Unauthorised or malicious software", "categories": ["supply", "ai-agents"] },
+        { "id": "CC7.1", "title": "Detecting vulnerabilities and unsafe configuration", "categories": ["supply", "iac", "containers", "cicd"] },
+        { "id": "CC8.1", "title": "Controlled changes", "categories": ["cicd", "code", "process"] }
+      ],
+      "cannotAssess": ["Whether controls operated over the whole audit period", "Access reviews, onboarding and offboarding", "Monitoring, incident handling and vendor management"]
+    },
+    "iso27001": {
+      "name": "ISO/IEC 27001:2022 Annex A",
+      "controls": [
+        { "id": "A.5.17", "title": "Authentication information", "categories": ["secrets"] },
+        { "id": "A.5.34", "title": "Privacy and personal data", "categories": ["privacy"] },
+        { "id": "A.8.8", "title": "Technical vulnerability management", "categories": ["supply"] },
+        { "id": "A.8.9", "title": "Configuration management", "categories": ["iac", "containers", "cicd"] },
+        { "id": "A.8.28", "title": "Secure coding", "categories": ["code", "ai-agents"] }
+      ],
+      "cannotAssess": ["The management system itself (clauses 4 to 10)", "People and physical controls", "Whether risks were assessed and accepted by the right owner"]
+    },
+    "pci": {
+      "name": "PCI DSS 4.0",
+      "controls": [
+        { "id": "2.2", "title": "Secure configuration of system components", "categories": ["iac", "containers"] },
+        { "id": "6.2.4", "title": "Preventing common software attacks", "categories": ["code"] },
+        { "id": "6.3", "title": "Identifying and addressing vulnerabilities", "categories": ["supply"] },
+        { "id": "8.6.2", "title": "No passwords hard coded in files or scripts", "categories": ["secrets"] }
+      ],
+      "cannotAssess": ["Cardholder data environment scope", "External and internal network scans and penetration tests", "Any requirement about running systems"]
+    }
+  }
+}

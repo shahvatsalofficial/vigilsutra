@@ -27,6 +27,8 @@ export interface Policy {
   eolWarnDays?: number;
   /** Fail `audit` and `eol` when something is past end of life. */
   eolFail?: boolean;
+  /** Days a finding of each severity may stay open; used by `evidence`. */
+  sla?: Partial<Record<Severity, number>>;
   /** Honour `vigilsutra-ignore` comments. Off by default: a pull request could add one. */
   allowInlineIgnores?: boolean;
   /** Where the policy came from; reported so a hostile project policy cannot silently narrow a scan. */
@@ -53,6 +55,7 @@ export const DEFAULT_IGNORE = [
   "**/.ruff_cache/**",
   "**/.tox/**",
   "**/vigilsutra-report/**",
+  "**/vigilsutra-evidence/**",
   "package-lock.json",
   "yarn.lock",
   "pnpm-lock.yaml"
@@ -97,7 +100,7 @@ export function parsePolicy(text: string): Partial<Policy> {
       out[kv[1]] = stripQuotes(kv[2].trim());
     }
   }
-  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme", "eol.warnDays", "eol.fail"]);
+  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme", "eol.warnDays", "eol.fail", "sla.critical", "sla.high", "sla.medium", "sla.low"]);
   for (const k of Object.keys(out)) if (!known.has(k)) throw new Error(`.vigilsutra.yml: unknown key "${k}"`);
   const p: Partial<Policy> = {};
   if (Array.isArray(out.ignore)) p.ignore = out.ignore;
@@ -123,6 +126,12 @@ export function parsePolicy(text: string): Partial<Policy> {
   if (eolFail !== undefined) {
     if (eolFail !== "true" && eolFail !== "false") throw new Error(`.vigilsutra.yml: eol.fail must be true or false`);
     p.eolFail = eolFail === "true";
+  }
+  for (const severity of ["critical", "high", "medium", "low"] as const) {
+    const days = out[`sla.${severity}`];
+    if (days === undefined) continue;
+    if (typeof days !== "string" || !/^\d{1,4}$/.test(days)) throw new Error(`.vigilsutra.yml: sla.${severity} must be a whole number of days from 0 to 9999`);
+    p.sla = { ...p.sla, [severity]: Number(days) };
   }
   const theme = out["report.theme"];
   if (theme !== undefined) {

@@ -125,6 +125,7 @@ Full sample reports (labelled as samples, generated from the demo project): [HTM
 | `vigilsutra ask "is axios 1.14.1 safe"` | Answer from local advisory and end-of-life data, with its date. |
 | `vigilsutra mcp [path]` | The same answers for an AI assistant over MCP, read-only. |
 | `vigilsutra vex <results.json>` / `audit --vex <file>` | Write and apply OpenVEX or CycloneDX VEX "not affected" statements. |
+| `vigilsutra evidence --framework soc2` | Dated, optionally signed bundle of supporting evidence (SOC 2, ISO 27001, PCI DSS). Not a certification. |
 | `vigilsutra rules list` / `explain <ID>` | Browse rules, fixes and false-positive notes. |
 | `vigilsutra doctor` | Environment, offline readiness, adapter status. |
 | `vigilsutra init` | Create `.vigilsutra.yml` (never overwrites). `--hook` installs `templates/pre-commit` when that hook is absent. |
@@ -216,7 +217,7 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | Manifest checks and an offline advisory snapshot (npm, PyPI, Go, Cargo, Composer, RubyGems, Maven, NuGet; built 2026-11-29) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
 | SARIF 2.1.0, JSON, Markdown, HTML, baselines, verify, dated waivers | | **Implemented** |
 | Terraform plan and Kubernetes JSON exports; SARIF and Prowler results | `VS-EXT-001` for other tools' results | **Implemented** (`ingest`). Other tools' results are not re-checked |
-| Exposed-secret guidance, daily brief, local questions, MCP server, VEX | | **Implemented** ([details](docs/response.md)). No notifications are sent |
+| Exposed-secret guidance, daily brief, local questions, MCP server, VEX, evidence bundles | | **Implemented** ([details](docs/response.md)). No notifications are sent |
 | Claude, Cursor, Codex, Gemini CLI, and Copilot skill adapters | | **Implemented** as file copy. In-IDE behaviour is not automated-tested |
 | Diff scan (`--since`) and staged scan (`--staged`, pre-commit hook) | | **Implemented** |
 | GitHub Action (`action.yml`) and a local `Dockerfile` | | **Implemented** in the repo. The image is not published to a registry |

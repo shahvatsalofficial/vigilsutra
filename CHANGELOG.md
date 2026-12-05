@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Read before upgrading
+
+- Rules version is `1.19.0`: two new beta rules, 114 in all. With an intel bundle that has end-of-life data, `audit` now reports `VS-EOL-001` (medium) and `VS-EOL-002` (low), so `--fail-on medium` or `low` can newly fail.
+- Findings on the known-exploited list or reported as malicious are now listed first, ahead of other findings of higher severity.
+
+### Changes
+
+- Dependency findings show CISA's remediation due date, ransomware use and the exploit-score percentile. New gate `--fail-on-overdue-kev`.
+- Reports name the sources of threat and lifecycle data (CISA KEV, EPSS by FIRST.org, endoflife.date).
+- End-of-life findings in `audit`, new `--fail-on-eol` on `audit`, policy keys `eol.warnDays` and `eol.fail`.
+- Eclipse Temurin, Amazon Corretto, SapMachine and Azul Zulu images, and Java in `.tool-versions`, are judged for end of life.
 - Git metadata and the index are read through one opened file, so a file swapped between the size check and the read is refused.
 - Documentation site build: quotes are escaped in diagram labels, search result links are encoded, and the deploy is tried a second time when GitHub has not listed the uploaded site yet.
 - The self-audit workflow holds `security-events: write` on its one job only.

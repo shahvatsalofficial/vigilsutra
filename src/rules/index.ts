@@ -6,7 +6,7 @@ import { agentPrivacyRules, processRules } from "./agents-privacy.js";
 import { supplyRules } from "./supply.js";
 import { dataCloudRules } from "./data-cloud.js";
 
-export const RULES_VERSION = "1.18.0";
+export const RULES_VERSION = "1.19.0";
 
 export const ALL_RULES: Rule[] = [...secretRules, ...infraRules, ...dataCloudRules, ...codeRules, ...agentPrivacyRules, ...processRules, ...supplyRules];
 
@@ -18,7 +18,7 @@ export type Maturity = "stable" | "beta";
  * Rules added in 0.11.0 and tried mostly on test cases. A rule leaves this list once its results on real
  * projects have been reviewed. Maturity is information: it does not change what fails a gate.
  */
-const BETA = /^VS-(?:SECRET-0(?:1[5-9]|2[0-7])|DB-00[3-7]|IAC-0(?:0[7-9]|1[0-3])|DOCKER-00[4-7]|AGENT-005|SUPPLY-00[56])$/;
+const BETA = /^VS-(?:SECRET-0(?:1[5-9]|2[0-7])|DB-00[3-7]|IAC-0(?:0[7-9]|1[0-3])|DOCKER-00[4-7]|AGENT-005|SUPPLY-00[56]|EOL-00[12])$/;
 
 export const maturityOf = (r: Rule): Maturity => (BETA.test(r.id) ? "beta" : "stable");
 

@@ -57,6 +57,8 @@ Commands:
       --advisories <file> Match this advisory snapshot instead of the shipped one
       --no-intel          Ignore an installed intel bundle; use the snapshot shipped with the package
       --fail-on-kev       Exit 1 if a dependency has an advisory on the known-exploited list (needs an intel bundle with kev.json)
+      --fail-on-eol       Exit 1 if something is past end of life (VS-EOL-001); needs eol.json in the bundle
+      --fail-on-overdue-kev  Exit 1 if a known-exploited advisory is past CISA's remediation date
       --min-epss <0-1>    Exit 1 if a dependency has an exploit-probability score at or above this (needs epss.json in the bundle)
       --max-intel-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
       --no-color          Plain output (also honours NO_COLOR)
@@ -134,7 +136,7 @@ const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff"
 
 const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-eol", "installed", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -407,9 +409,13 @@ function main(): void {
       const minEpssFlag = flags.get("min-epss");
       const minEpss = minEpssFlag === undefined ? undefined : Number(minEpssFlag);
       if (minEpss !== undefined && !(minEpss >= 0 && minEpss <= 1)) fail("--min-epss needs a number from 0 to 1, such as 0.1");
-      const gate = threatGate(result, flags.has("fail-on-kev"), minEpss);
+      const gate = threatGate(result, flags.has("fail-on-kev"), minEpss, flags.has("fail-on-overdue-kev") ? stamp().slice(0, 10) : undefined);
       if (gate === "fail") process.exit(1);
-      if (gate === "nodata") fail("--fail-on-kev and --min-epss need known-exploited or score data: import an intel bundle that has it (vigilsutra intel import). The gate cannot pass without it.", 3);
+      if (gate === "nodata") fail("--fail-on-kev, --fail-on-overdue-kev and --min-epss need known-exploited data (with due dates) or score data: import a current intel bundle (vigilsutra intel import). The gate cannot pass without it.", 3);
+      if (flags.has("fail-on-eol") || projectPolicy.eolFail) {
+        if (result.findings.some((f) => f.ruleId === "VS-EOL-001")) process.exit(1);
+        if (!result.intel?.eol || flags.has("staged") || flags.has("since")) fail("the end-of-life gate needs an intel bundle with eol.json and a worktree scan: import one (vigilsutra intel import). The gate cannot pass without it.", 3);
+      }
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
       return;
@@ -536,7 +542,8 @@ function main(): void {
       const root = checkRoot(pos[0] ?? ".");
       const format = String(flags.get("format") ?? "table");
       if (format !== "table" && format !== "json") fail("eol --format takes table or json");
-      const days = String(flags.get("warn-days") ?? "90");
+      const eolPolicy = loadPolicy(root, policyOpts(flags));
+      const days = String(flags.get("warn-days") ?? eolPolicy.eolWarnDays ?? 90);
       if (!/^\d{1,4}$/.test(days)) fail("--warn-days takes a whole number of days");
       const installed = flags.has("no-intel") ? null : loadInstalled(trustedKeys());
       if (installed && !installed.bundle) process.stderr.write(`vigilsutra: ${installed.problem}\n`);
@@ -549,7 +556,7 @@ function main(): void {
         writeOut(ics, eolCalendar(results, stamp()));
         process.stderr.write(`Calendar written to ${ics}\n`);
       }
-      if (flags.has("fail-on-eol") && results.some((r) => r.state === "eol")) process.exitCode = 1;
+      if ((flags.has("fail-on-eol") || eolPolicy.eolFail) && results.some((r) => r.state === "eol")) process.exitCode = 1;
       return;
     }
     case "fix": {

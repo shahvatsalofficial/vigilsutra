@@ -31,8 +31,12 @@ const CPE: Record<string, string> = {
 /** Official image names (Docker Hub library) and the product each one holds. */
 const IMAGES: Record<string, string> = {
   node: "nodejs", python: "python", ruby: "ruby", php: "php", golang: "go", postgres: "postgresql", mysql: "mysql", mariadb: "mariadb", mongo: "mongodb",
-  redis: "redis", nginx: "nginx", rabbitmq: "rabbitmq", elasticsearch: "elasticsearch", debian: "debian", ubuntu: "ubuntu", alpine: "alpine-linux"
+  redis: "redis", nginx: "nginx", rabbitmq: "rabbitmq", elasticsearch: "elasticsearch", debian: "debian", ubuntu: "ubuntu", alpine: "alpine-linux",
+  "eclipse-temurin": "eclipse-temurin", amazoncorretto: "amazon-corretto", sapmachine: "sapmachine", "azul/zulu-openjdk": "azul-zulu", "azul/zulu-openjdk-alpine": "azul-zulu"
 };
+
+/** `java temurin-17.0.2+8` in .tool-versions. */
+const JAVA: Record<string, string> = { temurin: "eclipse-temurin", corretto: "amazon-corretto", zulu: "azul-zulu", liberica: "bellsoft-liberica", sapmachine: "sapmachine", "oracle": "oracle-jdk" };
 
 const FRAMEWORKS: Record<string, string> = {
   "npm:@angular/core": "angular", "npm:vue": "vue", "npm:react": "react", "gem:rails": "rails", "pypi:django": "django",
@@ -115,7 +119,12 @@ function read(rel: string, text: string, add: Add, unknown: Unknown): void {
   else if (name === ".python-version") runtime("python", lines[0] ?? "", 1);
   else if (name === ".ruby-version") runtime("ruby", (lines[0] ?? "").replace(/^ruby-/, ""), 1);
   else if (name === "runtime.txt") each(/^python-(\d[\d.]*)/, (m, n) => runtime("python", m[1], n));
-  else if (name === ".tool-versions") each(/^\s*([\w-]+)\s+(\S+)/, (m, n) => (TOOLS[m[1]] ? runtime(TOOLS[m[1]], m[2], n) : unknown(n, `${m[1]} ${m[2]}`.slice(0, 80), "tool not known")));
+  else if (name === ".tool-versions") each(/^\s*([\w-]+)\s+(\S+)/, (m, n) => {
+    const java = m[1] === "java" ? /^([a-z]+)-(?:jre-)?(\d[\d.]*)/.exec(m[2]) : null;
+    if (java && JAVA[java[1]]) runtime(JAVA[java[1]], java[2], n, "java");
+    else if (TOOLS[m[1]]) runtime(TOOLS[m[1]], m[2], n);
+    else unknown(n, `${m[1]} ${m[2]}`.slice(0, 80), "tool not known");
+  });
   else if (name === "Gemfile") each(/^\s*ruby\s+["']([^"']+)["']/, (m, n) => runtime("ruby", m[1], n));
   else if (name === "go.mod") each(/^go\s+(\d[\d.]*)/, (m, n) => runtime("go", m[1], n));
   else if (name === "global.json") {

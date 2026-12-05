@@ -144,7 +144,7 @@ It never rewrites secrets, and never changes a hash algorithm: protocols such as
 
 The scan never goes online. To use newer advisory data, obtain a snapshot yourself, check it with `vigilsutra advisories verify <file> --sha256 <hex>` (or `--signature` with `--public-key`, Ed25519), then pass `--advisories <file>`. `scripts/build-advisories.mjs` builds one from OSV exports for npm, PyPI, Go, crates.io, Packagist, RubyGems, Maven and NuGet. Reports state the snapshot date and mark it stale after 30 days. The snapshot shipped in the package covers all of these. For machines with no network, `vigilsutra intel import <bundle>` installs a signed intel bundle (Ed25519, checked again on every audit); `--no-intel` ignores it and `--max-intel-age 72h` exits 3 on older data. See [using VigilSutra with no network](docs/air-gap.md).
 
-`vigilsutra stack` lists what a project runs on (runtimes, container images, database engines, actions, frameworks and packages) and writes CycloneDX. With a bundle that has lifecycle data, `vigilsutra eol . --fail-on-eol` reports what is past or near end of life, and `--ics` writes the dates to a calendar file. See [stack and end of life](docs/stack.md).
+`vigilsutra stack` lists what a project runs on (runtimes, container images, database engines, actions, frameworks and packages) and writes CycloneDX. With a bundle that has lifecycle data, `audit` also reports software past or near end of life, `vigilsutra eol . --fail-on-eol` gates on it, and `--ics` writes the dates to a calendar file. With known-exploited data, findings that are being attacked come first, and `--fail-on-kev`, `--fail-on-overdue-kev` and `--min-epss` gate on them. See [stack and end of life](docs/stack.md).
 
 A locked version that OSV reports as malicious, or that an attack campaign in the bundle names, is a `critical` finding, development dependencies included.
 
@@ -318,7 +318,7 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 
 **Is it a penetration-testing tool?** No. It reads files only. It does not probe live systems, exploit anything or test credentials.
 
-**Does a clean report mean my project is secure?** No. It means the 112 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-29. Name tracking stops at object fields, dynamic imports, and function returns.
+**Does a clean report mean my project is secure?** No. It means the 114 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-29. Name tracking stops at object fields, dynamic imports, and function returns.
 
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 

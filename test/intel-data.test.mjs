@@ -16,11 +16,14 @@ const CLI = resolve("dist/cli.js");
 
 test("the known-exploited and score files are read strictly", () => {
   const kev = parseKev(JSON.stringify({ dateReleased: "2026-12-01T10:00:00Z", vulnerabilities: [{ cveID: "CVE-2021-44228" }, { cveID: "bad" }, { cveID: "CVE-2021-44228" }, {}] }));
-  assert.deepEqual(kev, { date: "2026-12-01", cves: ["CVE-2021-44228"] });
+  assert.deepEqual(kev, { date: "2026-12-01", cves: ["CVE-2021-44228"], due: {}, ransomware: [] });
+  const dated = parseKev(JSON.stringify({ vulnerabilities: [{ cveID: "CVE-2021-44228", dueDate: "2021-12-24", knownRansomwareCampaignUse: "Known" }, { cveID: "CVE-2021-44229", dueDate: "soon", knownRansomwareCampaignUse: "Unknown" }] }));
+  assert.deepEqual(dated.due, { "CVE-2021-44228": "2021-12-24" });
+  assert.deepEqual(dated.ransomware, ["CVE-2021-44228"]);
   assert.throws(() => parseKev("{}"), /no vulnerability list/);
   assert.throws(() => parseKev(JSON.stringify({ vulnerabilities: [{ cveID: "x" }] })), /no CVE/);
   const epss = parseEpss("#model_version:v2025.03.14,score_date:2026-12-01T00:00:00Z\ncve,epss,percentile\nCVE-2021-44228,0.97,1\nCVE-2020-0001,1.5,1\nnot-a-cve,0.1,0\nCVE-2020-0002,,0\n");
-  assert.deepEqual(epss, { date: "2026-12-01", scores: { "CVE-2021-44228": 0.97 } });
+  assert.deepEqual(epss, { date: "2026-12-01", scores: { "CVE-2021-44228": 0.97 }, percentiles: { "CVE-2021-44228": 1 } });
   assert.throws(() => parseEpss("cve,epss\n"), /no scores/);
 });
 
@@ -134,7 +137,7 @@ test("the scheduled job's script builds a bundle the scanner accepts, and skips 
   // The whole path: an OSV record under a GHSA id must reach the known-exploited list through its CVE alias.
   const advisory = advisoriesOf(bundle).get("npm\0demo");
   assert.deepEqual(advisory[0].aliases, ["CVE-2030-0001"]);
-  assert.deepEqual(threatFor(advisory, threatOf(bundle)), { exploited: true, epss: 0.5 });
+  assert.deepEqual(threatFor(advisory, threatOf(bundle)), { exploited: true, epss: 0.5, percentile: 0.9 });
   const again = job("--previous", join(dir, "out", "latest.json"));
   assert.match(again.stdout, /^unchanged$/m, again.stderr);
   const latest = join(dir, "out", "latest.json");
@@ -166,4 +169,50 @@ test("a run is skipped only when every source tag matches and the bundle is youn
   assert.equal(isCurrent({ ...previous, generatedAt: "nonsense" }, "abc", now, 12), false);
   assert.equal(isCurrent({ ...previous, generatedAt: "2026-12-04T00:00:00Z" }, "abc", now, 12), false);
   assert.equal(isCurrent(undefined, "abc", now, 12), false);
+});
+
+const eolFile = (products) => ["eol.json", Buffer.from(JSON.stringify({ date: "2026-12-01", products }))];
+
+test("due dates, ransomware use and percentile reach the finding, and an overdue entry fails its gate", () => {
+  const kev = ["kev.json", Buffer.from(JSON.stringify({ date: "2026-12-01", cves: ["CVE-2030-0001"], due: { "CVE-2030-0001": "2026-01-31", "CVE-2030-0009": "2026-01-01" }, ransomware: ["CVE-2030-0001"] }))];
+  const epss = ["epss.json.gz", gzipSync(Buffer.from(JSON.stringify({ date: "2026-12-01", scores: { "CVE-2030-0001": 0.42 }, percentiles: { "CVE-2030-0001": 0.97349 } })))];
+  const { buffer, trusted } = bundleWith([kev, epss]);
+  const data = threatOf(readBundle(buffer, trusted));
+  assert.deepEqual([...data.due], [["CVE-2030-0001", "2026-01-31"]], "a date for an unlisted CVE is dropped");
+  const risk = threatFor([{ id: "GHSA-x", aliases: ["CVE-2030-0001"] }], data);
+  assert.deepEqual(risk, { exploited: true, ransomware: true, kevDue: "2026-01-31", epss: 0.42, percentile: 0.97349 });
+  const result = (dependency, intel = { threat: true, kevDates: true }) => ({ intel, findings: [{ dependency }] });
+  assert.equal(threatGate(result({ kevDue: "2026-01-31" }), false, undefined, "2026-02-01"), "fail");
+  assert.equal(threatGate(result({ kevDue: "2026-01-31" }), false, undefined, "2026-01-31"), "pass", "the due date itself is not overdue");
+  assert.equal(threatGate(result({}), false, undefined, "2026-02-01"), "pass");
+  assert.equal(threatGate(result({ exploited: true }, { threat: true }), false, undefined, "2026-02-01"), "nodata", "a bundle without dates cannot pass");
+});
+
+test("audit reports end-of-life software when the bundle has dates, and honours eol.warnDays", () => {
+  const soon = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
+  const { buffer, pub } = bundleWith([eolFile({ nodejs: { label: "Node.js", releases: [{ name: "18", eol: "2025-04-30" }, { name: "22", eol: soon }] }, "eclipse-temurin": { label: "Eclipse Temurin", releases: [{ name: "8", eol: "2020-01-01" }] } })]);
+  const root = mkdtempSync(join(tmpdir(), "vs-eol-"));
+  const home = mkdtempSync(join(tmpdir(), "vs-eol-home-"));
+  const project = join(root, "app");
+  mkdirSync(join(project, "web"), { recursive: true });
+  writeFileSync(join(project, ".nvmrc"), "18.2.0\n");
+  writeFileSync(join(project, "web", ".nvmrc"), "22.1.0\n");
+  writeFileSync(join(project, "Dockerfile"), "FROM eclipse-temurin:8.0.1\nUSER 1000\nHEALTHCHECK CMD true\n");
+  writeFileSync(join(root, "bundle.tgz"), buffer);
+  writeFileSync(join(root, "key.pem"), pub);
+  const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, VIGILSUTRA_INTEL_DIR: home } });
+  assert.equal(cli("intel", "trust", join(root, "key.pem")).status, 0);
+  assert.equal(cli("intel", "import", join(root, "bundle.tgz")).status, 0);
+  const found = () => JSON.parse(cli("audit", project, "--format", "json", "--no-report", "--no-history").stdout).findings.filter((f) => f.ruleId.startsWith("VS-EOL")).map((f) => `${f.ruleId} ${f.path}`).sort();
+  assert.deepEqual(found(), ["VS-EOL-001 .nvmrc", "VS-EOL-001 Dockerfile", "VS-EOL-002 web/.nvmrc"]);
+  writeFileSync(join(project, ".vigilsutra.yml"), "eol.warnDays: 10\n");
+  assert.deepEqual(found(), ["VS-EOL-001 .nvmrc", "VS-EOL-001 Dockerfile"]);
+  assert.equal(cli("audit", project, "--no-report", "--no-history").status, 0, "reporting alone does not fail");
+  assert.equal(cli("audit", project, "--no-report", "--no-history", "--fail-on-eol").status, 1);
+  writeFileSync(join(project, ".vigilsutra.yml"), "eol.fail: true\n");
+  assert.equal(cli("audit", project, "--no-report", "--no-history").status, 1);
+  assert.equal(cli("audit", project, "--no-report", "--no-history", "--no-intel").status, 3, "no data, no pass");
+  writeFileSync(join(project, ".vigilsutra.yml"), "eol.warnDays: soon\n");
+  assert.equal(cli("audit", project, "--no-report").status, 2);
+  assert.equal(JSON.parse(cli("audit", project, "--format", "json", "--no-report", "--no-policy", "--no-intel").stdout).findings.filter((f) => f.ruleId.startsWith("VS-EOL")).length, 0);
 });

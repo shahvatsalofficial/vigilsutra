@@ -75,6 +75,9 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
           ...(malicious ? { malicious: true } : {}),
           ...(risk?.exploited ? { exploited: true } : {}),
           ...(risk?.epss !== undefined ? { epss: risk.epss } : {}),
+          ...(risk?.percentile !== undefined ? { epssPercentile: risk.percentile } : {}),
+          ...(risk?.kevDue ? { kevDue: risk.kevDue } : {}),
+          ...(risk?.ransomware ? { ransomware: true } : {}),
           ...(fixedIn ? { fixedIn } : {}),
           ...(component.direct ? { direct: true } : {}),
           ...(devOnly ? { devOnly: true } : {}),
@@ -90,6 +93,8 @@ export function packageNote({ info }: PackageMatch): string {
   const fix = info.malicious
     ? "Reported as malicious: remove it, and treat secrets on any machine that installed it as exposed."
     : info.fixedIn ? `All are fixed in ${info.fixedIn}.` : "No single recorded version fixes all of them.";
-  const use = [info.exploited ? "On the known-exploited list." : "", info.epss !== undefined ? `Exploit probability ${(info.epss * 100).toFixed(1)}%.` : "", info.devOnly ? "Development dependency only." : "", info.direct ? "Direct dependency." : "", info.introducedBy ? `Introduced by ${info.introducedBy.join(" > ")}.` : ""];
+  const listed = info.exploited ? `On the known-exploited list${info.kevDue ? `, remediation due ${info.kevDue}` : ""}${info.ransomware ? ", used by ransomware" : ""}.` : "";
+  const rank = info.epssPercentile !== undefined ? ` (percentile ${Math.floor(info.epssPercentile * 100)})` : "";
+  const use = [listed, info.epss !== undefined ? `Exploit probability ${(info.epss * 100).toFixed(1)}%${rank}.` : "", info.devOnly ? "Development dependency only." : "", info.direct ? "Direct dependency." : "", info.introducedBy ? `Introduced by ${info.introducedBy.join(" > ")}.` : ""];
   return [count, fix, ...use].filter(Boolean).join(" ");
 }

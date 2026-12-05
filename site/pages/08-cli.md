@@ -44,8 +44,9 @@
 | `--installed` | Also check the packages under `node_modules`: their install scripts, and file names a campaign in the intel bundle lists. Nothing is run |
 | `--no-advisories` / `--advisories <file>` | Skip or replace the advisory snapshot |
 | `--fail-on-kev` | Exit 1 when a dependency has an advisory on the known-exploited list. Needs an intel bundle with `kev.json`; exits 3 without one |
+| `--fail-on-overdue-kev` | Exit 1 when a known-exploited advisory is past CISA's remediation date. Exits 3 when the bundle has no dates |
 | `--min-epss <0-1>` | Exit 1 when a dependency has an exploit-probability score at or above this. Needs `epss.json` in the bundle; exits 3 without one |
-| `--fail-on-eol` | `eol`: exit 1 when something is past end of life. Exits 3 without lifecycle data |
+| `--fail-on-eol` | `audit` and `eol`: exit 1 when something is past end of life. Exits 3 without lifecycle data |
 | `--warn-days <n>` | `eol`: report support ending within this many days (default 90) |
 | `--ics <file>` | `eol`: write the end dates as a calendar file |
 | `--no-intel` | Ignore an installed intel bundle and use the shipped snapshot |

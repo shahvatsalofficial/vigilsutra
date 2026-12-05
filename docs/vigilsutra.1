@@ -30,6 +30,8 @@ Commands:
       \-\-advisories <file> Match this advisory snapshot instead of the shipped one
       \-\-no\-intel          Ignore an installed intel bundle; use the snapshot shipped with the package
       \-\-fail\-on\-kev       Exit 1 if a dependency has an advisory on the known\-exploited list (needs an intel bundle with kev.json)
+      \-\-fail\-on\-eol       Exit 1 if something is past end of life (VS\-EOL\-001); needs eol.json in the bundle
+      \-\-fail\-on\-overdue\-kev  Exit 1 if a known\-exploited advisory is past CISA's remediation date
       \-\-min\-epss <0\-1>    Exit 1 if a dependency has an exploit\-probability score at or above this (needs epss.json in the bundle)
       \-\-max\-intel\-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
       \-\-no\-color          Plain output (also honours NO_COLOR)

@@ -29,8 +29,16 @@ Needs an intel bundle with `eol.json` (`vigilsutra intel import`, see [using Vig
 
 `--fail-on-eol` exits 1 when something is past end of life, and 3 when there is no lifecycle data. `--ics eol.ics` writes the end dates to a calendar file.
 
+## In `audit` reports
+
+With the same bundle installed, `audit` reports `VS-EOL-001` (past end of life, medium) and `VS-EOL-002` (ends soon, low). They are left out with `--no-intel`, `--no-advisories`, `--advisories`, `--staged` and `--since`.
+
+| Policy key | Meaning |
+|---|---|
+| `eol.warnDays: 180` | Warn this many days before support ends (default 90). Used by `audit` and `eol` |
+| `eol.fail: true` | `audit` and `eol` exit 1 when something is past end of life; the same as `--fail-on-eol` |
+
 ## Limits
 
 - Files are read line by line, not with full YAML or HCL parsers; unusual layouts can be missed.
-- End-of-life results are reported by this command only. They are not yet findings in `audit` reports, and the policy file has no keys for them.
-- Java distributions are listed but not judged, because the files do not say which distribution is used.
+- A Java version is judged only when the file names the distribution: an `eclipse-temurin`, `amazoncorretto`, `sapmachine` or `azul/zulu-openjdk` image, or `java temurin-…`, `corretto-…`, `zulu-…`, `liberica-…`, `sapmachine-…` or `oracle-…` in `.tool-versions`. A version in `pom.xml` is listed but not judged.

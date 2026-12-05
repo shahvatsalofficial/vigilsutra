@@ -24,7 +24,7 @@ Generated from the scanner by `node docs/gen-limits.mjs > docs/limits.md`. A rep
 
 ## How far the checks go
 
-- 112 rules (version 1.18.0), of which 32 are beta: they were tried mostly on test cases.
+- 114 rules (version 1.19.0), of which 34 are beta: they were tried mostly on test cases.
 - Rules match text patterns. Code is not executed, and data flow is followed only for some JavaScript and Python request values.
 - A secret finding shows that a value has the format of a credential. No credential is tested.
 - Advisory matching compares versions with a bundled snapshot. Newer advisories are missing, and reachability is not checked.

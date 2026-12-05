@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Documentation: test count, coverage, CodeQL, Scorecard and supply-chain figures remeasured on 2026-12-06 and corrected.
+
 ## 0.17.0 - 2026-12-06
 
 ### Read before upgrading

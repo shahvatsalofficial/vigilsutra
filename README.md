@@ -302,20 +302,20 @@ More in [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Proof: what has actually been verified
 
-Everything here can be re-run; the full evidence index is [docs/assurance](docs/assurance/README.md). Measured 2026-11-01 unless stated. The test and coverage rows are the 2026-11-07 run. They were not remeasured for 0.15.0.
+Everything here can be re-run; the full evidence index is [docs/assurance](docs/assurance/README.md). Each row says when it was measured; older figures are marked as such.
 
 | Check | Result |
 |---|---|
-| Automated tests (`npm test`) | 126 tests: **125 passed, 0 failed, 1 skipped** (file-symlink test; Windows denied symlink creation, the directory-junction case does run). Count from the 0.4.0 Windows run on 2026-11-07 |
-| Test coverage | **95.38 % lines, 79.88 % branches, 96.14 % functions** on 2026-11-07 (126 tests). The 2026-11-01 figure was higher because `git-objects.ts`, the advisory loader, and the CLI have branches the suite does not hit ([details](docs/assurance/coverage.md)) |
-| CI | GitHub Actions on Ubuntu and Windows, Node 20, 22, 24 and 26. macOS is not in the required matrix: hosted `macos-latest` jobs were queued and cancelled with zero steps, so they failed the check before any test ran. The suite is plain Node with no native addon. Linux also runs an audit inside a network namespace with no network |
+| Automated tests (`npm test`) | 349 tests: **347 passed, 0 failed, 2 skipped** (both need symlinks, which this Windows machine cannot create; Linux CI runs them). 0.17.0 source, Windows 11, Node 24.15, 2026-12-06 |
+| Test coverage | **96.64 % lines, 81.07 % branches, 96.10 % functions** of the compiled `dist/`, same run. Branch coverage is lowest in the command-line and lookup code ([details](docs/assurance/coverage.md)) |
+| CI | GitHub Actions on Ubuntu and Windows, Node 20, 22, 24 and 26. macOS is not in the required matrix and is run only by hand: hosted `macos-latest` jobs were queued and cancelled with zero steps, so they failed the check before any test ran. The suite is plain Node with no native addon. Linux also runs an audit inside a network namespace with no network |
 | Offline claim | Runtime test blocks network, DNS and subprocess APIs and fails if any attempt is made ([how](docs/assurance/offline-verification.md)) |
 | Fuzzing / ReDoS | Every shipped rule, 16 adversarial shapes, 12 file kinds, under 1,500 ms per 1,000-line file. The 94 ms figure is from 2026-11-01 and was not re-measured as a leaderboard ([details](docs/assurance/fuzzing.md)) |
-| Real-world accuracy | The v0.1.0 study ran on **18 public repositories** (Juice Shop, NodeGoat, TerraGoat, Kubernetes Goat, Django, Prometheus and more). 240 findings labeled in three samples: false-positive share **18 %** with the released rules, **10 %** after round 1, **0 of 32** on a final untouched sample (95 % upper bound about 9 %). That study was **not** re-run for 0.15.0 ([method and caveats](docs/assurance/benchmark.md)) |
+| Real-world accuracy | The v0.1.0 study ran on **18 public repositories** (Juice Shop, NodeGoat, TerraGoat, Kubernetes Goat, Django, Prometheus and more). 240 findings labeled in three samples: false-positive share **18 %** with the released rules, **10 %** after round 1, **0 of 32** on a final untouched sample (95 % upper bound about 9 %). That study was **not** re-run for any release after 0.1.x ([method and caveats](docs/assurance/benchmark.md)) |
 | Compared with other tools | Same commits through Gitleaks and Semgrep. Gitleaks finds more secret types; Semgrep covers code VigilSutra does not; overlap is small. Use them together ([results](docs/assurance/benchmark.md#comparison-with-other-open-source-scanners)) |
-| Independent static analysis | GitHub CodeQL (`security-extended`) runs on every push; its 5 alerts were fixed or dismissed with reasons. OpenSSF Scorecard result is public: 5.5 / 10 at first run (weak spots: no branch protection or code review requirement, repository age, no OpenSSF best-practices badge) |
-| Supply chain | Zero runtime dependencies, SBOMs published, `npm audit` clean, Actions pinned to SHAs ([details](docs/assurance/supply-chain.md)) |
-| Security review | Internal review plus GitHub CodeQL on every push; ten fixes, each with a test ([details](docs/assurance/internal-review.md)). **Not independent**; [reviewers wanted](docs/assurance/REVIEW-REQUEST.md) |
+| Independent static analysis | GitHub CodeQL (`security-extended`) runs on pushes and pull requests; on 2026-12-06 it had raised 20 alerts and none was open. OpenSSF Scorecard result is public: 6.6 / 10 on 2026-12-05 (weak spots: no required code review, repository age, no fuzzing integration or OpenSSF best-practices badge) |
+| Supply chain | Zero runtime dependencies, an SBOM, checksums and attestation attached to releases from 0.17.0, `npm audit` 0 vulnerabilities on 2026-12-06, Actions pinned to SHAs ([details](docs/assurance/supply-chain.md)) |
+| Security review | Internal review of 2026-11-01 with ten fixes, each with a test ([details](docs/assurance/internal-review.md)), plus CodeQL since. **Not independent**; [reviewers wanted](docs/assurance/REVIEW-REQUEST.md) |
 | Speed | 18 repositories (up to 5,600 files) scanned on a Linux runner; Django in about 1.3 s |
 
 **Not measured:** recall (how many real problems are missed), independent labels, independent review, Trivy/CodeQL comparison, very large monorepos. Labels were assigned by an AI assistant, not an independent human.

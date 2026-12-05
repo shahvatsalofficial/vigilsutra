@@ -1861,7 +1861,6 @@ test("adapters: claude install is previewable, non-destructive, and reversible",
 
   assert.equal(cli(["adapters", "install", "claude", "--project", root]).status, 0);
   const skill = join(root, ".claude", "skills", "vigilsutra-prime", "SKILL.md");
-  assert.ok(existsSync(skill));
   assert.match(readFileSync(skill, "utf8"), /^---\r?\nname: vigilsutra-prime\r?\n/);
 
   writeFileSync(skill, "USER EDIT");
@@ -2207,7 +2206,7 @@ test("a request-like name is tracked across a relative import", () => {
 });
 
 test("advisory snapshot matches a lockfile version and skips a fixed one", () => {
-  const dbFile = join(tmpdir(), "vs-adv-" + Date.now() + ".json");
+  const dbFile = join(mkdtempSync(join(tmpdir(), "vs-adv-")), "db.json");
   writeFileSync(dbFile, JSON.stringify({
     packages: {
       "npm\u0000left-pad": [

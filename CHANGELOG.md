@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Git metadata and the index are read through one opened file, so a file swapped between the size check and the read is refused.
+- Documentation site build: quotes are escaped in diagram labels, search result links are encoded, and the deploy is tried a second time when GitHub has not listed the uploaded site yet.
+- The self-audit workflow holds `security-events: write` on its one job only.
 - The `intel` workflow is scheduled four times an hour, because GitHub delayed or dropped most hourly runs, and writes the build time into the release notes.
 
 ## 0.16.0 - 2026-12-04

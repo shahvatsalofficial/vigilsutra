@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-12-05T18:54:32.674Z",
+  "sourcesTag": "8088968a3801a5ee02ec4adf5fdb10f78f78355432d54ad21935e2add1fc5d96",
+  "dataSha256": "62494426e6bb57e6837b3318bbdf809d0195602b1b6645216ba31c39b8768836",
+  "sha256": "9224a3a79adb305d52535235aeece732825669c741a73bb1d311ef7e403da453",
+  "bytes": 8184198,
+  "advisoryDate": "2026-12-05",
+  "kevDate": "2026-12-04",
+  "epssDate": "2026-12-05",
+  "eolDate": "2026-12-05",
+  "files": 12
+}

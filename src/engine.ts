@@ -7,7 +7,8 @@ import { isTestPath } from "./rules/util.js";
 import { inventory, type Inventory } from "./scope.js";
 import { blobHash, headReader, locateGit, revisionTree, scanHistory, stagedBlobs } from "./git-objects.js";
 import { createGitCache, gitTracks } from "./git-index.js";
-import { readComponents, unreadManifests } from "./components.js";
+import { readComponents, unreadManifests, type Component } from "./components.js";
+import { coveredBy, type NotAffected } from "./vex.js";
 import { openAdvisoryDb, snapshotInfo, defaultAdvisoryPath, loadAdvisoryDb } from "./advisories.js";
 import { advisoriesOf, campaignsOf, describe, loadInstalled, trustedKeys, type Campaign } from "./intel.js";
 import { installedPackages } from "./installed.js";
@@ -59,6 +60,23 @@ export interface AuditOptions {
   files?: ScannedFile[];
   /** Rules from a file the caller named; see custom-rules.ts. */
   extraRules?: Rule[];
+  /** Match advisories against exactly these packages instead of reading the project's manifests. */
+  components?: Component[];
+  /** Statements from a VEX file the caller named: package findings they cover are not listed. */
+  vex?: NotAffected[];
+  /** Results of another tool, listed as VS-EXT-001. */
+  imported?: ImportedFinding[];
+  /** Judge only what was handed in: nothing about the project itself, such as its security policy. */
+  evidenceOnly?: boolean;
+}
+
+export interface ImportedFinding {
+  path: string;
+  line: number;
+  severity: Severity;
+  title: string;
+  excerpt: string;
+  note: string;
 }
 
 function sha(s: string): string {
@@ -296,7 +314,7 @@ export function audit(opts: AuditOptions): ScanResult {
       inv.stats.truncatedReason = inv.stats.truncatedReason ?? "git history stopped at the time limit";
     }
     historyRan = hist.commitsSeen > 0 || hist.notes.some((n) => n.startsWith("Git history read"));
-  } else {
+  } else if (!opts.evidenceOnly) {
     extraNotes.push("Git history was not scanned (--no-history).");
   }
   propagateTaint(files);
@@ -305,7 +323,7 @@ export function audit(opts: AuditOptions): ScanResult {
   let campaigns: Campaign[] = [];
   let lifecycle: EolData | undefined;
   let opened: { db: ReturnType<typeof loadAdvisoryDb> | null; note: string };
-  if (opts.advisories === false) opened = { db: null, note: "Advisory matching was skipped (--no-advisories)." };
+  if (opts.advisories === false) opened = { db: null, note: opts.evidenceOnly ? "Advisory matching does not apply to this input." : "Advisory matching was skipped (--no-advisories)." };
   else if (opts.advisoriesFile || opts.noIntel) opened = openAdvisoryDb(opts.advisoriesFile);
   else {
     const installed = loadInstalled(trustedKeys());
@@ -413,10 +431,10 @@ export function audit(opts: AuditOptions): ScanResult {
   const advRule = findRule("VS-SUPPLY-004");
   if (advRule && opened.db && !disabled.has(advRule.id)) {
     const skipped = makeIgnoreMatcher(policy.ignore.slice(DEFAULT_POLICY.ignore.length));
-    const unread = unreadManifests(root, skipped);
+    const unread = opts.components ? [] : unreadManifests(root, skipped);
     if (unread.length) extraNotes.push(`Dependency files found but not read: ${unread.slice(0, 10).join(", ")}${unread.length > 10 ? ` and ${unread.length - 10} more` : ""}.`);
     // Malicious packages first, so the cap below can never drop one.
-    const matches = packageMatches(readComponents(root, skipped), opened.db, threat).sort((a, b) => Number(!!b.info.malicious) - Number(!!a.info.malicious));
+    const matches = packageMatches(opts.components ?? readComponents(root, skipped), opened.db, threat).sort((a, b) => Number(!!b.info.malicious) - Number(!!a.info.malicious));
     const shown = matches.slice(0, 500);
     if (matches.length > shown.length) extraNotes.push(`${matches.length - shown.length} package(s) with advisories were not listed (cap 500).`);
     for (const m of shown) {
@@ -466,8 +484,20 @@ export function audit(opts: AuditOptions): ScanResult {
     extraNotes.push(`End-of-life dates ${lifecycle.date ?? "undated"} (source endoflife.date, MIT licence), from the intel bundle.`);
   }
 
+  const external = findRule("VS-EXT-001");
+  if (external && opts.imported && !disabled.has(external.id)) {
+    const seen = new Map<string, number>();
+    for (const item of opts.imported) {
+      const same = `${item.path}\0${item.excerpt}`;
+      const n = seen.get(same) ?? 0;
+      seen.set(same, n + 1);
+      const finding = toFinding(external, { path: item.path }, { line: item.line, excerpt: item.excerpt, severity: item.severity, note: scrubTokens(item.note) }, n);
+      findings.push({ ...finding, title: scrubTokens(item.title) });
+    }
+  }
+
   const proc = findRule("VS-PROC-001");
-  if (proc && !disabled.has(proc.id) && !inv.stats.truncated) {
+  if (proc && !opts.evidenceOnly && !disabled.has(proc.id) && !inv.stats.truncated) {
     const found = ["security.md", ".github/security.md", "docs/security.md"].some((p) => [...inv.allPaths].some((x) => x.toLowerCase() === p));
     if (!found) {
       findings.push({
@@ -492,6 +522,7 @@ export function audit(opts: AuditOptions): ScanResult {
   const lineMap = new Map(files.map((f) => [f.path, f.lines]));
   let inlineApplied = 0;
   let inlineExpired = 0;
+  let notAffected = 0;
   const hidden: Suppressed[] = [];
   const hide = (finding: Finding, reason: string): false => {
     hidden.push({ finding, reason });
@@ -506,6 +537,11 @@ export function audit(opts: AuditOptions): ScanResult {
     if (exact || moved >= 0) {
       suppressed++;
       return hide(f, "accepted in the baseline");
+    }
+    const clear = opts.vex && f.dependency ? coveredBy(f.dependency, opts.vex) : undefined;
+    if (clear) {
+      notAffected++;
+      return hide(f, `VEX not affected: ${clear}`);
     }
     const ignore = policy.allowInlineIgnores ? inlineIgnore(f, lineMap.get(f.path)) : undefined;
     if (ignore) {
@@ -568,6 +604,7 @@ export function audit(opts: AuditOptions): ScanResult {
       `Scan scope was changed by ${policy.source}: ${policy.userIgnores ?? 0} extra ignore pattern(s), ${policy.disableRules.length} disabled rule(s), ${policy.waivers.length} waiver(s)${limitsOverridden ? ", custom limits" : ""}. If you did not write this policy (for example when auditing someone else's repository), re-run with --no-policy.`
     );
   }
+  if (opts.vex) limitations.push(`${notAffected} package finding(s) were left out because the VEX file says every advisory on them does not affect this version. VigilSutra did not check those statements.`);
   if (inlineApplied) limitations.push(`${inlineApplied} finding(s) were hidden by inline vigilsutra-ignore comments, which the policy allows.`);
   if (inlineExpired) limitations.push(`${inlineExpired} inline vigilsutra-ignore comment(s) have expired. Those findings stay in the report.`);
   const unexplained = policy.waivers.filter((w) => !w.reason).length;

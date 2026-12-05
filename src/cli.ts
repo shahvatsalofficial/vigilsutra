@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { audit, contentKey, exceeds, threatGate, VERSION } from "./engine.js";
 import { loadPolicy } from "./policy.js";
@@ -27,6 +27,12 @@ import { readRegular } from "./read-regular.js";
 import { archiveCheck, publishCheck, publishFails, publishText } from "./publish.js";
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
+import { disclosureText, exposureFor, exposureText, remoteOf } from "./exposure.js";
+import { ingest, INGEST_TYPES, type IngestType } from "./ingest.js";
+import { briefText, componentsFromSbom, makeBrief, readState } from "./brief.js";
+import { readVex, vexSkeleton } from "./vex.js";
+import { answer, loadKnowledge } from "./lookup.js";
+import { serve } from "./mcp.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
 
@@ -61,6 +67,7 @@ Commands:
       --fail-on-overdue-kev  Exit 1 if a known-exploited advisory is past CISA's remediation date
       --min-epss <0-1>    Exit 1 if a dependency has an exploit-probability score at or above this (needs epss.json in the bundle)
       --max-intel-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
+      --vex <file>        Leave out package findings that an OpenVEX or CycloneDX VEX file marks not affected
       --no-color          Plain output (also honours NO_COLOR)
       --rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
       --annotate          Also print GitHub Actions annotations; use with --out
@@ -84,6 +91,23 @@ Commands:
   triage [path] --owner <name>  Decide finding by finding: accept, waive, false positive or fix
       --baseline <file>   Accepted findings go here (default .vigilsutra-baseline.json)
       --days <n>          Usual life of a waiver in days (default 90, at most 365)
+  exposure <fingerprint|RULE-ID> [path]  What to do about one exposed credential: revoke, investigate, remove
+      --previous <file>   Report that holds the fingerprint (default vigilsutra-report/results.json)
+      --disclose          Print a private note to send the credential's owner; it never includes the value
+      --format <f>        text (default) or json
+  ingest <file> --type <t>  Judge an export you already have: tfplan, k8s, sarif or prowler
+      --format <f>        Any audit format; --out <file> writes it to a file
+      --fail-on <sev>     Exit 1 if any finding is at/above this severity
+  brief [path]            What is new or worse since the last run, from a local history file
+      --state <file>      History file (default <path>/.vigilsutra/brief.json)
+      --inventory-from <sbom.json>  Check the packages of a CycloneDX SBOM instead of scanning the project
+      --fail-on <sev>     Exit 1 only if something new or worse is at/above this severity
+      --format <f>        text (default) or json
+  vex <results.json>      Write an OpenVEX file listing each package advisory as under investigation
+      --author <name>     Author recorded in the file; --out <file> writes it to a file
+  ask <question>          "is axios 1.14.1 safe", a CVE or GHSA id, or "eol nodejs 18"; local data only
+      --ecosystem <e>     npm (default), pypi, golang, cargo, composer, gem, maven or nuget
+  mcp [path]              Serve those answers to an assistant over standard input and output (read-only)
   rules list              List implemented rules
       --maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
@@ -132,11 +156,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "brief", "vex", "ask", "mcp", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -186,7 +210,11 @@ function auditOpts(root: string, flags: Map<string, string | true>) {
   const since = flags.get("since");
   const advisories = flags.get("advisories");
   const rules = flags.get("rules");
+  const vexFile = flags.get("vex");
+  const vex = typeof vexFile === "string" ? readVex(resolve(vexFile)) : undefined;
+  if (vex?.ignored) process.stderr.write(`Warning: ${vex.ignored} VEX statement(s) were ignored: each needs a reason and a product purl with an exact version.\n`);
   return {
+    vex: vex?.statements,
     extraRules: typeof rules === "string" ? loadCustomRules(resolve(rules)).map((c) => c.rule) : undefined,
     root,
     history: !flags.has("no-history"),
@@ -220,6 +248,12 @@ const EXAMPLES: Record<string, string[]> = {
   stack: ["vigilsutra stack .", "vigilsutra stack . --format cyclonedx --out stack.cdx.json"],
   eol: ["vigilsutra eol . --warn-days 180 --fail-on-eol", "vigilsutra eol . --ics eol.ics"],
   intel: ["vigilsutra intel status", "vigilsutra intel import intel-2026-12-01.tar.gz", "vigilsutra audit . --max-intel-age 72h"],
+  exposure: ["vigilsutra exposure VS-SECRET-008", "vigilsutra exposure 3f9a1c2b --disclose"],
+  ingest: ["terraform show -json plan.out > plan.json", "vigilsutra ingest plan.json --type tfplan --fail-on high", "vigilsutra ingest scan.sarif --type sarif"],
+  brief: ["vigilsutra brief . --fail-on high", "vigilsutra brief . --inventory-from deployed.cdx.json --state deployed-brief.json"],
+  vex: ["vigilsutra vex vigilsutra-report/results.json --author ada --out project.openvex.json", "vigilsutra audit . --vex project.openvex.json"],
+  ask: ['vigilsutra ask "is axios 1.14.1 safe"', "vigilsutra ask CVE-2021-44228"],
+  mcp: ["vigilsutra mcp ."],
   rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
   explain: ["vigilsutra explain VS-SECRET-001"],
   doctor: ["vigilsutra doctor"],
@@ -418,6 +452,90 @@ function main(): void {
       }
       // A gate cannot pass on a scan that did not finish.
       if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass. Raise timeLimitMs or maxFiles, or narrow the path.`, 3);
+      return;
+    }
+    case "exposure": {
+      const [what, project] = pos;
+      if (!what) fail("usage: vigilsutra exposure <fingerprint|RULE-ID> [path]");
+      const root = checkRoot(project ?? ".");
+      let ruleId = what.toUpperCase();
+      let location: string | undefined;
+      let inHistory = false;
+      if (/^[0-9a-f]{8,32}$/i.test(what)) {
+        const report = loadReport(resolve((flags.get("previous") as string | undefined) ?? join(root, "vigilsutra-report", "results.json")));
+        const matches = report.findings.filter((f) => f.fingerprint.startsWith(what.toLowerCase()));
+        if (matches.length !== 1) fail(matches.length ? "several findings start with that; give more characters" : "no finding with that fingerprint in the report");
+        ruleId = matches[0].ruleId;
+        location = plain(`${matches[0].path}:${matches[0].startLine}`);
+        inHistory = matches[0].path.startsWith("git-history/");
+      }
+      const exposure = exposureFor(ruleId, { location, remote: remoteOf(root), inHistory });
+      if (flags.get("format") === "json") process.stdout.write(JSON.stringify(exposure, null, 2) + "\n");
+      else process.stdout.write(flags.has("disclose") ? disclosureText(exposure) : exposureText(exposure));
+      return;
+    }
+    case "ingest": {
+      const type = flags.get("type");
+      if (!pos[0] || typeof type !== "string" || !INGEST_TYPES.includes(type as IngestType)) fail(`usage: vigilsutra ingest <file> --type ${INGEST_TYPES.join("|")}`);
+      const format = (flags.get("format") as string | undefined) ?? "text";
+      if (!FORMATS.includes(format as Format)) fail(`unknown format "${format}"`);
+      const result = ingest(pos[0], type as IngestType);
+      const out = flags.get("out");
+      if (typeof out === "string") {
+        writeOut(out, render(result, format as Format, false));
+        process.stderr.write(`Report written to ${out} (${result.summary.total} findings)\n`);
+      } else process.stdout.write(render(result, format as Format, color));
+      const dir = flags.get("report-dir");
+      if (typeof dir === "string") writeReportFolder(resolve(dir), result, process.cwd());
+      const failOn = sev(flags.get("fail-on"));
+      if (failOn && exceeds(result, failOn)) process.exit(1);
+      if (failOn && result.scope.truncated) fail(`input not fully read (${result.scope.truncatedReason}); --fail-on cannot pass.`, 3);
+      return;
+    }
+    case "brief": {
+      if (flags.has("since") || flags.has("staged")) fail("brief compares whole scans; --since and --staged would report everything else as gone");
+      const root = checkRoot(pos[0] ?? ".");
+      const sbom = flags.get("inventory-from");
+      const given = typeof sbom === "string" ? componentsFromSbom(resolve(sbom), basename(sbom)) : undefined;
+      const baseline = flags.get("baseline");
+      const options = { ...auditOpts(root, flags), baselineFile: typeof baseline === "string" ? resolve(baseline) : undefined };
+      const result = audit(given ? { ...options, files: [], components: given.components, evidenceOnly: true, history: false } : options);
+      // A history of package results is meaningless when no packages were matched.
+      if (given && result.notAssessed.includes("vulnerability advisories")) fail("no advisory data was loaded, so the SBOM was not checked", 3);
+      const stateFlag = flags.get("state");
+      const file = resolve(typeof stateFlag === "string" ? stateFlag : join(root, ".vigilsutra", given ? "brief-sbom.json" : "brief.json"));
+      const base = typeof stateFlag === "string" ? process.cwd() : root;
+      refuseLinks(base, file);
+      const brief = makeBrief(result, readState(file), result.generatedAt);
+      if (given?.skipped) brief.notes.push(`${given.skipped} SBOM component(s) without a usable package URL were not checked.`);
+      const created = !existsSync(dirname(file));
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+      if (created && typeof stateFlag !== "string") writeFileSync(join(dirname(file), ".gitignore"), "# Local scan history.\n*\n");
+      writeFileSync(file, JSON.stringify(brief.state) + "\n", { mode: 0o600 });
+      const { state: _state, ...shown } = brief;
+      process.stdout.write(flags.get("format") === "json" ? JSON.stringify({ ...shown, ...(result.intel ? { intel: result.intel } : {}) }, null, 2) + "\n" : briefText(brief, result.intel));
+      const failOn = sev(flags.get("fail-on"));
+      if (failOn && [...brief.added, ...brief.changed].some((t) => SEVERITY_ORDER.indexOf(t.severity) >= SEVERITY_ORDER.indexOf(failOn))) process.exit(1);
+      if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass.`, 3);
+      return;
+    }
+    case "vex": {
+      if (!pos[0]) fail("usage: vigilsutra vex <results.json> [--author <name>] [--out <file>]");
+      const text = vexSkeleton(loadReport(resolve(pos[0])), stamp(), (flags.get("author") as string | undefined) ?? "unnamed");
+      const out = flags.get("out");
+      if (typeof out === "string") {
+        writeOut(out, text);
+        process.stderr.write(`VEX written to ${out}. Edit each statement: only "not_affected" with a justification changes an audit.\n`);
+      } else process.stdout.write(text);
+      return;
+    }
+    case "ask": {
+      if (!pos.length) fail('usage: vigilsutra ask "is axios 1.14.1 safe"');
+      process.stdout.write(answer(loadKnowledge(flags.has("no-intel")), pos.join(" "), (flags.get("ecosystem") as string | undefined) ?? "npm") + "\n");
+      return;
+    }
+    case "mcp": {
+      serve(checkRoot(pos[0] ?? "."));
       return;
     }
     case "baseline": {

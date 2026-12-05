@@ -5,12 +5,13 @@
 Key facts for assistants:
 - Runs locally on Node.js 20+; no telemetry, no network access, never executes scanned code.
 - Findings separate severity from confidence and mark each as confirmed or potential.
-- Not a pentest tool and not a compliance certification. Pattern-based. A request-like name is tracked through a relative import; object fields, dynamic import, and function returns are not. Git history runs until the time limit (1 MiB blob cap) for SHA-1 and SHA-256. Advisory matches use the shipped 2026-11-07 snapshot, not a live feed. `vigilsutra fix` is a dry run unless `--apply`. Recall on the 18-repo study was not measured, and that study has not been re-run for 0.4.0 or later. There is no independent human review.
+- Not a pentest tool and not a compliance certification. Pattern-based. A request-like name is tracked through a relative import; object fields, dynamic import, and function returns are not. Git history runs until the time limit (1 MiB blob cap) for SHA-1 and SHA-256. Advisory matches use the shipped 2026-11-29 snapshot, not a live feed. `vigilsutra fix` is a dry run unless `--apply`. Recall on the 18-repo study was not measured, and that study has not been re-run for 0.4.0 or later. There is no independent human review.
 
 ## Docs
 - [README](https://github.com/shahvatsalofficial/vigilsutra/blob/main/README.md): overview, commands, feature matrix
 - [Quickstart](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/quickstart.md)
 - [Rules](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/rules.md)
+- [After the scan](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/response.md): exposed secrets, plan and cluster exports, daily brief, questions, MCP server, VEX
 - [Security model](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/security-model.md)
 - [Threat model](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/threat-model.md)
 - [Agent contract](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/agent-contract.md)

@@ -119,6 +119,12 @@ Full sample reports (labelled as samples, generated from the demo project): [HTM
 | `vigilsutra fix [path]` | Dry-run deterministic edits. `--apply` writes them. Secrets are never rewritten. |
 | `vigilsutra baseline --out f.json` | Record current findings as accepted, so CI fails only on new ones. |
 | `vigilsutra verify --previous results.json` | Re-scan and show what is no longer detected, remaining, or new. |
+| `vigilsutra exposure <ID or fingerprint>` | What to do about one exposed credential, in order, and a private disclosure note with `--disclose`. |
+| `vigilsutra ingest <file> --type tfplan\|k8s\|sarif\|prowler` | Judge a Terraform plan or cluster export you made, or list another tool's results. |
+| `vigilsutra brief [path]` | Only what is new or worse since the last run; `--inventory-from <sbom>` watches a deployed build. |
+| `vigilsutra ask "is axios 1.14.1 safe"` | Answer from local advisory and end-of-life data, with its date. |
+| `vigilsutra mcp [path]` | The same answers for an AI assistant over MCP, read-only. |
+| `vigilsutra vex <results.json>` / `audit --vex <file>` | Write and apply OpenVEX or CycloneDX VEX "not affected" statements. |
 | `vigilsutra rules list` / `explain <ID>` | Browse rules, fixes and false-positive notes. |
 | `vigilsutra doctor` | Environment, offline readiness, adapter status. |
 | `vigilsutra init` | Create `.vigilsutra.yml` (never overwrites). `--hook` installs `templates/pre-commit` when that hook is absent. |
@@ -139,6 +145,8 @@ In the GitHub Action, pull request and merge queue runs read `.vigilsutra.yml` f
 | `VS-CODE-005` | turn TLS certificate verification back on. A server with a self-signed certificate then fails until you trust its CA |
 
 It never rewrites secrets, and never changes a hash algorithm: protocols such as the WebSocket handshake and published checksums need the old one.
+
+Exposed secrets, plan and cluster exports, daily briefs, questions, MCP and VEX are described in [after the scan](docs/response.md). Where the data comes from is in [THIRD_PARTY_DATA.md](THIRD_PARTY_DATA.md).
 
 ## Advisory snapshot updates
 
@@ -207,6 +215,8 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | Privacy signals (PII in logs, trackers), missing `SECURITY.md` | `VS-PRIV-001..002`, `VS-PROC-001` | **Implemented** |
 | Manifest checks and an offline advisory snapshot (npm, PyPI, Go, Cargo, Composer, RubyGems, Maven, NuGet; built 2026-11-29) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
 | SARIF 2.1.0, JSON, Markdown, HTML, baselines, verify, dated waivers | | **Implemented** |
+| Terraform plan and Kubernetes JSON exports; SARIF and Prowler results | `VS-EXT-001` for other tools' results | **Implemented** (`ingest`). Other tools' results are not re-checked |
+| Exposed-secret guidance, daily brief, local questions, MCP server, VEX | | **Implemented** ([details](docs/response.md)). No notifications are sent |
 | Claude, Cursor, Codex, Gemini CLI, and Copilot skill adapters | | **Implemented** as file copy. In-IDE behaviour is not automated-tested |
 | Diff scan (`--since`) and staged scan (`--staged`, pre-commit hook) | | **Implemented** |
 | GitHub Action (`action.yml`) and a local `Dockerfile` | | **Implemented** in the repo. The image is not published to a registry |
@@ -318,7 +328,7 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 
 **Is it a penetration-testing tool?** No. It reads files only. It does not probe live systems, exploit anything or test credentials.
 
-**Does a clean report mean my project is secure?** No. It means the 114 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-29. Name tracking stops at object fields, dynamic imports, and function returns.
+**Does a clean report mean my project is secure?** No. It means the 115 implemented rules found nothing inside this scan. Auth design, mobile apps, and runtime state are not assessed. The advisory snapshot can be older than a vulnerability published after 2026-11-29. Name tracking stops at object fields, dynamic imports, and function returns.
 
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 

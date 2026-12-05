@@ -324,7 +324,7 @@ export function cycloneDx(components: Component[], version: string, project: { n
   return JSON.stringify(bom, null, 2) + "\n";
 }
 
-function purl(c: Component): string {
+export function purl(c: Component): string {
   if (c.ecosystem === "npm") return `pkg:npm/${c.name.replace(/^@/, "%40")}@${c.version}`;
   // The purl type and PEP 503 treat runs of `-`, `_` and `.` in PyPI names as one hyphen.
   if (c.ecosystem === "pypi") return `pkg:pypi/${c.name.toLowerCase().replace(/[-_.]+/g, "-")}@${c.version}`;

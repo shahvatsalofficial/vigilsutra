@@ -70,7 +70,7 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
           ecosystem: component.ecosystem,
           name: component.name,
           version: component.version,
-          advisories: matches.map((m) => ({ id: m.advisory.id, severity: MALICIOUS.test(m.advisory.id) ? ("critical" as const) : m.advisory.severity, ...(m.advisory.fixed ? { fixed: m.advisory.fixed } : {}) })),
+          advisories: matches.map((m) => ({ id: m.advisory.id, severity: MALICIOUS.test(m.advisory.id) ? ("critical" as const) : m.advisory.severity, ...(m.advisory.fixed ? { fixed: m.advisory.fixed } : {}), ...(m.advisory.aliases?.length ? { aliases: m.advisory.aliases } : {}) })),
           ids,
           ...(malicious ? { malicious: true } : {}),
           ...(risk?.exploited ? { exploited: true } : {}),

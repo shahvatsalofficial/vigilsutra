@@ -82,6 +82,14 @@
 | `vigilsutra triage [path] --owner <name>` | Accept, waive or mark findings one by one; `--days` sets the usual waiver life |
 | `--report-url <url>` | Link to the full report in a `pr-comment` |
 | `vigilsutra waivers [path]` | List waivers with owner, reason and days left |
+| `vigilsutra exposure <RULE-ID or fingerprint> [path]` | Steps for one exposed credential. `--disclose` writes a private note without the value |
+| `vigilsutra ingest <file> --type <t>` | Judge a `tfplan` or `k8s` export, or list `sarif` or `prowler` results |
+| `vigilsutra brief [path]` | What is new or worse since the last run. `--state`, `--inventory-from <sbom.json>`, `--fail-on` |
+| `vigilsutra ask <question>` | Package, advisory id or end-of-life question answered from local data. `--ecosystem` |
+| `vigilsutra mcp [path]` | Read-only Model Context Protocol server over standard input and output |
+| `vigilsutra vex <results.json>` | OpenVEX file to edit; apply it with `audit --vex <file>` |
+
+How each works, with limits: [after the scan](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/response.md).
 
 ## Exit codes
 

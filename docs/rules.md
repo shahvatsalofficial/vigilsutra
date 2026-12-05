@@ -1,4 +1,4 @@
-# Rules (version 1.19.0)
+# Rules (version 1.20.0)
 
 Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`. CWE ids are orientation only; no standards control mapping is asserted (mapping unverified).
 
@@ -117,6 +117,7 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-SUPPLY-006 | Installed package holds a file named by an attack campaign | high | low | potential | beta | SupplyWatch | CWE-506 |
 | VS-EOL-001 | Runtime, image or framework is past end of life | medium | medium | potential | beta | SupplyWatch | CWE-1104 |
 | VS-EOL-002 | Runtime, image or framework reaches end of life soon | low | medium | potential | beta | SupplyWatch | CWE-1104 |
+| VS-EXT-001 | Result imported from another tool | medium | low | potential | beta | SupplyWatch |  |
 | VS-SUPPLY-004 | Dependency version matches a recorded advisory | high | high | potential | stable | SupplyWatch | CWE-1395 |
 
 ## Details
@@ -1265,6 +1266,15 @@ Security support for the release cycle in use ends within the warning window (90
 - **False positives:** A paid or distribution support contract may extend the date.
 - **Maturity:** beta
 - **Reference:** https://cwe.mitre.org/data/definitions/1104.html
+
+### VS-EXT-001: Result imported from another tool
+
+`vigilsutra ingest` lists a result from a SARIF or Prowler file. The title, severity and note are the other tool's; VigilSutra did not check them.
+
+- **Fix:** Follow the advice of the tool that reported it.
+- **Verify:** Run the other tool again and import its new output.
+- **False positives:** Whatever the other tool reports wrongly.
+- **Maturity:** beta
 
 ### VS-SUPPLY-004: Dependency version matches a recorded advisory
 

@@ -57,6 +57,7 @@
     "README.md",
     "LICENSE",
     "NOTICE",
+    "THIRD_PARTY_DATA.md",
     "llms.txt",
     "CHANGELOG.md"
   ],
@@ -67,7 +68,7 @@
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/shards/vigilsutra-1.test.mjs test/shards/vigilsutra-2.test.mjs test/shards/vigilsutra-3.test.mjs test/shards/vigilsutra-4.test.mjs test/shards/vigilsutra-5.test.mjs test/shards/vigilsutra-6.test.mjs test/intel.test.mjs test/intel-data.test.mjs test/stack.test.mjs test/malicious.test.mjs test/offline-runtime.test.mjs test/fuzz.test.mjs test/site.test.mjs",
+    "test": "npm run build && node --test test/shards/vigilsutra-1.test.mjs test/shards/vigilsutra-2.test.mjs test/shards/vigilsutra-3.test.mjs test/shards/vigilsutra-4.test.mjs test/shards/vigilsutra-5.test.mjs test/shards/vigilsutra-6.test.mjs test/intel.test.mjs test/intel-data.test.mjs test/stack.test.mjs test/malicious.test.mjs test/offline-runtime.test.mjs test/fuzz.test.mjs test/response.test.mjs test/site.test.mjs",
     "audit:self": "npm run build && node dist/cli.js audit . --fail-on high",
     "prepublishOnly": "npm test && npm run audit:self && node dist/cli.js publish-check ."
   },

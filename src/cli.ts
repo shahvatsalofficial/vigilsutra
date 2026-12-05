@@ -33,6 +33,7 @@ import { briefText, componentsFromSbom, makeBrief, readState } from "./brief.js"
 import { readVex, vexSkeleton } from "./vex.js";
 import { answer, loadKnowledge } from "./lookup.js";
 import { serve } from "./mcp.js";
+import { buildEvidence, frameworks, verifyBundle, writeBundle } from "./evidence.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
 
@@ -108,6 +109,12 @@ Commands:
   ask <question>          "is axios 1.14.1 safe", a CVE or GHSA id, or "eol nodejs 18"; local data only
       --ecosystem <e>     npm (default), pypi, golang, cargo, composer, gem, maven or nuget
   mcp [path]              Serve those answers to an assistant over standard input and output (read-only)
+  evidence [path] --framework <f>  Write a dated evidence bundle: soc2, iso27001 or pci. Not a certification
+      --out <dir>         New or empty folder (default ./vigilsutra-evidence/<framework>-<date>)
+      --state <file>      Brief history for ages and time to fix (default <path>/.vigilsutra/brief.json)
+      --sign-key <file>   Sign the checksums with your Ed25519 private key
+      --fail-on-overdue   Exit 1 if a finding is open longer than the policy's sla.<severity> days
+  evidence verify <dir> [--public-key <file>]  Check that a bundle was not changed
   rules list              List implemented rules
       --maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
@@ -156,11 +163,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "brief", "vex", "ask", "mcp", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "brief", "vex", "ask", "mcp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "fail-on-overdue", "quiet", "verbose", "debug"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -254,6 +261,7 @@ const EXAMPLES: Record<string, string[]> = {
   vex: ["vigilsutra vex vigilsutra-report/results.json --author ada --out project.openvex.json", "vigilsutra audit . --vex project.openvex.json"],
   ask: ['vigilsutra ask "is axios 1.14.1 safe"', "vigilsutra ask CVE-2021-44228"],
   mcp: ["vigilsutra mcp ."],
+  evidence: ["vigilsutra evidence . --framework soc2 --sign-key evidence.pem", "vigilsutra evidence verify vigilsutra-evidence/soc2-2026-12-05 --public-key evidence.pub.pem"],
   rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
   explain: ["vigilsutra explain VS-SECRET-001"],
   doctor: ["vigilsutra doctor"],
@@ -536,6 +544,43 @@ function main(): void {
     }
     case "mcp": {
       serve(checkRoot(pos[0] ?? "."));
+      return;
+    }
+    case "evidence": {
+      if (pos[0] === "verify") {
+        if (!pos[1]) fail("usage: vigilsutra evidence verify <dir> [--public-key <file>]");
+        const publicKey = flags.get("public-key");
+        const checked = verifyBundle(resolve(pos[1]), typeof publicKey === "string" ? resolve(publicKey) : undefined);
+        if (!checked.ok) {
+          process.stderr.write(checked.problems.map((p) => `problem: ${p}\n`).join(""));
+          process.exit(1);
+        }
+        process.stdout.write(checked.signed ? "The files match their checksums and the signature matches this key.\n" : "The files match their checksums. No public key was given, so who made the bundle was not checked.\n");
+        return;
+      }
+      const framework = flags.get("framework");
+      if (typeof framework !== "string") fail(`evidence needs --framework ${Object.keys(frameworks()).join("|")}`);
+      const root = checkRoot(pos[0] ?? ".");
+      const pol = policyOpts(flags);
+      const policy = loadPolicy(root, { explicitFile: pol.policyFile, ignoreProjectPolicy: pol.ignoreProjectPolicy });
+      const result = audit(auditOpts(root, flags));
+      const stateFlag = flags.get("state");
+      const history = readState(resolve(typeof stateFlag === "string" ? stateFlag : join(root, ".vigilsutra", "brief.json")));
+      if (typeof stateFlag === "string" && !history) fail(`no history at ${stateFlag}; run vigilsutra brief with --state first`);
+      const evidence = buildEvidence(result, framework, { sla: policy.sla, history, waivers: policy.waivers });
+      const out = flags.get("out");
+      const dir = resolve(typeof out === "string" ? out : join("vigilsutra-evidence", `${framework}-${result.generatedAt.slice(0, 10)}`));
+      refuseLinks(process.cwd(), dir);
+      const signKey = flags.get("sign-key");
+      const written = writeBundle(dir, evidence, result, typeof signKey === "string" ? resolve(signKey) : undefined);
+      process.stdout.write(`Evidence bundle in ${dir}: ${written.join(", ")}\n${evidence.disclaimer}\n`);
+      if (flags.has("fail-on-overdue")) {
+        if (!policy.sla || !history || result.scope.truncated) fail("--fail-on-overdue needs sla.<severity> in the policy, a brief history and a complete scan", 3);
+        if (evidence.remediation.overdue?.length) {
+          process.stderr.write(`${evidence.remediation.overdue.length} finding(s) are past their time limit.\n`);
+          process.exit(1);
+        }
+      }
       return;
     }
     case "baseline": {

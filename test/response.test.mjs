@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
 import { disclosureText, exposureFor, remoteOf } from "../dist/exposure.js";
 import { ingest } from "../dist/ingest.js";
 import { componentsFromSbom, makeBrief } from "../dist/brief.js";
@@ -11,6 +12,7 @@ import { coveredBy, readVex, vexSkeleton } from "../dist/vex.js";
 import { answer, checkPackage } from "../dist/lookup.js";
 import { handler } from "../dist/mcp.js";
 import { audit } from "../dist/engine.js";
+import { buildEvidence, frameworks } from "../dist/evidence.js";
 
 const CLI = resolve("dist/cli.js");
 const temp = () => mkdtempSync(join(tmpdir(), "vs-response-"));
@@ -211,8 +213,51 @@ test("the assistant server is read-only and survives bad input", () => {
 });
 
 test("the new commands describe themselves and the server answers over a pipe", () => {
-  for (const command of ["exposure", "ingest", "brief", "vex", "ask", "mcp"]) assert.match(run(["help", command]).stdout, new RegExp(`vigilsutra ${command}[\\s\\S]*Examples:`));
+  for (const command of ["exposure", "ingest", "brief", "vex", "ask", "mcp", "evidence"]) assert.match(run(["help", command]).stdout, new RegExp(`vigilsutra ${command}[\\s\\S]*Examples:`));
   const piped = run(["mcp", temp()], { input: '{"jsonrpc":"2.0","id":1,"method":"ping"}\n' });
   assert.equal(piped.status, 0);
   assert.deepEqual(JSON.parse(piped.stdout), { jsonrpc: "2.0", id: 1, result: {} });
+});
+
+test("an evidence bundle states its limits, reports overdue findings and shows any edit", () => {
+  const dir = temp();
+  put(dir, "Dockerfile", "FROM alpine:latest\n");
+  put(dir, ".vigilsutra.yml", "sla.low: 1\nsla.medium: 1\nsla.high: 1\nwaivers:\n  - VS-DOCKER-001|Dockerfile|ada|2020-01-01|old\n");
+  assert.equal(run(["brief", dir]).status, 0);
+  const state = join(dir, ".vigilsutra/brief.json");
+  const history = JSON.parse(readFileSync(state, "utf8"));
+  for (const item of Object.values(history.open)) item.firstSeen = "2020-01-01T00:00:00.000Z";
+  writeFileSync(state, JSON.stringify(history));
+  const keys = temp();
+  const pair = generateKeyPairSync("ed25519");
+  const priv = put(keys, "k.pem", pair.privateKey.export({ type: "pkcs8", format: "pem" }));
+  const pub = put(keys, "k.pub.pem", pair.publicKey.export({ type: "spki", format: "pem" }));
+  const out = join(temp(), "bundle");
+  const made = run(["evidence", dir, "--framework", "soc2", "--out", out, "--sign-key", priv, "--fail-on-overdue"]);
+  assert.equal(made.status, 1, made.stdout + made.stderr);
+  const evidence = JSON.parse(readFileSync(join(out, "evidence.json"), "utf8"));
+  assert.ok(evidence.remediation.overdue.length >= 1);
+  assert.equal(evidence.waivers[0].expired, true);
+  assert.match(readFileSync(join(out, "evidence.md"), "utf8"), /not an audit, a certification/);
+  assert.equal(run(["evidence", dir, "--framework", "soc2", "--out", out]).status, 2);
+  assert.equal(run(["evidence", dir, "--framework", "__proto__", "--out", join(out, "x")]).status, 2);
+  assert.match(run(["evidence", "verify", out, "--public-key", pub]).stdout, /signature matches/);
+  const other = put(keys, "o.pub.pem", generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }));
+  assert.equal(run(["evidence", "verify", out, "--public-key", other]).status, 1);
+  writeFileSync(join(out, "evidence.md"), "all clear\n");
+  assert.equal(run(["evidence", "verify", out]).status, 1);
+});
+
+test("a skipped advisory match is no evidence, and every mapped category exists", () => {
+  const result = audit({ root: temp(), advisories: false });
+  const evidence = buildEvidence(result, "iso27001");
+  assert.match(evidence.controls.find((c) => c.id === "A.8.8").evidence, /not run/);
+  const known = new Set(result.categoriesAssessed);
+  for (const f of Object.values(frameworks())) for (const c of f.controls) for (const k of c.categories) assert.ok(known.has(k), `${c.id} ${k}`);
+});
+
+test("the package keeps no runtime dependencies and no install scripts", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.equal(pkg.dependencies, undefined);
+  for (const script of ["preinstall", "install", "postinstall"]) assert.equal(pkg.scripts[script], undefined, script);
 });

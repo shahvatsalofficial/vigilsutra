@@ -23,6 +23,10 @@ export interface Policy {
   waivers: Waiver[];
   /** Theme of the HTML report when --theme is not given. */
   reportTheme?: "auto" | "light" | "dark" | "mix";
+  /** Days before the end of support from which VS-EOL-002 and `eol` warn. Default 90. */
+  eolWarnDays?: number;
+  /** Fail `audit` and `eol` when something is past end of life. */
+  eolFail?: boolean;
   /** Honour `vigilsutra-ignore` comments. Off by default: a pull request could add one. */
   allowInlineIgnores?: boolean;
   /** Where the policy came from; reported so a hostile project policy cannot silently narrow a scan. */
@@ -93,7 +97,7 @@ export function parsePolicy(text: string): Partial<Policy> {
       out[kv[1]] = stripQuotes(kv[2].trim());
     }
   }
-  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme"]);
+  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme", "eol.warnDays", "eol.fail"]);
   for (const k of Object.keys(out)) if (!known.has(k)) throw new Error(`.vigilsutra.yml: unknown key "${k}"`);
   const p: Partial<Policy> = {};
   if (Array.isArray(out.ignore)) p.ignore = out.ignore;
@@ -109,6 +113,16 @@ export function parsePolicy(text: string): Partial<Policy> {
   if (typeof out.allowInlineIgnores === "string") {
     if (!["true", "false"].includes(out.allowInlineIgnores)) throw new Error(`.vigilsutra.yml: allowInlineIgnores must be true or false`);
     p.allowInlineIgnores = out.allowInlineIgnores === "true";
+  }
+  const warn = out["eol.warnDays"];
+  if (warn !== undefined) {
+    if (typeof warn !== "string" || !/^\d{1,4}$/.test(warn)) throw new Error(`.vigilsutra.yml: eol.warnDays must be a whole number of days from 0 to 9999`);
+    p.eolWarnDays = Number(warn);
+  }
+  const eolFail = out["eol.fail"];
+  if (eolFail !== undefined) {
+    if (eolFail !== "true" && eolFail !== "false") throw new Error(`.vigilsutra.yml: eol.fail must be true or false`);
+    p.eolFail = eolFail === "true";
   }
   const theme = out["report.theme"];
   if (theme !== undefined) {

@@ -7,7 +7,9 @@ The `intel` workflow (`.github/workflows/intel.yml`) builds a signed intel bundl
 1. Download `intel-latest.tar.gz` and `intel-latest.tar.gz.sha256` from the [`intel-latest` release](https://github.com/shahvatsalofficial/vigilsutra/releases/tag/intel-latest), or the same files from the `intel-data` branch (one commit, always the newest).
 2. Check it: `sha256sum -c intel-latest.tar.gz.sha256`, then `vigilsutra intel verify intel-latest.tar.gz`. The maintainer key ships inside the package, so no `intel trust` is needed.
 3. `vigilsutra intel import intel-latest.tar.gz`. Audits then use it and work offline.
-4. Require fresh data: `vigilsutra audit . --max-intel-age 3d`. Block known-exploited and likely-exploited dependencies: `--fail-on-kev`, `--min-epss 0.1`.
+4. Require fresh data: `vigilsutra audit . --max-intel-age 3d`. Block known-exploited and likely-exploited dependencies: `--fail-on-kev`, `--min-epss 0.1`. Block only those past CISA's remediation date: `--fail-on-overdue-kev`.
+
+A dependency finding then says whether it is on the known-exploited list, CISA's remediation due date, whether CISA records ransomware use, and the exploit probability with its percentile. Findings are ordered known-exploited and malicious first, then by severity, then by probability.
 
 ## What the job downloads
 

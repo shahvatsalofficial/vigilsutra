@@ -72,6 +72,12 @@ export interface DependencyInfo {
   exploited?: boolean;
   /** The highest exploit-probability score (0 to 1) among its advisories, from the intel bundle in use. */
   epss?: number;
+  /** Where that score ranks among all scored CVEs, 0 to 1. */
+  epssPercentile?: number;
+  /** CISA's earliest remediation due date among the known-exploited CVEs, YYYY-MM-DD. */
+  kevDue?: string;
+  /** CISA records use in ransomware campaigns. */
+  ransomware?: boolean;
   ids: string[];
   /** The lowest recorded version that no advisory covers. */
   fixedIn?: string;
@@ -165,5 +171,9 @@ export interface ScanResult {
     generatedAt: string;
     /** True when known-exploited or exploit-score data was loaded from the bundle. */
     threat?: boolean;
+    /** True when that data carries remediation due dates. */
+    kevDates?: boolean;
+    /** True when the bundle's end-of-life dates were applied. */
+    eol?: boolean;
   };
 }

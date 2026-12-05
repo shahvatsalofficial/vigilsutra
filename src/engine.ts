@@ -12,6 +12,8 @@ import { openAdvisoryDb, snapshotInfo, defaultAdvisoryPath, loadAdvisoryDb } fro
 import { advisoriesOf, campaignsOf, describe, loadInstalled, trustedKeys, type Campaign } from "./intel.js";
 import { installedPackages } from "./installed.js";
 import { threatOf, type ThreatData } from "./threat-data.js";
+import { assess, eolOf, type EolData } from "./eol.js";
+import { readStack } from "./stack.js";
 import { packageMatches, packageNote } from "./dependency-findings.js";
 import { propagateTaint } from "./taint.js";
 import { DEFAULT_POLICY, loadPolicy, makeIgnoreMatcher, SECRETS_ONLY, waiverCovers, type Policy } from "./policy.js";
@@ -301,6 +303,7 @@ export function audit(opts: AuditOptions): ScanResult {
   let intel: ScanResult["intel"];
   let threat: ThreatData | undefined;
   let campaigns: Campaign[] = [];
+  let lifecycle: EolData | undefined;
   let opened: { db: ReturnType<typeof loadAdvisoryDb> | null; note: string };
   if (opts.advisories === false) opened = { db: null, note: "Advisory matching was skipped (--no-advisories)." };
   else if (opts.advisoriesFile || opts.noIntel) opened = openAdvisoryDb(opts.advisoriesFile);
@@ -313,8 +316,12 @@ export function audit(opts: AuditOptions): ScanResult {
       intel = { source: "bundle", generatedAt: info.generatedAt };
       threat = threatOf(installed.bundle);
       campaigns = campaignsOf(installed.bundle);
-      if (threat) intel = { ...intel, threat: true };
-      if (threat) extraNotes.push(`Known-exploited list ${threat.kevDate ?? "undated"} (${threat.kev.size} CVEs), exploit scores ${threat.epssDate ?? "undated"} (${threat.epss.size} CVEs), from the intel bundle.`);
+      if (threat) {
+        intel = { ...intel, threat: true, ...(threat.due.size ? { kevDates: true } : {}) };
+        extraNotes.push(`Known-exploited list ${threat.kevDate ?? "undated"} (${threat.kev.size} CVEs, source CISA KEV), exploit scores ${threat.epssDate ?? "undated"} (${threat.epss.size} CVEs, source EPSS by FIRST.org, https://www.first.org/epss), from the intel bundle.`);
+      }
+      lifecycle = eolOf(installed.bundle);
+      if (lifecycle) intel = { ...intel, eol: true };
     } else {
       opened = openAdvisoryDb();
       if (installed?.problem) extraNotes.push(installed.problem);
@@ -442,6 +449,23 @@ export function audit(opts: AuditOptions): ScanResult {
     }
   }
 
+  // Reads the worktree, so a scan of the index or of changed files leaves it out.
+  if (lifecycle && !opts.staged && !opts.since && !opts.files) {
+    const skipped = makeIgnoreMatcher(policy.ignore.slice(DEFAULT_POLICY.ignore.length));
+    const results = assess(readStack(root, skipped).items, lifecycle, stamp().slice(0, 10), policy.eolWarnDays ?? 90);
+    const seen = new Set<string>();
+    for (const r of results) {
+      const rule = r.state === "eol" ? findRule("VS-EOL-001") : r.state === "ending" ? findRule("VS-EOL-002") : undefined;
+      const key = `${r.item.product}\0${r.item.version}\0${r.item.file}`;
+      if (!rule || disabled.has(rule.id) || seen.has(key)) continue;
+      seen.add(key);
+      const label = lifecycle.products[r.item.product!].label;
+      const when = r.state === "eol" ? `security support ended${r.eolFrom ? ` on ${r.eolFrom}` : ""}` : `security support ends on ${r.eolFrom} (${r.daysLeft} days)`;
+      findings.push(toFinding(rule, { path: r.item.file }, { line: r.item.line ?? 1, excerpt: `${r.item.name} ${r.item.version}`, note: `${label} ${r.cycle}: ${when}.${r.latest ? ` Latest in this cycle: ${r.latest}.` : ""}` }, 0));
+    }
+    extraNotes.push(`End-of-life dates ${lifecycle.date ?? "undated"} (source endoflife.date, MIT licence), from the intel bundle.`);
+  }
+
   const proc = findRule("VS-PROC-001");
   if (proc && !disabled.has(proc.id) && !inv.stats.truncated) {
     const found = ["security.md", ".github/security.md", "docs/security.md"].some((p) => [...inv.allPaths].some((x) => x.toLowerCase() === p));
@@ -504,8 +528,10 @@ export function audit(opts: AuditOptions): ScanResult {
     return hide(f, `waiver by ${waiver.owner} until ${waiver.until}${waiver.reason ? `: ${waiver.reason}` : ""}`);
   });
 
+  // Fix first: what is known to be attacked, then severity, then how likely an exploit is.
+  const attacked = (f: Finding): number => (f.dependency?.exploited || f.dependency?.malicious ? 1 : 0);
   findings.sort((a, b) => {
-    const s = SEVERITY_ORDER.indexOf(b.severity) - SEVERITY_ORDER.indexOf(a.severity);
+    const s = attacked(b) - attacked(a) || SEVERITY_ORDER.indexOf(b.severity) - SEVERITY_ORDER.indexOf(a.severity) || (b.dependency?.epss ?? 0) - (a.dependency?.epss ?? 0);
     if (s) return s;
     if (a.path !== b.path) return a.path < b.path ? -1 : 1;
     if (a.startLine !== b.startLine) return a.startLine - b.startLine;
@@ -590,11 +616,12 @@ export function exceeds(result: ScanResult, failOn: Severity, ignoreDev = false,
 }
 
 /** The known-exploited and exploit-score gates. `nodata` means the gate was asked for but no such data was used, so it cannot pass. */
-export function threatGate(result: ScanResult, kev: boolean, minEpss?: number): "pass" | "fail" | "nodata" {
-  if (!kev && minEpss === undefined) return "pass";
+export function threatGate(result: ScanResult, kev: boolean, minEpss?: number, overdueOn?: string): "pass" | "fail" | "nodata" {
+  if (!kev && minEpss === undefined && !overdueOn) return "pass";
   if (!result.intel?.threat) return "nodata";
-  const hit = result.findings.some((f) => (kev && f.dependency?.exploited) || (minEpss !== undefined && (f.dependency?.epss ?? 0) >= minEpss));
-  return hit ? "fail" : "pass";
+  const hit = result.findings.some((f) => (kev && f.dependency?.exploited) || (minEpss !== undefined && (f.dependency?.epss ?? 0) >= minEpss) || (overdueOn && (f.dependency?.kevDue ?? "9999") < overdueOn));
+  if (hit) return "fail";
+  return overdueOn && !result.intel.kevDates ? "nodata" : "pass";
 }
 
 export function hasFile(root: string, rel: string): boolean {

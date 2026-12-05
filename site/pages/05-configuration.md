@@ -39,6 +39,8 @@ disableRules: []          # for example: - VS-CODE-006
 | `maxFileSize`, `maxFiles`, `timeLimitMs` | Safety limits. If a limit stops the scan, the report says it was truncated |
 | `failOn` | Default exit-1 threshold when `--fail-on` is not given |
 | `disableRules` | Rule ids that do not run |
+| `eol.warnDays` | Days before the end of support from which end-of-life findings warn (default 90). Needs an intel bundle |
+| `eol.fail` | `true`: fail when something is past end of life |
 | `waivers` | Dated exceptions (below) |
 
 The parser is strict on purpose: an unknown key is an error, so a typo can never quietly change what is scanned.

@@ -3,31 +3,43 @@
 
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 
-/** CISA's known-exploited catalogue (JSON) as `{date, cves}`. */
+/** CISA's known-exploited catalogue (JSON) as `{date, cves, due, ransomware}`. */
 export function parseKev(text) {
   const data = JSON.parse(text);
   if (!Array.isArray(data.vulnerabilities)) throw new Error("the known-exploited file has no vulnerability list");
   const cves = [...new Set(data.vulnerabilities.map((v) => v?.cveID).filter((id) => typeof id === "string" && CVE.test(id)))].sort();
   if (!cves.length) throw new Error("the known-exploited file lists no CVE");
   const date = typeof data.dateReleased === "string" ? data.dateReleased.slice(0, 10) : undefined;
-  return { date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined, cves };
+  const listed = new Set(cves);
+  const due = {};
+  const ransomware = new Set();
+  for (const v of data.vulnerabilities) {
+    if (!listed.has(v?.cveID)) continue;
+    if (typeof v.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.dueDate)) due[v.cveID] = v.dueDate;
+    if (v.knownRansomwareCampaignUse === "Known") ransomware.add(v.cveID);
+  }
+  return { date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined, cves, due, ransomware: [...ransomware].sort() };
 }
 
-/** FIRST's EPSS CSV (`#model_version:...,score_date:...` then `cve,epss,percentile`) as `{date, scores}`. */
+/** FIRST's EPSS CSV (`#model_version:...,score_date:...` then `cve,epss,percentile`) as `{date, scores, percentiles}`. */
 export function parseEpss(text) {
   const scores = {};
+  const percentiles = {};
   let date;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("#")) {
       date = /score_date:(\d{4}-\d{2}-\d{2})/.exec(line)?.[1] ?? date;
       continue;
     }
-    const [cve, score] = line.split(",");
+    const [cve, score, percentile] = line.split(",");
     const n = Number(score);
-    if (CVE.test(cve) && score !== "" && n >= 0 && n <= 1) scores[cve] = Math.round(n * 100000) / 100000;
+    if (!CVE.test(cve) || score === "" || !(n >= 0 && n <= 1)) continue;
+    scores[cve] = Math.round(n * 100000) / 100000;
+    const p = Number(percentile);
+    if (percentile && p >= 0 && p <= 1) percentiles[cve] = Math.round(p * 100000) / 100000;
   }
   if (!Object.keys(scores).length) throw new Error("the EPSS file holds no scores");
-  return { date, scores };
+  return { date, scores, percentiles };
 }
 
 /** endoflife.date's full product list (API v1) as `{date, sourceSchema, products}`. */

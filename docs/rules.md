@@ -1,4 +1,4 @@
-# Rules (version 1.18.0)
+# Rules (version 1.19.0)
 
 Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`. CWE ids are orientation only; no standards control mapping is asserted (mapping unverified).
 
@@ -115,6 +115,8 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-SUPPLY-003 | Install script downloads code | medium | medium | potential | stable | SupplyWatch | CWE-829 |
 | VS-SUPPLY-005 | Install script uses a worm-style loader or reads credential files | high | medium | potential | beta | SupplyWatch | CWE-506 |
 | VS-SUPPLY-006 | Installed package holds a file named by an attack campaign | high | low | potential | beta | SupplyWatch | CWE-506 |
+| VS-EOL-001 | Runtime, image or framework is past end of life | medium | medium | potential | beta | SupplyWatch | CWE-1104 |
+| VS-EOL-002 | Runtime, image or framework reaches end of life soon | low | medium | potential | beta | SupplyWatch | CWE-1104 |
 | VS-SUPPLY-004 | Dependency version matches a recorded advisory | high | high | potential | stable | SupplyWatch | CWE-1395 |
 
 ## Details
@@ -1243,6 +1245,26 @@ With `--installed`, a package under node_modules holds a file whose name a campa
 - **False positives:** An unrelated file with the same name. Common names such as setup.mjs are weak evidence on their own.
 - **Maturity:** beta
 - **Reference:** https://cwe.mitre.org/data/definitions/506.html
+
+### VS-EOL-001: Runtime, image or framework is past end of life
+
+A version named in a manifest, Dockerfile, workflow or infrastructure file belongs to a release cycle whose security support has ended, by the end-of-life data in the intel bundle. Reported only when such a bundle is installed.
+
+- **Fix:** Move to a supported release cycle. `vigilsutra eol` lists every item with its dates.
+- **Verify:** Re-run `vigilsutra audit` after the upgrade.
+- **False positives:** A vendor or distribution may sell or backport support beyond the public date.
+- **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/1104.html
+
+### VS-EOL-002: Runtime, image or framework reaches end of life soon
+
+Security support for the release cycle in use ends within the warning window (90 days, or `eol.warnDays` in the policy). Reported only when an intel bundle with end-of-life data is installed.
+
+- **Fix:** Plan the upgrade before the end date. `vigilsutra eol --ics` exports the dates to a calendar.
+- **Verify:** Re-run `vigilsutra audit` after the upgrade.
+- **False positives:** A paid or distribution support contract may extend the date.
+- **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/1104.html
 
 ### VS-SUPPLY-004: Dependency version matches a recorded advisory
 

@@ -1136,8 +1136,8 @@ test("publish-check agrees with npm on this package's own file set", () => {
 test("every rule states maturity and references, and a finding can be explained", () => {
   for (const r of ALL_RULES) {
     assert.ok(["stable", "beta"].includes(maturityOf(r)), r.id);
-    // Two review prompts describe no weakness, so no CWE fits them.
-    assert.ok((referencesOf(r).length > 0 || ["VS-PRIV-002", "VS-PROC-001"].includes(r.id)) && referencesOf(r).every((u) => /\/definitions\/\d+\.html$/.test(u)), r.id);
+    // Two review prompts and the imported-result rule describe no weakness of their own, so no CWE fits them.
+    assert.ok((referencesOf(r).length > 0 || ["VS-PRIV-002", "VS-PROC-001", "VS-EXT-001"].includes(r.id)) && referencesOf(r).every((u) => /\/definitions\/\d+\.html$/.test(u)), r.id);
   }
   const beta = cli(["rules", "list", "--maturity", "beta"]).stdout;
   assert.match(beta, /VS-DB-003/);

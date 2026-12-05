@@ -144,6 +144,21 @@ export const supplyRules: Rule[] = [
   },
   {
     ...b,
+    id: "VS-EXT-001",
+    title: "Result imported from another tool",
+    severity: "medium",
+    confidence: "low",
+    status: "potential",
+    cwe: [],
+    description: "`vigilsutra ingest` lists a result from a SARIF or Prowler file. The title, severity and note are the other tool's; VigilSutra did not check them.",
+    remediation: "Follow the advice of the tool that reported it.",
+    falsePositives: "Whatever the other tool reports wrongly.",
+    verification: "Run the other tool again and import its new output.",
+    applies: () => false,
+    check: () => []
+  },
+  {
+    ...b,
     id: "VS-SUPPLY-004",
     version: "2.0.0",
     title: "Dependency version matches a recorded advisory",

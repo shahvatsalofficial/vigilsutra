@@ -34,6 +34,7 @@ Commands:
       \-\-fail\-on\-overdue\-kev  Exit 1 if a known\-exploited advisory is past CISA's remediation date
       \-\-min\-epss <0\-1>    Exit 1 if a dependency has an exploit\-probability score at or above this (needs epss.json in the bundle)
       \-\-max\-intel\-age <n> Exit 3 if the advisory data is older than n hours, days or weeks (72h, 3d, 2w)
+      \-\-vex <file>        Leave out package findings that an OpenVEX or CycloneDX VEX file marks not affected
       \-\-no\-color          Plain output (also honours NO_COLOR)
       \-\-rules <path>      Also apply custom rules from a .yml or .json file, or a folder of them (never read from the project on its own)
       \-\-annotate          Also print GitHub Actions annotations; use with \-\-out
@@ -57,6 +58,23 @@ Commands:
   triage [path] \-\-owner <name>  Decide finding by finding: accept, waive, false positive or fix
       \-\-baseline <file>   Accepted findings go here (default .vigilsutra\-baseline.json)
       \-\-days <n>          Usual life of a waiver in days (default 90, at most 365)
+  exposure <fingerprint|RULE\-ID> [path]  What to do about one exposed credential: revoke, investigate, remove
+      \-\-previous <file>   Report that holds the fingerprint (default vigilsutra\-report/results.json)
+      \-\-disclose          Print a private note to send the credential's owner; it never includes the value
+      \-\-format <f>        text (default) or json
+  ingest <file> \-\-type <t>  Judge an export you already have: tfplan, k8s, sarif or prowler
+      \-\-format <f>        Any audit format; \-\-out <file> writes it to a file
+      \-\-fail\-on <sev>     Exit 1 if any finding is at/above this severity
+  brief [path]            What is new or worse since the last run, from a local history file
+      \-\-state <file>      History file (default <path>/.vigilsutra/brief.json)
+      \-\-inventory\-from <sbom.json>  Check the packages of a CycloneDX SBOM instead of scanning the project
+      \-\-fail\-on <sev>     Exit 1 only if something new or worse is at/above this severity
+      \-\-format <f>        text (default) or json
+  vex <results.json>      Write an OpenVEX file listing each package advisory as under investigation
+      \-\-author <name>     Author recorded in the file; \-\-out <file> writes it to a file
+  ask <question>          "is axios 1.14.1 safe", a CVE or GHSA id, or "eol nodejs 18"; local data only
+      \-\-ecosystem <e>     npm (default), pypi, golang, cargo, composer, gem, maven or nuget
+  mcp [path]              Serve those answers to an assistant over standard input and output (read\-only)
   rules list              List implemented rules
       \-\-maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns

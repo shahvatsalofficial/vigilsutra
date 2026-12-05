@@ -21,6 +21,8 @@ A dependency finding then says whether it is on the known-exploited list, CISA's
 | VigilSutra campaign list | `campaigns.json` | Apache-2.0, from `campaigns/campaigns.json` in this repository. |
 | endoflife.date | `eol.json.gz` | MIT. Its API v1 is marked beta, so the schema version it sends is stored in the file. |
 
+Terms for all data are also listed in [THIRD_PARTY_DATA.md](../THIRD_PARTY_DATA.md).
+
 The data is only matched by package name and version range. It is a snapshot made at the time in the manifest, not a live feed.
 
 ## Publishing rules

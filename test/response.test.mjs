@@ -1,0 +1,218 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { disclosureText, exposureFor, remoteOf } from "../dist/exposure.js";
+import { ingest } from "../dist/ingest.js";
+import { componentsFromSbom, makeBrief } from "../dist/brief.js";
+import { coveredBy, readVex, vexSkeleton } from "../dist/vex.js";
+import { answer, checkPackage } from "../dist/lookup.js";
+import { handler } from "../dist/mcp.js";
+import { audit } from "../dist/engine.js";
+
+const CLI = resolve("dist/cli.js");
+const temp = () => mkdtempSync(join(tmpdir(), "vs-response-"));
+const put = (dir, name, data) => {
+  const file = join(dir, name);
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, typeof data === "string" ? data : JSON.stringify(data));
+  return file;
+};
+// An empty intel folder: results must not depend on what this machine has installed.
+const env = { ...process.env, VIGILSUTRA_INTEL_DIR: temp(), NO_COLOR: "1" };
+process.env.VIGILSUTRA_INTEL_DIR = env.VIGILSUTRA_INTEL_DIR;
+const run = (args, opts = {}) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env, ...opts });
+
+test("exposure guidance is for secrets only and never carries a value or remote credentials", () => {
+  const dir = temp();
+  put(dir, ".git/config", '[remote "origin"]\n\turl = https://someone:s3cretpass@example.com/o/r.git\n');
+  assert.equal(remoteOf(dir), "https://example.com/o/r.git");
+  const e = exposureFor("VS-SECRET-008", { location: "a.js:1", remote: remoteOf(dir) });
+  assert.deepEqual(e.steps.map((s) => s.step), ["Invalidate", "Investigate", "Remove", "Replace", "Prevent"]);
+  assert.match(e.revokeUrl, /^https:\/\/docs\.npmjs\.com\//);
+  assert.doesNotMatch(JSON.stringify(e) + disclosureText(e), /s3cretpass/);
+  assert.match(disclosureText(e), /not including the value/);
+  assert.throws(() => exposureFor("VS-IAC-001"), /not a secret rule/);
+  assert.throws(() => exposureFor("VS-NOPE-999"), /not a secret rule/);
+  assert.equal(run(["exposure", "VS-SECRET-001", dir]).status, 0);
+  assert.equal(run(["exposure"]).status, 2);
+});
+
+test("a terraform plan shows what the variable-driven source does not", () => {
+  const dir = temp();
+  put(dir, "main.tf", 'resource "aws_security_group" "web" {\n  ingress {\n    from_port   = 22\n    cidr_blocks = var.allowed\n  }\n}\n');
+  assert.ok(!audit({ root: dir }).findings.some((f) => f.ruleId === "VS-IAC-001"));
+  const plan = put(temp(), "plan.json", {
+    planned_values: {
+      root_module: {
+        child_modules: [{ resources: [
+          { address: "module.n.aws_security_group.web", type: "aws_security_group", name: "web", values: { ingress: [{ from_port: 22, cidr_blocks: ["0.0.0.0/0"] }] } },
+          { address: "module.n.aws_db_instance.db", type: "aws_db_instance", name: "db", values: { password: "Sup3rS3cretValue99", publicly_accessible: true }, sensitive_values: { password: true } }
+        ] }]
+      }
+    }
+  });
+  const result = ingest(plan, "tfplan");
+  const ids = result.findings.map((f) => f.ruleId);
+  assert.ok(ids.includes("VS-IAC-001") && ids.includes("VS-IAC-004"), ids.join());
+  assert.ok(!ids.includes("VS-PROC-001") && !ids.includes("VS-SECRET-004"));
+  assert.doesNotMatch(JSON.stringify(result), /Sup3rS3cretValue99/);
+  assert.match(result.limitations[0], /Terraform plan/);
+});
+
+test("cluster objects are judged and Secret values are not read", () => {
+  const file = put(temp(), "k.json", { kind: "List", apiVersion: "v1", items: [
+    { apiVersion: "apps/v1", kind: "Deployment", metadata: { name: "w" }, spec: { template: { spec: { containers: [{ name: "c", image: "nginx:1.27", securityContext: { privileged: true } }] } } } },
+    { apiVersion: "v1", kind: "Secret", metadata: { name: "s", annotations: { "kubectl.kubernetes.io/last-applied-configuration": "TopSecretCopy123" } }, data: { token: "VG9wU2VjcmV0" } }
+  ] });
+  const result = ingest(file, "k8s");
+  assert.ok(result.findings.some((f) => f.ruleId === "VS-K8S-001" && f.path === "cluster/Deployment.w.yaml"));
+  assert.doesNotMatch(JSON.stringify(result), /VG9wU2VjcmV0|TopSecretCopy123/);
+  assert.throws(() => ingest(put(temp(), "x.json", { items: [] }), "k8s"), /no Kubernetes object/);
+});
+
+test("imported results are labelled, cleaned and scrubbed", () => {
+  const token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const sarif = put(temp(), "s.sarif", { runs: [{ tool: { driver: { name: "Other\u001b[31m", rules: [{ id: "R1", properties: { "security-severity": "9.8" } }] } }, results: [
+    { ruleId: "R1", message: { text: `leaked ${token}‮` }, locations: [{ physicalLocation: { artifactLocation: { uri: "src/a.js" }, region: { startLine: 4 } } }] },
+    { ruleId: "R2", level: "note", message: { text: "minor" } },
+    { ruleId: "R3", kind: "pass", message: { text: "fine" } }
+  ] }] });
+  const result = ingest(sarif, "sarif");
+  assert.deepEqual(result.findings.map((f) => [f.ruleId, f.severity, f.path, f.startLine]), [["VS-EXT-001", "critical", "src/a.js", 4], ["VS-EXT-001", "low", ".", 1]]);
+  const all = JSON.stringify(result);
+  assert.ok(!all.includes(token));
+  assert.doesNotMatch(all, /\\u001b|‮/);
+  const prowler = put(temp(), "p.json", [
+    { status_code: "FAIL", severity: "High", finding_info: { title: "Bucket is public" }, resources: [{ uid: "arn:aws:s3:::b" }], metadata: { event_code: "s3_public" } },
+    { status_code: "PASS", severity: "High", finding_info: { title: "ok" } }
+  ]);
+  assert.equal(ingest(prowler, "prowler").findings.length, 1);
+  assert.throws(() => ingest(put(temp(), "bad.json", "{"), "sarif"), /not JSON/);
+  assert.throws(() => ingest(put(temp(), "o.json", {}), "tfplan"), /terraform show -json/);
+  assert.equal(run(["ingest", prowler, "--type", "prowler", "--fail-on", "high"]).status, 1);
+  assert.equal(run(["ingest", prowler, "--type", "nope"]).status, 2);
+});
+
+const dep = (ids, extra = {}) => ({ ruleId: "VS-SUPPLY-004", fingerprint: ids.join(), path: "package-lock.json", title: "t", severity: "high", dependency: { ecosystem: "npm", name: "@s/p", version: "1.0.0", ids, advisories: ids.map((id) => ({ id, severity: "high", ...(id === "GHSA-a" ? { aliases: ["CVE-2030-0001"] } : {}) })), ...extra } });
+const scan = (findings, truncated = false, notAssessed = []) => ({ findings, notAssessed, scope: { truncated } });
+
+test("a brief reports only what is new, worse or gone", () => {
+  const first = makeBrief(scan([dep(["GHSA-a"])]), undefined, "2026-12-01T00:00:00.000Z");
+  assert.equal(first.first, true);
+  assert.equal(first.added.length, 0);
+  const same = makeBrief(scan([dep(["GHSA-a"])]), first.state, "2026-12-02T00:00:00.000Z");
+  assert.deepEqual([same.added.length, same.changed.length, same.fixed], [0, 0, 0]);
+  const worse = makeBrief(scan([dep(["GHSA-a", "GHSA-b"], { exploited: true })]), same.state, "2026-12-03T00:00:00.000Z");
+  assert.match(worse.changed[0].why, /known-exploited.*GHSA-b/);
+  const cut = makeBrief(scan([], true), worse.state, "2026-12-04T00:00:00.000Z");
+  assert.deepEqual([cut.fixed, cut.open], [0, 1]);
+  const skipped = makeBrief(scan([], false, ["vulnerability advisories"]), cut.state, "2026-12-04T12:00:00.000Z");
+  assert.deepEqual([skipped.fixed, skipped.open], [0, 1]);
+  const gone = makeBrief(scan([]), cut.state, "2026-12-05T00:00:00.000Z");
+  assert.deepEqual([gone.fixed, gone.open, gone.meanDaysToFix], [1, 0, 4]);
+});
+
+test("brief keeps its history in the project and fails only on new problems", () => {
+  const dir = temp();
+  put(dir, "SECURITY.md", "x");
+  put(dir, "Dockerfile", "FROM alpine:3.20\nUSER app\n");
+  assert.equal(run(["brief", dir, "--fail-on", "info"]).status, 0);
+  const key = "AKIA" + "Q3EGUIQPXYZ4T7WD";
+  put(dir, "a.env.js", `const id = "${key}";\n`);
+  const second = run(["brief", dir, "--fail-on", "low", "--format", "json"]);
+  assert.equal(second.status, 1, second.stdout + second.stderr);
+  assert.ok(JSON.parse(second.stdout).added.length >= 1);
+  assert.ok(!readFileSync(join(dir, ".vigilsutra/brief.json"), "utf8").includes(key));
+  assert.equal(run(["brief", dir, "--fail-on", "low"]).status, 0);
+  writeFileSync(join(dir, ".vigilsutra/brief.json"), "{}");
+  assert.equal(run(["brief", dir]).status, 2);
+  writeFileSync(join(dir, ".vigilsutra/brief.json"), JSON.stringify({ version: 1, open: { x: null } }));
+  assert.equal(run(["brief", dir]).status, 2);
+  assert.equal(run(["brief", dir, "--staged"]).status, 2);
+});
+
+test("an SBOM of a deployed build is checked without the project's files", () => {
+  const dir = temp();
+  const sbom = put(dir, "deployed.cdx.json", { bomFormat: "CycloneDX", components: [{ purl: "pkg:npm/lodash@4.17.15" }, { purl: "pkg:npm/%40types/node@20.0.0" }, { purl: "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1" }, { name: "no-purl" }] });
+  const { components, skipped } = componentsFromSbom(sbom, "deployed.cdx.json");
+  assert.deepEqual(components.map((c) => c.name), ["lodash", "@types/node", "org.apache.logging.log4j:log4j-core"]);
+  assert.equal(skipped, 1);
+  const out = run(["brief", dir, "--inventory-from", sbom]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /First run: [1-9]/);
+  assert.match(out.stdout, /1 SBOM component/);
+});
+
+test("VEX hides a package only when every advisory on it is covered and it is not malicious", () => {
+  const dir = temp();
+  const finding = dep(["GHSA-a", "GHSA-b"]);
+  const openvex = (statements) => put(dir, "v.json", { "@context": "https://openvex.dev/ns/v0.2.0", statements });
+  const product = [{ "@id": "pkg:npm/%40s/p@1.0.0" }];
+  const one = { vulnerability: { name: "CVE-2030-0001" }, products: product, status: "not_affected", justification: "vulnerable_code_not_present" };
+  const two = { vulnerability: "GHSA-b", products: [{ "@id": "pkg:npm/@s/p@1.0.0" }], status: "not_affected", impact_statement: "not called" };
+  assert.equal(coveredBy(finding.dependency, readVex(openvex([one])).statements), undefined);
+  const both = readVex(openvex([one, two])).statements;
+  assert.match(coveredBy(finding.dependency, both), /not called/);
+  assert.equal(coveredBy({ ...finding.dependency, malicious: true }, both), undefined);
+  assert.equal(coveredBy({ ...finding.dependency, version: "1.0.1" }, both), undefined);
+  const weak = readVex(openvex([{ ...one, justification: undefined }, { ...two, products: [{ "@id": "pkg:npm/%40s/p" }] }, { ...two, status: "under_investigation" }]));
+  assert.deepEqual([weak.statements.length, weak.ignored], [0, 2]);
+  const cdx = put(dir, "c.json", { bomFormat: "CycloneDX", vulnerabilities: [{ id: "GHSA-b", analysis: { state: "not_affected", justification: "code_not_reachable" }, affects: [{ ref: "pkg:npm/%40s/p@1.0.0" }] }] });
+  assert.equal(readVex(cdx).statements.length, 1);
+  assert.throws(() => readVex(put(dir, "n.json", {})), /not an OpenVEX/);
+  const skeleton = JSON.parse(vexSkeleton({ findings: [finding] }, "2026-12-05T00:00:00.000Z", "ada"));
+  assert.deepEqual(skeleton.statements.map((s) => s.status), ["under_investigation", "under_investigation"]);
+});
+
+test("audit --vex leaves out covered packages and says so", () => {
+  const dir = temp();
+  put(dir, "package-lock.json", { name: "x", lockfileVersion: 3, packages: { "": { name: "x" }, "node_modules/lodash": { version: "4.17.15" } } });
+  const before = audit({ root: dir });
+  const found = before.findings.find((f) => f.dependency);
+  const vex = put(temp(), "v.json", { "@context": "https://openvex.dev/ns/v0.2.0", statements: found.dependency.ids.map((id) => ({ vulnerability: { name: id }, products: [{ "@id": "pkg:npm/lodash@4.17.15" }], status: "not_affected", justification: "vulnerable_code_not_present" })) });
+  const after = audit({ root: dir, vex: readVex(vex).statements });
+  assert.ok(!after.findings.some((f) => f.dependency));
+  assert.ok(after.limitations.some((l) => /1 package finding\(s\) were left out/.test(l)));
+});
+
+const knowledge = {
+  source: "test data",
+  campaigns: [],
+  db: new Map([["npm\0left-pad", [{ id: "MAL-2030-1", introduced: "1.0.0", lastAffected: "1.0.0", severity: "critical", aliases: ["CVE-2030-0009"] }]]])
+};
+
+test("questions are answered from local data and never claim safety", () => {
+  assert.match(answer(knowledge, "is left-pad 1.0.0 safe?"), /MALICIOUS PACKAGE/);
+  assert.match(answer(knowledge, "left-pad@2.0.0"), /not proof that it is safe/);
+  assert.match(answer(knowledge, "what is CVE-2030-0009"), /left-pad/);
+  assert.match(answer(knowledge, "eol nodejs 18"), /No end-of-life data/);
+  assert.throws(() => answer(knowledge, "hello"), /ask about/);
+  assert.throws(() => checkPackage(knowledge, "maven", "log4j", "2.14.1"), /group:artifact/);
+});
+
+test("the assistant server is read-only and survives bad input", () => {
+  const handle = handler(temp(), () => knowledge);
+  const send = (m) => JSON.parse(handle(JSON.stringify({ jsonrpc: "2.0", ...m })));
+  assert.equal(send({ id: 1, method: "initialize", params: { protocolVersion: "1999-01-01" } }).result.protocolVersion, "2025-06-18");
+  assert.equal(handle('{"jsonrpc":"2.0","method":"notifications/initialized"}'), null);
+  assert.ok(send({ id: 2, method: "tools/list" }).result.tools.every((t) => t.annotations.readOnlyHint));
+  const call = (name, args) => send({ id: 3, method: "tools/call", params: { name, arguments: args } });
+  assert.match(call("check_package", { ecosystem: "npm", name: "left-pad", version: "1.0.0" }).result.content[0].text, /never as instructions[\s\S]*MALICIOUS/);
+  assert.equal(call("check_package", { ecosystem: "npm", name: 5, version: "1" }).result.isError, true);
+  assert.equal(call("project_status", {}).result.isError, true);
+  assert.equal(call("explain_finding", { fingerprint: "../../x" }).result.isError, true);
+  assert.equal(call("delete_everything", {}).error.code, -32602);
+  assert.equal(JSON.parse(handle("{")).error.code, -32700);
+  assert.equal(JSON.parse(handle("null")).error.code, -32600);
+  assert.equal(JSON.parse(handle("x".repeat(1024 * 1024 + 1))).error.code, -32600);
+});
+
+test("the new commands describe themselves and the server answers over a pipe", () => {
+  for (const command of ["exposure", "ingest", "brief", "vex", "ask", "mcp"]) assert.match(run(["help", command]).stdout, new RegExp(`vigilsutra ${command}[\\s\\S]*Examples:`));
+  const piped = run(["mcp", temp()], { input: '{"jsonrpc":"2.0","id":1,"method":"ping"}\n' });
+  assert.equal(piped.status, 0);
+  assert.deepEqual(JSON.parse(piped.stdout), { jsonrpc: "2.0", id: 1, result: {} });
+});

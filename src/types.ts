@@ -65,7 +65,7 @@ export interface DependencyInfo {
   ecosystem: string;
   name: string;
   version: string;
-  advisories: { id: string; severity: Severity; fixed?: string }[];
+  advisories: { id: string; severity: Severity; fixed?: string; aliases?: string[] }[];
   /** Some advisory for this version is on the known-exploited list of the intel bundle in use. */
   /** A malicious-package report or a campaign entry covers this version. */
   malicious?: boolean;

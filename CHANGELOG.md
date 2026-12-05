@@ -4,11 +4,18 @@
 
 ### Read before upgrading
 
-- Rules version is `1.19.0`: two new beta rules, 114 in all. With an intel bundle that has end-of-life data, `audit` now reports `VS-EOL-001` (medium) and `VS-EOL-002` (low), so `--fail-on medium` or `low` can newly fail.
+- Rules version is `1.20.0`: three new beta rules, 115 in all (`VS-EXT-001` appears only from `ingest`). With an intel bundle that has end-of-life data, `audit` now reports `VS-EOL-001` (medium) and `VS-EOL-002` (low), so `--fail-on medium` or `low` can newly fail.
+- Each advisory in a JSON report can now carry `aliases` (CVE ids), when the data has them.
 - Findings on the known-exploited list or reported as malicious are now listed first, ahead of other findings of higher severity.
 
 ### Changes
 
+- New command `exposure`: ordered steps for one exposed credential, and a private disclosure note that never holds the value.
+- New command `ingest`: judge a Terraform plan or Kubernetes JSON export with the shipped rules, or list SARIF and Prowler results.
+- New command `brief`: only what is new or worse since the last run, with a local history; `--inventory-from` checks a saved CycloneDX SBOM.
+- New commands `ask` and `mcp`: local, read-only answers about packages, advisory ids, end of life and the last report.
+- New command `vex` and `audit --vex`: OpenVEX and CycloneDX VEX "not affected" statements. Malicious packages are never hidden.
+- New file `THIRD_PARTY_DATA.md`, and a guide: [after the scan](docs/response.md).
 - Dependency findings show CISA's remediation due date, ransomware use and the exploit-score percentile. New gate `--fail-on-overdue-kev`.
 - Reports name the sources of threat and lifecycle data (CISA KEV, EPSS by FIRST.org, endoflife.date).
 - End-of-life findings in `audit`, new `--fail-on-eol` on `audit`, policy keys `eol.warnDays` and `eol.fail`.

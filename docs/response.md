@@ -1,0 +1,109 @@
+# After the scan: exposed secrets, exports, daily briefs, questions and VEX
+
+Everything here runs offline. Nothing is contacted, and nothing in an input file is run.
+
+## An exposed credential
+
+```bash
+vigilsutra exposure VS-SECRET-008
+vigilsutra exposure 3f9a1c2b            # a fingerprint from vigilsutra-report/results.json
+vigilsutra exposure 3f9a1c2b --disclose # a private note to send the owner
+```
+
+You get five steps in order: invalidate, investigate, remove, replace, prevent, with the provider's page for revoking where VigilSutra knows it. The remote address of the repository is shown without any user name or token. The note from `--disclose` names the place and never the value.
+
+VigilSutra does not test whether a credential works, and it does not watch repositories or accounts for you.
+
+## Exports you already have
+
+| `--type` | Make the file with | What happens |
+|---|---|---|
+| `tfplan` | `terraform show -json plan.out > plan.json` | Each planned resource is written out with its resolved values and judged by the Terraform rules, so a value that came from a variable is seen. Values Terraform marks sensitive are not read. |
+| `k8s` | `kubectl get deploy,sts,ds,po,svc,ing,role,clusterrole,rolebinding,clusterrolebinding -A -o json > cluster.json` | Each object is judged by the Kubernetes rules. `data` and `stringData` of a Secret are not read, and annotations are dropped. |
+| `sarif` | any tool that writes SARIF | Each failing result is listed as `VS-EXT-001` with the other tool's severity. |
+| `prowler` | `prowler aws -M json-ocsf` | Each `FAIL` is listed as `VS-EXT-001`. |
+
+```bash
+vigilsutra ingest plan.json --type tfplan --fail-on high
+```
+
+Paths such as `plan/aws_security_group.web.tf` and their line numbers refer to the rendering, not to your source files. The same problem found by `audit` in source and by `ingest` in a plan is reported by both; they are not merged. Results of other tools are not checked by VigilSutra. Inputs are limited to 64 MB and 20,000 entries; past that the result is marked incomplete.
+
+## What changed since last time
+
+```bash
+vigilsutra brief .                      # first run records, later runs report
+vigilsutra brief . --fail-on high       # exit 1 only for something new or worse
+```
+
+The history is `.vigilsutra/brief.json`: rule ids, places, package versions and dates, never an excerpt. "Worse" means a new advisory for the same package version, a package now on the known-exploited list or now reported as malicious, or a higher severity. Something is counted as gone only when the run could have seen it: not after an incomplete scan, and not for git history or advisories that were skipped. The mean number of days from first seen to gone is shown once there is something to average.
+
+To watch what you actually deployed, save an SBOM with each build and check that file as new advisories arrive:
+
+```bash
+vigilsutra brief . --inventory-from deployed.cdx.json --state deployed-brief.json
+```
+
+Import a current intel bundle first, or the answer can only be as new as the snapshot in the package. VigilSutra does not send messages: pass the output to your own scheduler or notifier.
+
+### Run it daily
+
+GitHub Actions, keeping the history between runs with the cache:
+
+```yaml
+on:
+  schedule:
+    - cron: "17 6 * * *"
+permissions:
+  contents: read
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4   # pin to a commit in your repository
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with: { path: .vigilsutra, key: "brief-${{ github.run_id }}", restore-keys: brief- }
+      - run: npm install --global vigilsutra
+      - run: vigilsutra brief . --fail-on high >> "$GITHUB_STEP_SUMMARY"
+```
+
+Kubernetes `CronJob`: run the same command with a volume mounted for the history and `--state /state/brief.json`.
+
+systemd, in `vigilsutra-brief.service` plus a timer with `OnCalendar=daily`:
+
+```ini
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vigilsutra brief /srv/project --state /var/lib/vigilsutra/brief.json
+```
+
+## Ask a question
+
+```bash
+vigilsutra ask "is axios 1.14.1 safe"
+vigilsutra ask "is requests 2.19.0 safe" --ecosystem pypi
+vigilsutra ask CVE-2021-44228
+vigilsutra ask "eol nodejs 18"
+```
+
+Answers come from the installed intel bundle, else from the snapshot in the package, and say which and from what date. No language model is involved. "No recorded advisory" is never an assurance. CVE ids and end-of-life questions need an intel bundle: the packaged snapshot lists GHSA and MAL ids without CVE aliases.
+
+## For an AI assistant (MCP)
+
+```json
+{ "mcpServers": { "vigilsutra": { "command": "vigilsutra", "args": ["mcp", "."] } } }
+```
+
+`mcp` speaks the Model Context Protocol over standard input and output. Tools: `check_package`, `lookup_cve`, `eol`, `project_status`, `explain_finding`, `campaigns`. All are read-only. `project_status` and `explain_finding` read the last report in the folder you named. Text from advisories and projects has control characters removed, is cut to length and is marked as data, which lowers but does not remove the risk of an assistant following instructions hidden in it.
+
+## VEX: "this does not affect us"
+
+```bash
+vigilsutra vex vigilsutra-report/results.json --author ada --out project.openvex.json
+# edit: set "status": "not_affected" and add "justification" or "impact_statement"
+vigilsutra audit . --vex project.openvex.json
+```
+
+OpenVEX and CycloneDX VEX are read. A package finding is left out only when every advisory on it, by id or CVE alias, has a `not_affected` (or `false_positive`) statement with a reason for that exact version. A malicious package is never left out. VEX is read only from the file you name on the command line, never from the scanned project by itself, and the report says how many findings it removed.

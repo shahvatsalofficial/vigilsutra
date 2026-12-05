@@ -33,6 +33,8 @@ import { briefText, componentsFromSbom, makeBrief, readState } from "./brief.js"
 import { readVex, vexSkeleton } from "./vex.js";
 import { answer, loadKnowledge } from "./lookup.js";
 import { serve } from "./mcp.js";
+import { serveLsp } from "./lsp.js";
+import { imageSbom, scanImage } from "./image.js";
 import { buildEvidence, frameworks, verifyBundle, writeBundle } from "./evidence.js";
 
 const HELP = `VigilSutra AI ${VERSION} - offline, read-only security & privacy auditor. Created by Vatsal Shah (https://shahvatsal.com).
@@ -99,6 +101,11 @@ Commands:
   ingest <file> --type <t>  Judge an export you already have: tfplan, k8s, sarif or prowler
       --format <f>        Any audit format; --out <file> writes it to a file
       --fail-on <sev>     Exit 1 if any finding is at/above this severity
+  image <image.tar>       Check a "docker save" file offline: secrets per layer, root user, language packages
+      --format <f>        Any audit format; --out <file> writes it to a file
+      --sbom <file>       Also write a CycloneDX SBOM with distribution and language packages
+      --fail-on <sev>     Exit 1 if any finding is at/above this severity; exit 3 if not all of it was read
+      --no-intel          Use the advisory snapshot shipped with the package
   brief [path]            What is new or worse since the last run, from a local history file
       --state <file>      History file (default <path>/.vigilsutra/brief.json)
       --inventory-from <sbom.json>  Check the packages of a CycloneDX SBOM instead of scanning the project
@@ -115,6 +122,7 @@ Commands:
       --sign-key <file>   Sign the checksums with your Ed25519 private key
       --fail-on-overdue   Exit 1 if a finding is open longer than the policy's sla.<severity> days
   evidence verify <dir> [--public-key <file>]  Check that a bundle was not changed
+  lsp [path]              Language Server over standard input and output: findings while you edit
   rules list              List implemented rules
       --maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns
@@ -163,9 +171,9 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "brief", "vex", "ask", "mcp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "vex", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "fail-on-overdue", "quiet", "verbose", "debug"]);
 
@@ -257,10 +265,12 @@ const EXAMPLES: Record<string, string[]> = {
   intel: ["vigilsutra intel status", "vigilsutra intel import intel-2026-12-01.tar.gz", "vigilsutra audit . --max-intel-age 72h"],
   exposure: ["vigilsutra exposure VS-SECRET-008", "vigilsutra exposure 3f9a1c2b --disclose"],
   ingest: ["terraform show -json plan.out > plan.json", "vigilsutra ingest plan.json --type tfplan --fail-on high", "vigilsutra ingest scan.sarif --type sarif"],
+  image: ["docker save -o app.tar app:latest", "vigilsutra image app.tar --sbom app.cdx.json --fail-on high"],
   brief: ["vigilsutra brief . --fail-on high", "vigilsutra brief . --inventory-from deployed.cdx.json --state deployed-brief.json"],
   vex: ["vigilsutra vex vigilsutra-report/results.json --author ada --out project.openvex.json", "vigilsutra audit . --vex project.openvex.json"],
   ask: ['vigilsutra ask "is axios 1.14.1 safe"', "vigilsutra ask CVE-2021-44228"],
   mcp: ["vigilsutra mcp ."],
+  lsp: ["vigilsutra lsp ."],
   evidence: ["vigilsutra evidence . --framework soc2 --sign-key evidence.pem", "vigilsutra evidence verify vigilsutra-evidence/soc2-2026-12-05 --public-key evidence.pub.pem"],
   rules: ["vigilsutra rules list", "vigilsutra rules test rules.json"],
   explain: ["vigilsutra explain VS-SECRET-001"],
@@ -500,6 +510,31 @@ function main(): void {
       if (failOn && result.scope.truncated) fail(`input not fully read (${result.scope.truncatedReason}); --fail-on cannot pass.`, 3);
       return;
     }
+    case "image": {
+      if (!pos[0]) fail("usage: vigilsutra image <image.tar> (make it with: docker save -o image.tar <name>)");
+      const format = (flags.get("format") as string | undefined) ?? "text";
+      if (!FORMATS.includes(format as Format)) fail(`unknown format "${format}"`);
+      const report = scanImage(pos[0], { noIntel: flags.has("no-intel"), advisories: !flags.has("no-advisories") });
+      const sbomFile = flags.get("sbom");
+      if (typeof sbomFile === "string") {
+        writeOut(sbomFile, imageSbom(report, VERSION));
+        process.stderr.write(`SBOM written to ${sbomFile}\n`);
+      }
+      const out = flags.get("out");
+      if (typeof out === "string") {
+        writeOut(out, render(report.result, format as Format, false));
+        process.stderr.write(`Report written to ${out} (${report.result.summary.total} findings)\n`);
+      } else {
+        process.stdout.write(render(report.result, format as Format, color));
+        if (format === "text") process.stdout.write(`${plain(report.result.limitations[0])}\n${report.os.packages.length ? "Distribution packages are not matched against advisories.\n" : ""}`);
+      }
+      const dir = flags.get("report-dir");
+      if (typeof dir === "string") writeReportFolder(resolve(dir), report.result, process.cwd());
+      const failOn = sev(flags.get("fail-on"));
+      if (failOn && exceeds(report.result, failOn)) process.exit(1);
+      if (failOn && report.result.scope.truncated) fail(`image not fully read (${report.result.scope.truncatedReason}); --fail-on cannot pass.`, 3);
+      return;
+    }
     case "brief": {
       if (flags.has("since") || flags.has("staged")) fail("brief compares whole scans; --since and --staged would report everything else as gone");
       const root = checkRoot(pos[0] ?? ".");
@@ -581,6 +616,10 @@ function main(): void {
           process.exit(1);
         }
       }
+      return;
+    }
+    case "lsp": {
+      serveLsp(checkRoot(pos[0] ?? "."));
       return;
     }
     case "baseline": {

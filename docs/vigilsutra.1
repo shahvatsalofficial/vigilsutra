@@ -65,6 +65,11 @@ Commands:
   ingest <file> \-\-type <t>  Judge an export you already have: tfplan, k8s, sarif or prowler
       \-\-format <f>        Any audit format; \-\-out <file> writes it to a file
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above this severity
+  image <image.tar>       Check a "docker save" file offline: secrets per layer, root user, language packages
+      \-\-format <f>        Any audit format; \-\-out <file> writes it to a file
+      \-\-sbom <file>       Also write a CycloneDX SBOM with distribution and language packages
+      \-\-fail\-on <sev>     Exit 1 if any finding is at/above this severity; exit 3 if not all of it was read
+      \-\-no\-intel          Use the advisory snapshot shipped with the package
   brief [path]            What is new or worse since the last run, from a local history file
       \-\-state <file>      History file (default <path>/.vigilsutra/brief.json)
       \-\-inventory\-from <sbom.json>  Check the packages of a CycloneDX SBOM instead of scanning the project
@@ -81,6 +86,7 @@ Commands:
       \-\-sign\-key <file>   Sign the checksums with your Ed25519 private key
       \-\-fail\-on\-overdue   Exit 1 if a finding is open longer than the policy's sla.<severity> days
   evidence verify <dir> [\-\-public\-key <file>]  Check that a bundle was not changed
+  lsp [path]              Language Server over standard input and output: findings while you edit
   rules list              List implemented rules
       \-\-maturity <m>      Only stable or beta rules
   rules test <path>       Run the examples in custom rule files and check for slow patterns

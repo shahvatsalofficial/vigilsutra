@@ -38,6 +38,8 @@ vigilsutra brief . --fail-on high       # exit 1 only for something new or worse
 
 The history is `.vigilsutra/brief.json`: rule ids, places, package versions and dates, never an excerpt. "Worse" means a new advisory for the same package version, a package now on the known-exploited list or now reported as malicious, or a higher severity. Something is counted as gone only when the run could have seen it: not after an incomplete scan, and not for git history or advisories that were skipped. The mean number of days from first seen to gone is shown once there is something to average.
 
+If you use `--fail-on` as a gate, keep the history where a change under review cannot edit it: anyone who can write the file can make a finding look old. `brief` says so when git tracks it.
+
 To watch what you actually deployed, save an SBOM with each build and check that file as new advisories arrive:
 
 ```bash

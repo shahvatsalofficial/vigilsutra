@@ -12,6 +12,8 @@ const MAX_IMAGE = 1024 * 1024 * 1024;
 const MAX_FILE = 8 * 1024 * 1024;
 const MAX_TEXT = 1024 * 1024;
 const MAX_SCANNED = 20_000;
+/** Layers stay in memory while the image is judged, so their unpacked total is bounded. */
+const MAX_UNPACKED = 2 * 1024 * 1024 * 1024;
 const MANIFESTS = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|requirements\.txt|yarn\.lock|pnpm-lock\.yaml|go\.mod|Cargo\.lock|poetry\.lock|composer\.lock|Gemfile\.lock|Pipfile\.lock|uv\.lock|pom\.xml|gradle\.lockfile|packages\.lock\.json)$/;
 /** Files of the distribution and of third-party packages: their example keys are not the user's. */
 const NOT_YOURS = /^(usr\/(share|include|lib|lib64|src)\/|var\/lib\/(dpkg|apt|rpm)\/|lib\/(apk|modules|x86_64-linux-gnu|aarch64-linux-gnu)\/)|(^|\/)(node_modules|site-packages|dist-packages)\//;
@@ -90,6 +92,7 @@ export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: 
   const final = new Map<string, Kept>();
   const secretFiles: { path: string; layer: number; file: ScannedFile }[] = [];
   let truncated = "";
+  let unpacked = 0;
   for (const [index, name] of (manifest.Layers as unknown[]).entries()) {
     const layer = index + 1;
     const data = typeof name === "string" ? outer.get(clean(name) ?? "")?.data : undefined;
@@ -100,6 +103,11 @@ export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: 
     } catch (e) {
       truncated = `layer ${layer} could not be read (${(e as Error).message})`;
       continue;
+    }
+    unpacked += entries.reduce((n, e) => n + e.size, 0);
+    if (unpacked > MAX_UNPACKED) {
+      truncated = `the layers unpack to more than 2 GB; reading stopped at layer ${layer}`;
+      break;
     }
     // Deletions apply to lower layers only, so they are done before this layer's own files.
     for (const entry of entries) {

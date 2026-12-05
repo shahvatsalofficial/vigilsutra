@@ -358,3 +358,14 @@ test("the language server marks the edited line, explains it and clears on close
   assert.match(messages.find((m) => m.id === 2).result.contents.value, /VS-CODE-001[\s\S]*Fix/);
   assert.equal(messages.find((m) => m.id === 3).error.code, -32601);
 });
+
+test("brief says when its history is under version control", () => {
+  const dir = temp();
+  const git = (...args) => assert.equal(spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" }).status, 0);
+  put(dir, "SECURITY.md", "x");
+  git("init", "-q");
+  assert.equal(run(["brief", dir]).status, 0);
+  assert.doesNotMatch(run(["brief", dir]).stdout, /tracked by git/);
+  git("add", "-f", ".vigilsutra/brief.json");
+  assert.match(run(["brief", dir]).stdout, /tracked by git/);
+});

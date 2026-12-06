@@ -77,6 +77,10 @@ Commands:
       \-\-format <f>        text (default) or json
   vex <results.json>      Write an OpenVEX file listing each package advisory as under investigation
       \-\-author <name>     Author recorded in the file; \-\-out <file> writes it to a file
+  import <file>           Carry over a Gitleaks .toml, detect\-secrets baseline or TruffleHog config, and list what could not be
+      \-\-type <t>          gitleaks, detect\-secrets or trufflehog (guessed from the file when left out)
+      \-\-policy\-out <file> Write the ignore list as a new policy file (never overwrites)
+      \-\-rules\-out <file>  Write imported rules as a new \-\-rules file (never overwrites)
   ask <question>          "is axios 1.14.1 safe", a CVE or GHSA id, or "eol nodejs 18"; local data only
       \-\-ecosystem <e>     npm (default), pypi, golang, cargo, composer, gem, maven or nuget
   mcp [path]              Serve those answers to an assistant over standard input and output (read\-only)

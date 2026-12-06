@@ -1,0 +1,49 @@
+name: quality
+# Checks that are not the test suite: workflow files, generated docs, the published file set, the offline promise.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  workflows:
+    # Lints every workflow file with actionlint (pinned by digest), so a typo cannot reach main.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint 1.7.12
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Dependencies have no known high or critical advisory, and signatures verify
+        run: |
+          npm audit --audit-level=high
+          npm audit signatures
+      - name: Generated docs are up to date
+        run: |
+          node docs/gen-rules.mjs > docs/rules.md
+          node docs/gen-man.mjs > docs/vigilsutra.1
+          node docs/gen-limits.mjs > docs/limits.md
+          git diff --exit-code -- docs/rules.md docs/vigilsutra.1 docs/limits.md
+      - name: The documentation site builds and every link resolves
+        run: |
+          node site/build.mjs
+          node site/check.mjs site/dist
+      - name: What would be published is clean
+        run: node dist/cli.js publish-check .
+      - name: The offline promise holds
+        run: node dist/cli.js doctor --prove-offline .

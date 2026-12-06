@@ -49,6 +49,22 @@ jobs:
 
 The repository ships an `action.yml`. After a release tag exists, a job can use `uses: shahvatsalofficial/vigilsutra@<tag>` instead of `npx`. It installs the tool inside the action directory, writes `vigilsutra.sarif`, adds annotations and a job summary, and on pull requests reads `.vigilsutra.yml` from the base commit.
 
+## One comment, and one line to reuse
+
+Set `comment: "true"` on the Action and the pull request gets one comment that is edited on every push, never a new one each time. It names rules and places, not the evidence. On a pull request from a fork the token is read-only, so the text goes to the job summary instead.
+
+To use the same checks in many repositories, call the reusable workflow:
+
+```yaml
+jobs:
+  vigilsutra:
+    uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<full-commit-sha>
+    permissions:
+      contents: read
+```
+
+A weekly template that keeps one tracking issue up to date is in `examples/github-actions`. Everything runs offline after the install; nothing is sent anywhere.
+
 ## Only look at what the pull request changed
 
 On a pull request you often want the gate to judge the change, not the whole history of the repository:

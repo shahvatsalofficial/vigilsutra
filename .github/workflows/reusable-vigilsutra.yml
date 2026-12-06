@@ -1,0 +1,155 @@
+# Reusable workflow: one line in your own workflow runs VigilSutra on your repository.
+#
+#   jobs:
+#     audit:
+#       uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.18.0
+#       permissions: { contents: read, security-events: write, pull-requests: write, issues: write }
+#
+# It installs the published npm package (with its provenance), so the version below is the one that runs.
+name: VigilSutra audit (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Folder to scan, relative to the repository root
+        type: string
+        default: "."
+      fail-on:
+        description: Fail the job at this severity or above (critical, high, medium, low, info)
+        type: string
+        default: high
+      history:
+        description: Also read git history for removed secrets
+        type: boolean
+        default: true
+      upload:
+        description: Upload the SARIF file to code scanning (needs security-events write)
+        type: boolean
+        default: false
+      comment:
+        description: On pull requests, keep one comment up to date (needs pull-requests write)
+        type: boolean
+        default: true
+      issue:
+        description: On scheduled runs, keep one tracking issue up to date (needs issues write)
+        type: boolean
+        default: true
+      version:
+        description: vigilsutra version from npm
+        type: string
+        default: "0.18.0"
+      node-version:
+        description: Node.js version (20 or newer)
+        type: string
+        default: "22"
+    outputs:
+      total:
+        description: Number of findings
+        value: ${{ jobs.audit.outputs.total }}
+      critical:
+        description: Number of critical findings
+        value: ${{ jobs.audit.outputs.critical }}
+      high:
+        description: Number of high findings
+        value: ${{ jobs.audit.outputs.high }}
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      total: ${{ steps.result.outputs.total }}
+      critical: ${{ steps.result.outputs.critical }}
+      high: ${{ steps.result.outputs.high }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install VigilSutra
+        env:
+          VS_VERSION: ${{ inputs.version }}
+        run: npm install --global --ignore-scripts "vigilsutra@${VS_VERSION}"
+      - name: Audit
+        id: audit
+        env:
+          VS_PATH: ${{ inputs.path }}
+          VS_FAIL: ${{ inputs.fail-on }}
+          VS_HISTORY: ${{ inputs.history }}
+        run: |
+          set -eu
+          args=(audit "$VS_PATH" --fail-on "$VS_FAIL" --format sarif --out vigilsutra.sarif --report-dir vigilsutra-report --annotate)
+          if [ "$VS_HISTORY" != "true" ]; then
+            args+=(--no-history)
+          fi
+          status=0
+          vigilsutra "${args[@]}" || status=$?
+          if [ -f vigilsutra-report/report.md ]; then
+            head -c 900000 vigilsutra-report/report.md >>"$GITHUB_STEP_SUMMARY"
+          fi
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+      - name: Read the result
+        id: result
+        if: ${{ always() }}
+        run: |
+          if [ -f vigilsutra-report/results.json ]; then
+            node -e 'const s = require(process.argv[1]).summary; for (const [k, v] of [["total", s.total], ["critical", s.bySeverity.critical], ["high", s.bySeverity.high]]) console.log(k + "=" + v)' "$PWD/vigilsutra-report/results.json" >>"$GITHUB_OUTPUT"
+          fi
+      - name: Upload to code scanning
+        if: ${{ always() && inputs.upload && hashFiles('vigilsutra.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: vigilsutra.sarif
+      - name: Keep one pull request comment
+        if: ${{ always() && inputs.comment && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VS_PATH: ${{ inputs.path }}
+          VS_HISTORY: ${{ inputs.history }}
+          VS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- vigilsutra-pr-comment -->'
+          hist=""; [ "$VS_HISTORY" = "true" ] || hist="--no-history"
+          vigilsutra audit "$VS_PATH" $hist --format pr-comment --out comment.md --no-report --report-url "$VS_RUN_URL" 2>/dev/null || true
+          if [ ! -s comment.md ]; then exit 0; fi
+          body="$(head -c 60000 comment.md)"
+          fallback() { echo "::notice::could not write the pull request comment ($1); text is in the job summary"; cat comment.md >>"$GITHUB_STEP_SUMMARY"; exit 0; }
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.user.type == "Bot" and (.body | contains("'"$marker"'"))) | .id' | head -n 1)" || fallback "reading failed"
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null || fallback "editing failed"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body" >/dev/null || fallback "posting failed"
+          fi
+      - name: Keep one tracking issue
+        if: ${{ always() && inputs.issue && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VS_PATH: ${{ inputs.path }}
+          VS_HISTORY: ${{ inputs.history }}
+          VS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          VS_TOTAL: ${{ steps.result.outputs.total }}
+        run: |
+          title='VigilSutra weekly audit'
+          hist=""; [ "$VS_HISTORY" = "true" ] || hist="--no-history"
+          vigilsutra audit "$VS_PATH" $hist --format pr-comment --out issue.md --no-report --report-url "$VS_RUN_URL" 2>/dev/null || true
+          number="$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
+          if [ -n "$number" ] && [ "${VS_TOTAL:-0}" = "0" ]; then
+            gh issue close "$number" --comment "The latest weekly audit found nothing: $VS_RUN_URL" || true
+          elif [ -n "$number" ]; then
+            gh issue edit "$number" --body-file issue.md || echo "::notice::could not edit the tracking issue"
+          elif [ "${VS_TOTAL:-0}" != "0" ] && [ -s issue.md ]; then
+            gh issue create --title "$title" --body-file issue.md || echo "::notice::could not create the tracking issue"
+          fi
+      - name: Apply the gate
+        if: ${{ always() && steps.audit.outputs.status != '0' && steps.audit.outputs.status != '' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.status }}
+        run: exit "$STATUS"

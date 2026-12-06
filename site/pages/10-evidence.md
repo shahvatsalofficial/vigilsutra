@@ -5,7 +5,7 @@
 
 {{stats}}
 
-> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.17.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
+> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.18.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
 
 ## Accuracy on real code
 
@@ -55,7 +55,7 @@ Measured on a GitHub Linux runner in the 0.1.x study. The largest repository, Dj
 | Linux network-namespace step | CI runs the audit where no network interface exists |
 | Fuzz and ReDoS tests | Hostile input cannot hang or crash the rules (two real slow patterns were found and fixed) |
 | CodeQL and OpenSSF Scorecard | Independent static analysis and a public supply-chain score on the project itself |
-| Matrix CI | Ubuntu and Windows on Node 20, 22, 24 and 26 gate every change. macOS runs as a separate, non-blocking job because GitHub's macOS runners are often queued for hours |
+| Matrix CI | Ubuntu and Windows on Node 20, 22, 24 and 26 gate every change. macOS is run only by hand and does not block, because GitHub's macOS runners are often queued for hours |
 | Signed releases | Published from GitHub Actions with provenance, so the package links to the source it was built from |
 
 ## What is not proven
@@ -72,7 +72,7 @@ Measured on a GitHub Linux runner in the 0.1.x study. The largest repository, Dj
 ```bash
 git clone https://github.com/shahvatsalofficial/vigilsutra.git && cd vigilsutra
 npm ci && npm test
-node --test --experimental-test-coverage test/*.test.mjs
+node --test --experimental-test-coverage --test-coverage-include="dist/**" test/*.test.mjs
 node benchmarks/run.mjs out          # clones and scans the 18 repositories
 ```
 

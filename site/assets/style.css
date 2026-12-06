@@ -1,7 +1,7 @@
 /* VigilSutra docs. No external fonts or resources. */
 :root{
   --bg:#f7f8fb;--surface:#fff;--surface2:#eef1f8;--text:#141a2e;--muted:#566079;--line:#dce1ee;
-  --accent:#3a45d6;--accent2:#0f9f8f;--accentSoft:#e7e9fd;
+  --accent:#0f6b52;--accent2:#2a9d8f;--accentSoft:#e2f1ec;
   --ok:#0e7a4f;--okSoft:#ddf4ea;--warn:#8a5a00;--warnSoft:#fff1d1;--bad:#b3261e;--badSoft:#fde4e1;
   --termBg:#0e1424;--termText:#e6eafa;--termDim:#8f9ac0;
   --shadow:0 1px 2px rgba(15,20,40,.06),0 10px 30px rgba(15,20,40,.07);
@@ -10,7 +10,7 @@
 }
 :root[data-theme=dark]{
   --bg:#0b0f1c;--surface:#121830;--surface2:#19203d;--text:#e8ecfa;--muted:#9aa5c4;--line:#263056;
-  --accent:#8c96ff;--accent2:#3dd6c3;--accentSoft:#1f2750;
+  --accent:#5fd0a0;--accent2:#3dd6c3;--accentSoft:#12302a;
   --ok:#52d6a0;--okSoft:#12392b;--warn:#f2c35b;--warnSoft:#3a2f10;--bad:#ff8a80;--badSoft:#451c1a;
   --termBg:#070a14;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
 }
@@ -25,7 +25,7 @@ a{color:var(--accent);text-underline-offset:3px}a:hover{text-decoration-thicknes
 /* top bar */
 .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:.8rem;padding:.6rem 1.2rem;background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:.55rem;font-weight:800;color:var(--text);text-decoration:none;letter-spacing:.01em}
-.brand svg{width:28px;height:28px}.brand small{font-weight:600;color:var(--muted)}
+.brand img{width:28px;height:28px;display:block}.brand small{font-weight:600;color:var(--muted)}
 .top nav{display:flex;gap:.2rem;margin-left:1rem;flex-wrap:wrap}
 .top nav a{padding:.3rem .65rem;border-radius:8px;color:var(--text);text-decoration:none;font-size:.93rem;font-weight:600}
 .top nav a:hover,.top nav a[aria-current]{background:var(--accentSoft);color:var(--accent)}

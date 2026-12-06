@@ -15,7 +15,7 @@ export interface CustomRule {
 const KEYS = new Set(["id", "title", "severity", "pattern", "exclude", "flags", "files", "message", "remediation", "secretGroup", "tests", "examples"]);
 
 /** A quantified group whose only content is itself quantified, such as `(a+)+`: it can take exponential time. */
-const NESTED_QUANTIFIER = /\((?:\?:)?(?:\\.|\[(?:\\.|[^\]\\])*\]|[^()\\[\]|])[+*]\)[+*{]/;
+export const NESTED_QUANTIFIER = /\((?:\?:)?(?:\\.|\[(?:\\.|[^\]\\])*\]|[^()\\[\]|])[+*]\)[+*{]/;
 
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 

@@ -51,17 +51,18 @@ jobs:
         if: steps.key.outputs.ready == 'true'
         run: |
           list="$RUNNER_TEMP/sources.txt"
-          : > "$list"
-          for eco in npm PyPI Go crates.io Packagist RubyGems Maven NuGet; do
-            echo "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip $eco.zip 1500000000" >> "$list"
-          done
-          echo "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000" >> "$list"
-          echo "https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000" >> "$list"
-          echo "https://endoflife.date/api/v1/products/full eol.json 50000000" >> "$list"
+          {
+            for eco in npm PyPI Go crates.io Packagist RubyGems Maven NuGet; do
+              echo "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip $eco.zip 1500000000"
+            done
+            echo "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json kev.json 50000000"
+            echo "https://epss.cyentia.com/epss_scores-current.csv.gz epss.csv.gz 100000000"
+            echo "https://endoflife.date/api/v1/products/full eol.json 50000000"
+          } > "$list"
           # One tag over every source's ETag, the build scripts and the campaign list, so a change to either rebuilds at once.
           # A source without an ETag leaves the tag empty, so everything is downloaded.
           tags="scripts $(git rev-parse HEAD:scripts) campaigns $(git rev-parse HEAD:campaigns);"
-          while read -r url name size; do
+          while read -r url name _size; do
             etag=$(curl --fail --silent --show-error --head --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 60 "$url" | tr -d '\r' | grep -i '^etag:' | tail -n 1 || true)
             if [ -z "$etag" ]; then echo "no change tag for $name"; tags=""; break; fi
             tags="$tags$name $etag;"
@@ -90,9 +91,9 @@ jobs:
           SOURCES_TAG: ${{ steps.sources.outputs.tag }}
           INTEL_SIGNING_KEY: ${{ secrets.INTEL_SIGNING_KEY }}
         run: |
-          PREV=""
-          [ -s previous/latest.json ] && PREV="--previous previous/latest.json"
-          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out --sources-tag "$SOURCES_TAG" $PREV | tee build.log
+          PREV=()
+          [ -s previous/latest.json ] && PREV=(--previous previous/latest.json)
+          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out --sources-tag "$SOURCES_TAG" "${PREV[@]}" | tee build.log
           if grep -q '^unchanged$' build.log; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - name: Check the bundle with the scanner before publishing
         if: steps.build.outputs.changed == 'true'

@@ -100,7 +100,7 @@ jobs:
         if: ${{ always() }}
         run: |
           if [ -f vigilsutra-report/results.json ]; then
-            node -e 'const s = require(process.argv[1]).summary; console.log(`total=${s.total}\ncritical=${s.bySeverity.critical}\nhigh=${s.bySeverity.high}`)' "$PWD/vigilsutra-report/results.json" >>"$GITHUB_OUTPUT"
+            node -e 'const s = require(process.argv[1]).summary; for (const [k, v] of [["total", s.total], ["critical", s.bySeverity.critical], ["high", s.bySeverity.high]]) console.log(k + "=" + v)' "$PWD/vigilsutra-report/results.json" >>"$GITHUB_OUTPUT"
           fi
       - name: Upload to code scanning
         if: ${{ always() && inputs.upload && hashFiles('vigilsutra.sarif') != '' }}

@@ -483,7 +483,7 @@ export function guessType(file: string, text: string): ImportType | undefined {
 }
 
 export function policyText(r: ImportResult, source: string): string {
-  return [`# Imported from ${source} (${r.tool}) by "vigilsutra import". Review before use: ignored paths are not scanned.`, "ignore:", ...r.ignore.map((g) => `  - "${g.replace(/"/g, '\\"')}"`), ""].join("\n");
+  return [`# Imported from ${source} (${r.tool}) by "vigilsutra import". Review before use: ignored paths are not scanned.`, "ignore:", ...r.ignore.map((g) => `  - "${g.replace(/[\\"]/g, (c) => "\\" + c)}"`), ""].join("\n");
 }
 
 export function importReport(r: ImportResult): string {

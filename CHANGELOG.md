@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.18.0 - 2026-12-06
+## Unreleased
+
+- The reusable workflow token can update the pull-request comment and the weekly issue. This repository calls that workflow on pull requests. Git history is left to the test workflow.
 
 ## 0.18.0 - 2026-12-06
 

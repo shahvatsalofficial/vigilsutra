@@ -43,9 +43,12 @@ jobs:
     uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.18.0
     permissions:
       contents: read
+      security-events: write
+      pull-requests: write
+      issues: write
 ```
 
-Inputs: `path`, `fail-on`, `history`, `upload`, `comment`, `issue`, `version`, `node-version`. Outputs: `total`, `critical`, `high`. It installs the published, provenance-signed npm package of the given version. On a scheduled run it keeps one open issue titled "VigilSutra weekly audit" up to date and closes it when the audit is clean. Copy [examples/github-actions/vigilsutra-weekly.yml](../examples/github-actions/vigilsutra-weekly.yml) for the weekly template. Both examples are checked by this repository's own tests.
+Inputs: `path`, `fail-on`, `history`, `upload`, `comment`, `issue`, `version`, `node-version`. Outputs: `total`, `critical`, `high`. It installs the published, provenance-signed npm package of the given version. The comment and the weekly issue need `pull-requests: write` and `issues: write` on the caller. This repository calls the workflow from `.github/workflows/audit.yml` on every pull request, with history off. On a scheduled run it keeps one open issue titled "VigilSutra weekly audit" up to date and closes it when the audit is clean. Copy [examples/github-actions/vigilsutra-weekly.yml](../examples/github-actions/vigilsutra-weekly.yml) for the weekly template. Both examples are checked by this repository's own tests.
 
 ## This repository's own checks
 

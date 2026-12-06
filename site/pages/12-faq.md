@@ -84,3 +84,11 @@ A Sanskrit word for a thread or a concise rule. The name suggests a thread of vi
 | SBOM | Software bill of materials: a list of the components in your software |
 | Severity | How bad a finding would be if it is real |
 | Waiver | A dated exception for one rule on one path |
+
+## Roles
+
+**You write the code.** Run `npx vigilsutra report .` before you push. Fix the first high finding, or record a waiver with your name and a date.
+
+**You review a pull request.** Read the one VigilSutra comment. It names rules and files. It does not include secret values. A comment with no findings is not a security certification.
+
+**You own the repository.** Keep `main` protected. Rotate any key the scan finds. Do not publish a report from a private repository.

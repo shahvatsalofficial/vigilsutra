@@ -1,8 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 - 2026-12-06
 
-- Documentation: test count, coverage, CodeQL, Scorecard and supply-chain figures remeasured on 2026-12-06 and corrected.
+## 0.18.0 - 2026-12-06
+
+### Read before upgrading
+
+- Secret rules no longer report a token whose body is one repeated character (`ghp_xxxx…`, `sk_live_xxxx…`, `AIzaXXXX…`), a `sha512-…` package integrity value, or a `pk_live_`/`pk_test_` publishable key assigned to a name such as `token`. These were false alarms; real tokens are unaffected. If you baselined any of them, the entries are now unused: run `vigilsutra baseline --prune`.
+- The GitHub Action has a new input `comment` (default `"true"`). On pull requests, if the job has `pull-requests: write`, it keeps one comment up to date. Set `comment: "false"` to keep the old behaviour. Without the permission, and on fork pull requests, the text goes to the job summary instead.
+
+### Changes
+
+- New command `import`: carry over a Gitleaks `.toml`, a detect-secrets baseline or a TruffleHog config as a new policy file and a new `--rules` file, and list in plain words what could not be mapped. Guide: [docs/migrating.md](docs/migrating.md).
+- New reusable workflow `.github/workflows/reusable-vigilsutra.yml` (typed inputs, outputs, least-privilege permissions, pinned actions), and a weekly template that keeps one tracking issue up to date. Examples in `examples/github-actions`.
+- New open detection benchmark `benchmarks/secrets` (made-up credentials and look-alikes, precision, recall, run time; also runs Gitleaks, TruffleHog and detect-secrets when installed). Results: [docs/benchmark-secrets.md](docs/benchmark-secrets.md). The first run found the false alarms listed above, which are fixed.
+- Releases also attach the signed build attestation as a `.sigstore.json` file.
+- New workflows: `quality` (actionlint, dependency advisories and signatures, generated docs, site links, publish check, offline proof) and `dependency-review`. OpenSSF Scorecard runs weekly.
+- Repository settings: `main` also requires resolved conversations, and GitHub refuses any third-party action that is not pinned to a commit.
+- Brand kit (logo, favicon, social card) in `assets/brand`, used by the README and the documentation site.
+- The example Dockerfile and the Semgrep comparison are pinned by digest.
+- Documentation: test count, coverage, CodeQL, Scorecard and supply-chain figures remeasured on 2026-12-06.
 
 ## 0.17.0 - 2026-12-06
 

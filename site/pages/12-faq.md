@@ -15,6 +15,15 @@ No. It reads files. It does not probe live systems, exploit anything, or test wh
 **Does a clean report mean my project is secure?**
 No. It means the checks found nothing. Dependencies beyond the bundled snapshot, logic flaws, authentication design and runtime state are not assessed. Every report lists what was **not** checked.
 
+**Can I bring my Gitleaks, detect-secrets or TruffleHog setup?**
+Yes. Run `vigilsutra import .gitleaks.toml --policy-out .vigilsutra.yml --rules-out vigilsutra-rules.json`. It writes new files, never overwrites, and lists in plain words what it could not carry over. See the migration guide in the repository (`docs/migrating.md`).
+
+**How does it compare with other secret scanners?**
+The repository has a small open benchmark (made-up credentials and look-alikes). Run `node benchmarks/secrets/run.mjs`; it scores VigilSutra and any of Gitleaks, TruffleHog or detect-secrets that are installed. It measures one narrow thing, so read the limits on the results page before drawing conclusions.
+
+**Can it comment on my pull request?**
+Yes, with one comment that updates in place. Set `comment: "true"` on the GitHub Action. See the CI/CD page.
+
 **Which languages are supported?**
 Code rules cover JavaScript, TypeScript and Python. Config rules cover Dockerfile, Kubernetes YAML, Terraform, GitHub Actions and AI-agent or MCP files. Secret rules apply to any text file.
 

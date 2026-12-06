@@ -11,10 +11,10 @@ Releases publish from GitHub Actions (`.github/workflows/release.yml`) using npm
 1. Bump the version in `package.json`, `src/engine.ts` (`VERSION`) and `CITATION.cff`; update `CHANGELOG.md`.
 2. `npm test && npm run audit:self`, commit on a branch, open a pull request, wait for every check and for no open code scanning alert, merge.
 3. `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`, then publish a GitHub release for that tag.
-4. The workflow checks the tag matches `package.json`, runs tests and the self-audit, packs the package twice and requires identical files, writes a CycloneDX SBOM and `SHA256SUMS`, signs a build attestation for them, publishes that same tarball with `npm publish --provenance`, and attaches the three files to the GitHub release.
+4. The workflow checks the tag matches `package.json`, runs tests and the self-audit, packs the package twice and requires identical files, writes a CycloneDX SBOM and `SHA256SUMS`, signs a build attestation for them, publishes that same tarball with `npm publish --provenance`, and attaches the three files and the signed attestation (`vX.Y.Z.sigstore.json`, from 0.18.0 on) to the GitHub release.
 5. Verify as a user would (below), and check that `npm view vigilsutra version` shows the new version.
 
-`main` is protected: changes arrive by pull request with every required check passing.
+`main` is protected: changes arrive by pull request with every required check passing, conversations resolved, no force push and no deletion, for administrators too. GitHub refuses any third-party action not pinned to a commit SHA. Branch for a release: `release/X.Y.Z`; bump with `scripts/bump-version.mjs`, regenerate docs (`node docs/gen-rules.mjs > docs/rules.md`, `gen-man.mjs > docs/vigilsutra.1`, `gen-limits.mjs > docs/limits.md`), and re-run `node benchmarks/secrets/run.mjs --out benchmarks/secrets/results.json --markdown docs/benchmark-secrets.md`. Any assistant (Claude, Cursor, Antigravity, Codex) follows the same steps; see `AGENTS.md`.
 
 Fallback without Trusted Publishing: create a granular npm token limited to this package, store it as the repository secret `NPM_TOKEN`, and add `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` to the publish step.
 
@@ -27,6 +27,8 @@ gh release download v0.17.0 --repo shahvatsalofficial/vigilsutra --dir vigilsutr
 cd vigilsutra-release
 sha256sum -c SHA256SUMS
 gh attestation verify vigilsutra-0.17.0.tgz --repo shahvatsalofficial/vigilsutra
+# From 0.18.0 the attestation is also a release file, for a check without the registry:
+# gh attestation verify vigilsutra-0.18.0.tgz --bundle v0.18.0.sigstore.json --repo shahvatsalofficial/vigilsutra
 ```
 
 For an install from npm, `npm audit signatures` checks the registry signature and the provenance. The build is reproducible in this sense: `npm ci && npm pack` of the tagged commit with the same Node and npm gives the same tarball. There are no single-file binaries and no Homebrew, winget or Scoop packages.

@@ -11,6 +11,9 @@ const CONFIG_FILE = /\.(ya?ml|properties|ini|conf|cfg|toml|sh|bash)$|^\.npmrc$|^
 // `UPPER_SNAKE_CASE` without digits is the name of a constant, as in message-type tables.
 const realValue = (v: string): boolean => !/^[A-Z]+(?:_[A-Z]+)+$/.test(v) && !isPlaceholder(v) && !/^\$\{?\w+\}?$/.test(v) && /[A-Za-z0-9]/.test(v);
 
+// A token body made of one repeated character ("ghp_xxxx...") is a placeholder, never an issued credential.
+const repeated = (v: string): boolean => v.length >= 20 && new Set(v.slice(-16).toLowerCase()).size <= 2;
+
 const base = {
   version: "1.0.0",
   category: "secrets",
@@ -47,7 +50,7 @@ export const secretRules: Rule[] = [
       description: `A string with the format of ${/^[AEIOU]/.test(t.name) ? "an" : "a"} ${t.name} is committed. The match proves the format, not that it is still valid.`,
       falsePositives: "Revoked values and made-up examples that follow the real format.",
       applies: () => true,
-      check: (f) => lineRule(f, t.shape, { secretGroup: 1, filter: (m) => !/EXAMPLE|x{8,}|0{12,}/i.test(m[1]) })
+      check: (f) => lineRule(f, t.shape, { secretGroup: 1, filter: (m) => !/EXAMPLE|x{8,}|0{12,}/i.test(m[1]) && !repeated(m[1]) })
     })
   ),
   {
@@ -112,7 +115,7 @@ export const secretRules: Rule[] = [
     description: "A string matching a GitHub personal access or app token format is committed. The match proves the format, not that the token is still valid.",
     falsePositives: "Revoked tokens and obviously fake test strings.",
     applies: () => true,
-    check: (f) => lineRule(f, /\b((?:gh[pousr]_[A-Za-z0-9]{36,})|(?:github_pat_[A-Za-z0-9_]{50,}))\b/, { secretGroup: 1 })
+    check: (f) => lineRule(f, /\b((?:gh[pousr]_[A-Za-z0-9]{36,})|(?:github_pat_[A-Za-z0-9_]{50,}))\b/, { secretGroup: 1, filter: (m) => !repeated(m[1]) })
   },
   {
     ...base,
@@ -129,7 +132,7 @@ export const secretRules: Rule[] = [
       // A real credential contains ASCII letters or digits; UI labels in other scripts do not.
       const quoted = lineRule(f, QUOTED, { skipComments: true, secretGroup: 1, // A bare `pass` key often holds a status word such as `reported_passed`.
         // In parsers a bare `token` also names a piece of text; template and path text holds `|` or `%`, or is a file name.
-        filter: (m) => realValue(m[1]) && !(/^pass(?![a-z])/i.test(m[0]) && /^[a-z]+(?:_[a-z]+)+$/.test(m[1])) && !(/^token\b/i.test(m[0]) && /[|%]|^[\w-]+\.[a-z0-9]{1,4}$/i.test(m[1])) });
+        filter: (m) => realValue(m[1]) && !/^(?:sha(?:1|256|384|512)-[A-Za-z0-9+/]+=*|pk_(?:live|test)_\w+)$/.test(m[1]) && !repeated(m[1]) && !(/^pass(?![a-z])/i.test(m[0]) && /^[a-z]+(?:_[a-z]+)+$/.test(m[1])) && !(/^token\b/i.test(m[0]) && /[|%]|^[\w-]+\.[a-z0-9]{1,4}$/i.test(m[1])) });
       if (!CONFIG_FILE.test(f.name)) return quoted;
       // Without quotes, a plain word or a file path is usually a name or a reference, so require a digit or symbol.
       // No comment skipping: `.npmrc` keys start with `//`, and UNQUOTED cannot match a `#` comment.
@@ -202,7 +205,7 @@ export const secretRules: Rule[] = [
     description: "A string matching a Stripe secret or restricted key (sk_live_, sk_test_, rk_live_, rk_test_) is committed.",
     falsePositives: "Revoked keys. Publishable keys (pk_) are not matched.",
     applies: () => true,
-    check: (f) => lineRule(f, /\b((?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,})\b/, { secretGroup: 1 })
+    check: (f) => lineRule(f, /\b((?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,})\b/, { secretGroup: 1, filter: (m) => !repeated(m[1]) })
   },
   {
     ...base,
@@ -214,7 +217,7 @@ export const secretRules: Rule[] = [
     description: "A string matching a Google API key (AIza plus 35 characters) is committed. The match proves the shape, not which API it can call.",
     falsePositives: "Keys restricted to a public client and already-rotated keys. Restrict or rotate if the repository was shared.",
     applies: () => true,
-    check: (f) => lineRule(f, /\b(AIza[0-9A-Za-z_-]{35})\b/, { secretGroup: 1 })
+    check: (f) => lineRule(f, /\b(AIza[0-9A-Za-z_-]{35})\b/, { secretGroup: 1, filter: (m) => !repeated(m[1]) })
   },
   {
     ...base,

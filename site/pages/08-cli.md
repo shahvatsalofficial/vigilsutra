@@ -90,6 +90,7 @@
 | `vigilsutra evidence [path] --framework <f>` | Evidence bundle for `soc2`, `iso27001` or `pci`; `--sign-key`, `--state`, `--fail-on-overdue`. `evidence verify <dir>` |
 | `vigilsutra image <image.tar>` | Check a `docker save` file offline; `--sbom`, `--fail-on` |
 | `vigilsutra lsp [path]` | Language Server over standard input and output |
+| `vigilsutra import <file>` | Carry over a Gitleaks `.toml`, a detect-secrets baseline or a TruffleHog config and say what could not be mapped. `--type`, `--policy-out <file>` (the ignore list as a new policy file), `--rules-out <file>` (rules as a new `--rules` file). Never overwrites, never runs a command |
 | `vigilsutra vex <results.json>` | OpenVEX file to edit; apply it with `audit --vex <file>` |
 
 How each works, with limits: [after the scan](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/response.md).

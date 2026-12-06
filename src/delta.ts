@@ -78,6 +78,9 @@ const code = codeCell;
  * A short comment for a pull or merge request. It holds rule names and places only, never evidence,
  * so no secret can appear. `fixed` is given when two reports were compared.
  */
+/** Hidden first line: lets the Action find its own comment again and edit it instead of adding another. */
+export const PR_COMMENT_MARKER = "<!-- vigilsutra-pr-comment -->";
+
 export function prComment(findings: Finding[], options: { fixed?: number; reportUrl?: string; notes?: string[] } = {}): string {
   const compared = options.fixed !== undefined;
   const sorted = [...findings].sort((a, b) => SEVERITY_ORDER.indexOf(b.severity) - SEVERITY_ORDER.indexOf(a.severity));
@@ -89,6 +92,7 @@ export function prComment(findings: Finding[], options: { fixed?: number; report
     .join(", ");
   const noun = compared ? "new finding" : "finding";
   const out = [
+    PR_COMMENT_MARKER,
     "### VigilSutra",
     "",
     sorted.length ? `**${sorted.length} ${noun}${sorted.length === 1 ? "" : "s"}**: ${counts}.` : `**No ${noun}s** from the implemented rules. This is not proof of security.`

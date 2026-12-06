@@ -31,6 +31,7 @@ import { disclosureText, exposureFor, exposureText, remoteOf } from "./exposure.
 import { ingest, INGEST_TYPES, type IngestType } from "./ingest.js";
 import { briefText, componentsFromSbom, makeBrief, readState } from "./brief.js";
 import { readVex, vexSkeleton } from "./vex.js";
+import { guessType, importConfig, importReport, IMPORT_TYPES, policyText, type ImportType } from "./import.js";
 import { answer, loadKnowledge } from "./lookup.js";
 import { serve } from "./mcp.js";
 import { serveLsp } from "./lsp.js";
@@ -114,6 +115,10 @@ Commands:
       --format <f>        text (default) or json
   vex <results.json>      Write an OpenVEX file listing each package advisory as under investigation
       --author <name>     Author recorded in the file; --out <file> writes it to a file
+  import <file>           Carry over a Gitleaks .toml, detect-secrets baseline or TruffleHog config, and list what could not be
+      --type <t>          gitleaks, detect-secrets or trufflehog (guessed from the file when left out)
+      --policy-out <file> Write the ignore list as a new policy file (never overwrites)
+      --rules-out <file>  Write imported rules as a new --rules file (never overwrites)
   ask <question>          "is axios 1.14.1 safe", a CVE or GHSA id, or "eol nodejs 18"; local data only
       --ecosystem <e>     npm (default), pypi, golang, cargo, composer, gem, maven or nuget
   mcp [path]              Serve those answers to an assistant over standard input and output (read-only)
@@ -172,9 +177,9 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "vex", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "vex", "import", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom", "policy-out", "rules-out"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "fail-on-overdue", "quiet", "verbose", "debug"]);
 
@@ -269,6 +274,7 @@ const EXAMPLES: Record<string, string[]> = {
   image: ["docker save -o app.tar app:latest", "vigilsutra image app.tar --sbom app.cdx.json --fail-on high"],
   brief: ["vigilsutra brief . --fail-on high", "vigilsutra brief . --inventory-from deployed.cdx.json --state deployed-brief.json"],
   vex: ["vigilsutra vex vigilsutra-report/results.json --author ada --out project.openvex.json", "vigilsutra audit . --vex project.openvex.json"],
+  import: ["vigilsutra import .gitleaks.toml --policy-out .vigilsutra.yml --rules-out vigilsutra-rules.json", "vigilsutra import .secrets.baseline"],
   ask: ['vigilsutra ask "is axios 1.14.1 safe"', "vigilsutra ask CVE-2021-44228"],
   mcp: ["vigilsutra mcp ."],
   lsp: ["vigilsutra lsp ."],
@@ -572,6 +578,33 @@ function main(): void {
         writeOut(out, text);
         process.stderr.write(`VEX written to ${out}. Edit each statement: only "not_affected" with a justification changes an audit.\n`);
       } else process.stdout.write(text);
+      return;
+    }
+    case "import": {
+      if (!pos[0]) fail("usage: vigilsutra import <file> [--type gitleaks|detect-secrets|trufflehog] [--policy-out <file>] [--rules-out <file>]");
+      const raw = readRegular(resolve(pos[0]), 5 * 1024 * 1024);
+      if (!raw) fail(`cannot read ${plain(pos[0])} (missing, not a regular file, or over 5 MB)`);
+      const text = raw!.toString("utf8");
+      const given = flags.get("type");
+      const type = typeof given === "string" ? given : guessType(pos[0], text);
+      if (!type || !IMPORT_TYPES.includes(type as ImportType)) fail(`say which tool wrote it: --type ${IMPORT_TYPES.join("|")}`);
+      let result;
+      try {
+        result = importConfig(type as ImportType, text);
+      } catch (e) {
+        return fail(`${plain(pos[0])}: ${plain((e as Error).message)}`);
+      }
+      for (const [flag, data] of [["policy-out", result.ignore.length ? policyText(result, plain(basename(pos[0]))) : ""], ["rules-out", result.rules.length ? JSON.stringify({ rules: result.rules }, null, 2) + "\n" : ""]] as const) {
+        const target = flags.get(flag);
+        if (typeof target !== "string") continue;
+        if (!data) process.stderr.write(`Nothing to write for --${flag}.\n`);
+        else if (existsSync(resolve(target))) fail(`${plain(target)} already exists; imports never overwrite. Name a new file.`);
+        else {
+          writeOut(target, data);
+          process.stderr.write(`Wrote ${plain(target)}\n`);
+        }
+      }
+      process.stdout.write(importReport(result));
       return;
     }
     case "ask": {

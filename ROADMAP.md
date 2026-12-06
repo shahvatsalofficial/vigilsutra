@@ -17,8 +17,8 @@ Plans, not promises. Order may change; nothing here is implemented unless the RE
 ## Later
 - Matching distribution packages of container images against advisories; a VS Code extension; single-file binaries; control mapping to CIS; OWASP categories on rules.
 - Optional local-LLM adapters with an explicit redacted-content preview.
-- A public benchmark with recall measured by someone other than the maintainer. The 18-repo study was not re-run for 0.17.0, and recall is still unknown.
-- An independent human review. The 2026-11-01 review was not independent, and 0.17.0 does not add one.
+- A public benchmark with recall measured by someone other than the maintainer. The 18-repo study was not re-run for 0.18.0, and recall is still unknown.
+- An independent human review. The 2026-11-01 review was not independent, and 0.18.0 does not add one.
 
 ## Non-goals
 Exploitation, credential testing, deleting secrets automatically, telemetry, mandatory accounts or cloud services.

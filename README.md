@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-horizontal-dark.svg">
+  <img src="assets/brand/logo-horizontal-light.svg" alt="VigilSutra AI logo: a green shield with an eye" width="320">
+</picture>
+
 # VigilSutra AI
 
 **Inspect Everything. Expose Risks. Protect What Matters.**
@@ -18,7 +23,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com). Status: **v0.17.0**. Everything marked *Implemented* is covered by automated tests in this repo. Everything else is marked *Planned*. See [Proof](#proof-what-has-actually-been-verified) and [Limitations](#limitations-please-read).
+> Created by **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com). Status: **v0.18.0**. Everything marked *Implemented* is covered by automated tests in this repo. Everything else is marked *Planned*. See [Proof](#proof-what-has-actually-been-verified) and [Limitations](#limitations-please-read).
 
 **Contents:** [What is it](#what-is-vigilsutra-ai) · [Why trust it](#why-you-can-trust-it) · [Quickstart](#quickstart) · [Example output](#example-output) · [Commands](#commands) · [What it checks](#what-it-checks-feature-matrix) · [AI IDE use](#use-it-from-an-ai-ide-optional) · [CI](#ci-example) · [Proof](#proof-what-has-actually-been-verified) · [How it compares](#how-it-fits-with-other-tools) · [FAQ](#faq) · [Limitations](#limitations-please-read) · [Legal](#legal-and-responsible-use) · [Contributing](#contributing-security-license)
 
@@ -127,6 +132,7 @@ Full sample reports (labelled as samples, generated from the demo project): [HTM
 | `vigilsutra vex <results.json>` / `audit --vex <file>` | Write and apply OpenVEX or CycloneDX VEX "not affected" statements. |
 | `vigilsutra evidence --framework soc2` | Dated, optionally signed bundle of supporting evidence (SOC 2, ISO 27001, PCI DSS). Not a certification. |
 | `vigilsutra image <image.tar>` | Check a `docker save` file offline: secrets in every layer, root user, npm and Python packages, SBOM with OS packages. |
+| `vigilsutra import <file>` | Carry over a Gitleaks `.toml`, detect-secrets baseline or TruffleHog config. Says what could not be mapped. |
 | `vigilsutra lsp` | Language Server: findings in your editor while you type. |
 | `vigilsutra rules list` / `explain <ID>` | Browse rules, fixes and false-positive notes. |
 | `vigilsutra doctor` | Environment, offline readiness, adapter status. |
@@ -262,6 +268,33 @@ vigilsutra triage . --owner ada
 
 `triage` asks about each finding: accept it into a baseline, waive it with a reason and an end date (90 days unless you say otherwise), mark it a false positive, or fix it. Nothing is written until you finish or press `q`. Reports list what waivers hid, by whom and until when.
 
+## Switching from another scanner
+
+```bash
+vigilsutra import .gitleaks.toml --policy-out .vigilsutra.yml --rules-out vigilsutra-rules.json
+vigilsutra import .secrets.baseline --policy-out .vigilsutra.yml
+```
+
+`import` reads a Gitleaks config, a detect-secrets baseline or a TruffleHog config and writes two new files: your ignore list as a policy file and your own rules as a `--rules` file. It never overwrites a file, runs nothing and uses no network. Anything it cannot carry over (for example rules that need a feature VigilSutra's custom rules do not have) is listed in plain words, so nothing is dropped silently. Walk-through: [docs/migrating.md](docs/migrating.md).
+
+## Pull request comment and reusable workflow
+
+The GitHub Action can keep **one** comment on a pull request up to date instead of adding a new one on every push (`comment: "true"`). On a fork pull request, where GitHub gives the job a read-only token, it falls back to the job summary. The comment lists rule names and places, never the evidence. To use the same checks in several repositories with five lines:
+
+```yaml
+jobs:
+  vigilsutra:
+    uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@main
+    permissions:
+      contents: read
+```
+
+Pin `@main` to a release tag or a commit when you copy it. A weekly template that opens or updates one tracking issue is in [examples/github-actions](examples/github-actions). Details: [docs/ci-cd.md](docs/ci-cd.md).
+
+## Detection benchmark
+
+A small open corpus of made-up credentials and look-alikes (placeholders, hashes, ids) and a script that scores precision and recall: `node benchmarks/secrets/run.mjs`. It runs any of Gitleaks, TruffleHog and detect-secrets that are installed. Latest numbers and their limits: [docs/benchmark-secrets.md](docs/benchmark-secrets.md). It measures one narrow thing and is not a ranking.
+
 ## Limits at a glance
 
 [docs/limits.md](docs/limits.md) lists what VigilSutra does not detect.
@@ -295,7 +328,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.17.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.18.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](docs/ci-cd.md).
@@ -337,6 +370,8 @@ VigilSutra is a lightweight first pass, not a replacement for mature scanners. U
 **Will it find secrets in git history?** It reads commits reachable from HEAD, SHA-1 or SHA-256, without running `git`, until the time limit. A blob over 1 MiB is skipped. A secret of a type with no rule can still be missed. If a secret was ever committed, rotate it regardless of what the scan says.
 
 **Is it compliant with OWASP / NIST / SOC 2 / GDPR?** It makes no such claim. CWE IDs are shown for orientation only. It is not a certification or legal tool.
+
+**Can I bring my Gitleaks or detect-secrets setup?** Yes: `vigilsutra import <file>` maps what it can and lists the rest. See [docs/migrating.md](docs/migrating.md).
 
 **Which languages are supported?** Rules cover JavaScript, TypeScript and Python code patterns, plus Dockerfile, Kubernetes YAML, Terraform, GitHub Actions and agent/MCP config. Other languages get only the language-agnostic secret rules.
 

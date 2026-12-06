@@ -1,0 +1,25 @@
+# Copy to .github/workflows/vigilsutra.yml in your repository.
+# Pull requests get ONE comment that is edited on every push; every Monday a tracking issue is kept up to date.
+# Replace <commit sha> with the commit of the release you trust (see https://github.com/shahvatsalofficial/vigilsutra/releases).
+name: VigilSutra
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: write
+      issues: write
+    uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.18.0
+    with:
+      fail-on: high
+      upload: true

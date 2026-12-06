@@ -1,6 +1,6 @@
 # Supply chain: dependencies, licenses, SBOM
 
-Date 2026-12-06. Package `vigilsutra@0.17.0`.
+Date 2026-12-06. Package `vigilsutra@0.18.0`.
 
 ## Runtime dependencies: none
 
@@ -31,7 +31,7 @@ Full dev SBOM of 0.1.0: [sbom-full-dev.cdx.json](sbom-full-dev.cdx.json). All li
 | OpenSSF Scorecard | public result, 6.6 / 10 on 2026-12-05 |
 | npm provenance (attestation linking the package to this repository and workflow) | published from GitHub Actions with Trusted Publishing; check with `npm audit signatures`. Versions 0.1.0 and 0.1.1 were uploaded by hand and have none |
 | Reproducible package | from 0.17.0 the release job packs twice and requires identical files; a rebuild by a third party has not been verified |
-| Package contents | 136 files in 0.17.0 (`npm pack --dry-run`); no tests. List: `files` in `package.json` |
+| Package contents | 139 files in 0.18.0 (`npm pack --dry-run`); no tests. List: `files` in `package.json` |
 
 ## Reproduce
 

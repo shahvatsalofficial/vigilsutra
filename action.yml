@@ -17,6 +17,10 @@ inputs:
     description: Upload vigilsutra.sarif to code scanning (true or false). The job needs security-events write permission
     required: false
     default: "false"
+  comment:
+    description: On pull requests, keep ONE comment with the result and edit it on every push (true or false). The job needs pull-requests write permission; without it, and on pull requests from forks, the text goes to the job summary
+    required: false
+    default: "true"
 outputs:
   total:
     description: Number of findings
@@ -42,12 +46,16 @@ runs:
         VS_FAIL: ${{ inputs.fail-on }}
         VS_HISTORY: ${{ inputs.history }}
         VS_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        VS_COMMENT: ${{ inputs.comment }}
+        VS_PR: ${{ github.event.pull_request.number }}
+        VS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -eu
         reports="$(mktemp -d)"
-        args=(audit "$VS_PATH" --fail-on "$VS_FAIL" --format sarif --out vigilsutra.sarif --report-dir "$reports" --annotate)
+        common=(audit "$VS_PATH" --fail-on "$VS_FAIL")
         if [ "$VS_HISTORY" != "true" ]; then
-          args+=(--no-history)
+          common+=(--no-history)
         fi
         # A pull request must not loosen its own gate: take .vigilsutra.yml from the base commit.
         # If the base commit or its policy file cannot be read, the built-in defaults apply.
@@ -57,13 +65,20 @@ runs:
             echo "::warning::VigilSutra could not fetch the base commit; the project policy is ignored."
           trusted="$(mktemp)"
           if git -C "$VS_PATH" show "$VS_BASE:./.vigilsutra.yml" >"$trusted" 2>/dev/null; then
-            args+=(--policy "$trusted")
+            common+=(--policy "$trusted")
           else
-            args+=(--no-policy)
+            common+=(--no-policy)
           fi
         fi
+        args=("${common[@]}" --format sarif --out vigilsutra.sarif --report-dir "$reports" --annotate)
         status=0
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" || status=$?
+        if [ "${VS_COMMENT:-}" = "true" ] && [ -n "${VS_PR:-}" ]; then
+          # A second pass writes the short comment text; its exit code is the gate's, which was judged above.
+          comment="$(mktemp)"
+          node "$GITHUB_ACTION_PATH/dist/cli.js" "${common[@]}" --format pr-comment --out "$comment" --no-report --report-url "$VS_RUN_URL" 2>/dev/null || true
+          PR_NUMBER="$VS_PR" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" bash "$GITHUB_ACTION_PATH/scripts/post-pr-comment.sh" "$comment"
+        fi
         # GitHub limits a job summary to 1 MiB.
         if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$reports/report.md" ]; then
           head -c 900000 "$reports/report.md" >>"$GITHUB_STEP_SUMMARY"

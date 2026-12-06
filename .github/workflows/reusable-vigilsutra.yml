@@ -56,6 +56,9 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
+  security-events: write
 
 jobs:
   audit:

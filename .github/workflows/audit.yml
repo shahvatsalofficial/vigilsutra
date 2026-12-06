@@ -1,0 +1,24 @@
+# Calls the reusable audit on this repository's own pull requests.
+# History is off so the job stays short; the test workflow still reads history.
+# The comment step needs pull-requests: write, granted below.
+name: audit
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/reusable-vigilsutra.yml
+    with:
+      comment: true
+      upload: false
+      issue: false
+      history: false

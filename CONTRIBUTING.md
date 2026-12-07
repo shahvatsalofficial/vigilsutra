@@ -33,6 +33,12 @@ For every new flag or command:
 - output stays clean in pipes: no colour or progress without a terminal;
 - the man page is regenerated: `node docs/gen-man.mjs > docs/vigilsutra.1`.
 
+## Coding standard
+
+Write TypeScript. `tsconfig.json` has `strict` on. Match the style of the file you edit. Do not add a runtime dependency. Acceptable contributions follow the ground rules above and [docs/rule-authoring.md](docs/rule-authoring.md).
+
+The check is automatic. GitHub Actions runs `npm test` on every pull request. That compiles with the strict TypeScript config and fails the pull request when a type check or a test fails.
+
 ## Pull requests
 
 Keep changes focused, describe the behaviour change and list tests you ran. By contributing you agree your work is licensed under Apache-2.0.

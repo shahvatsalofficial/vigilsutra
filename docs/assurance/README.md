@@ -8,13 +8,14 @@ Everything on this page can be re-run. Where something has **not** been verified
 |---|---|---|
 | Works offline, no network or subprocess use | Static test, runtime test with blocked network and subprocess APIs, Linux network-namespace test in CI: [offline-verification.md](offline-verification.md) | `npm test` |
 | Does not crash, hang or leak on hostile input | Fuzz and ReDoS tests; two real quadratic regexes were found and fixed: [fuzzing.md](fuzzing.md) | `npm test` |
-| Tests exercise the code | 96.6 % line, 81.1 % branch coverage on 2026-12-06: [coverage.md](coverage.md) | see file |
+| Tests exercise the code | 96.01 % line, 80.98 % branch coverage on 2026-12-08 at `4586d93`: [coverage.md](coverage.md) | see file |
 | Few false positives on real code | Benchmark on 18 public repositories with a labeled sample, a holdout sample and a regression check: [benchmark.md](benchmark.md) | `node benchmarks/run.mjs` |
 | How it compares | Same commits scanned with Gitleaks and Semgrep: [benchmark.md](benchmark.md#comparison-with-other-open-source-scanners) | **benchmark** workflow |
 | Small, auditable supply chain | Zero runtime dependencies, SBOMs, `npm audit` clean, pinned Actions: [supply-chain.md](supply-chain.md) | `npm sbom`, `npm audit` |
 | Reviewed for security flaws | Internal review plus CodeQL, ten fixes with tests: [internal-review.md](internal-review.md). **Not independent.** | read the tests |
 | Name conflicts | Preliminary search, **not clearance**: [trademark-search.md](trademark-search.md) | |
 | How vulnerabilities are handled | [SECURITY.md](../../SECURITY.md) and the public ledger [security-advisories.md](../security-advisories.md) | |
+| Assurance case | Threat model, trust boundary, secure design, and the weaknesses that are still open: [assurance-case.md](assurance-case.md) | read it |
 
 ## What is deliberately not claimed
 

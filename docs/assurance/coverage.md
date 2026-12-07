@@ -1,13 +1,15 @@
 # Test coverage
 
-Measured with Node's built-in coverage (`node --test --experimental-test-coverage`) over the compiled `dist/` of the whole suite, including code reached through the CLI subprocess tests. Raw output: [coverage-raw.txt](coverage-raw.txt). 0.17.0 source, date 2026-12-06, Windows 11, Node 24.15.
+Measured with Node's built-in coverage (`node --test --experimental-test-coverage`) over the compiled `dist/` of the whole suite, including code reached through the CLI subprocess tests. Node reports line coverage, not a separate statement column. 0.18.0 source at `4586d93`, date 2026-12-08, Windows 11, Node 24.15.0. 0 failed.
 
 | Metric | Value |
 |---|---|
-| Tests | 349 (347 passed, 0 failed, 2 skipped) |
-| Line coverage | **96.64 %** |
-| Branch coverage | **81.07 %** |
-| Function coverage | **96.10 %** |
+| Tests | 368 (362 passed, 0 failed, 6 skipped) |
+| Line coverage | **96.01 %** |
+| Branch coverage | **80.98 %** |
+| Function coverage | **95.98 %** |
+
+The 2026-12-06 run (0.17.0, 349 tests, 96.64 % lines, 81.07 % branches, 96.10 % functions) is the previous measurement. Its per-file table is below. Files still under 80 % branch on 2026-12-08 include `cli.js` 45.15 %, `lookup.js` 41.82 %, `evidence.js` 60.00 %, `ingest.js` 66.67 %, `lsp.js` 62.75 %, `git-index.js` 57.80 %, and `git-objects.js` 66.93 %. The project total is what the table above records. No minimum is enforced in CI.
 
 | File | Lines | Branches |
 |---|---|---|

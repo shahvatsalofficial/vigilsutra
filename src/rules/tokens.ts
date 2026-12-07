@@ -1,4 +1,9 @@
 /**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Token formats added after the first secret rules. One table drives the rules, the rotation advice
  * and the scrubbing of excerpts, so a format cannot be detected in one place and shown in another.
  */

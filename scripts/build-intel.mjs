@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Builds a signed intel bundle from files you already have. It makes no network request.
 //
 //   node scripts/build-intel.mjs --out intel-2026-12-01.tar.gz --key signing-key.pem \

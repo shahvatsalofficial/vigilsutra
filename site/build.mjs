@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
 // Builds the docs site: site/pages/*.md (+ index.html template) -> site/dist/*.html. Zero dependencies.
 // Needs `npm run build` first: rules, CLI help and the sample report come from the real compiled CLI.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

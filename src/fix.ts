@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { refuseLinks } from "./safe-path.js";
 import { join } from "node:path";

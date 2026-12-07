@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { benchmark, markdown, parseGitleaks, parseTrufflehog, parseDetectSecrets, score } from "../benchmarks/secrets/run.mjs";

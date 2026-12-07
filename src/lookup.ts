@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { join, resolve } from "node:path";
 import { matchAdvisories, openAdvisoryDb, snapshotInfo, type AdvisoryDb } from "./advisories.js";
 import type { Component } from "./components.js";

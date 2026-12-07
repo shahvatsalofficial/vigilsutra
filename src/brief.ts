@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { existsSync } from "node:fs";
 import { readRegular } from "./read-regular.js";
 import { cleanText } from "./safe-text.js";

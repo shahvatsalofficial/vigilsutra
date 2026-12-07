@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { gunzipSync } from "node:zlib";
 import type { Bundle } from "./intel.js";
 import type { Advisory } from "./advisories.js";

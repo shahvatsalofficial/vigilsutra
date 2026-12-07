@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { campaignText, checkEol, checkPackage, explainFingerprint, loadKnowledge, lookupId, projectStatus, type Knowledge } from "./lookup.js";
 import { cleanText } from "./safe-text.js";
 import { VERSION } from "./engine.js";

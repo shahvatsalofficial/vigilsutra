@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import type { Rule } from "../types.js";
 import { isPlaceholder, lineRule } from "./util.js";
 import { TOKENS } from "./tokens.js";

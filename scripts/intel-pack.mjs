@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Builds and signs an intel bundle: a gzipped tar with manifest.json, manifest.sig and the data files.
 // Used by scripts/build-intel.mjs and by the tests. Only Node's own modules are used.
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";

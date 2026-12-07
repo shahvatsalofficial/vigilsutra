@@ -37,6 +37,8 @@ For every new flag or command:
 
 Keep changes focused, describe the behaviour change and list tests you ran. By contributing you agree your work is licensed under Apache-2.0.
 
+A change is ready to merge when a person other than the author has approved it. A second login of the same person does not count. The commits already on `main` were not approved that way.
+
 ## Your first pull request
 
 1. `git clone`, `npm ci`, `npm test`.

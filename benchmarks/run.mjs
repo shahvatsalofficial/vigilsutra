@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Real-world benchmark runner. Shallow-clones public repos into a temp folder OUTSIDE this
 // project and scans them read-only with VigilSutra. Scanned code is never executed.
 // Usage: node benchmarks/run.mjs <outDir>

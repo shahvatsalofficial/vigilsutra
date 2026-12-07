@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Preload used by the runtime offline test: any attempt to use the network, DNS or a subprocess
 // is recorded to the file named by VS_NET_LOG and then refused.
 import net from "node:net";

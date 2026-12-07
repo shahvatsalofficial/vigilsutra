@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Run by the scheduled "intel" workflow, never by the scanner. Reads public vulnerability data that the workflow
 // already downloaded, builds one signed intel bundle and writes it with a small latest.json. No network here.
 // The signing key comes from the INTEL_SIGNING_KEY environment variable and is never printed.

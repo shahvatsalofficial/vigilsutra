@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Runs VigilSutra, and every other secret scanner found on this machine, over the synthetic corpus and
 // reports precision, recall and run time. Offline: no scanner is downloaded or updated here, and none is
 // given a network address. A scanner that is not installed is listed as "not run".

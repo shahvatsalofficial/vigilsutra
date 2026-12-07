@@ -1,4 +1,9 @@
 /**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * The YAML a rule file needs, and nothing more: indented maps, `- ` lists, quoted and plain scalars and
  * `[a, b]` lists. Anchors, tags, block scalars and tabs are refused so a file never means something else.
  */

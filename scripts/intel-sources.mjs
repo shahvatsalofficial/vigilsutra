@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Turns the public files that the scheduled intel job downloads into the compact files an intel bundle holds.
 // No network here: the workflow downloads them and scripts/make-latest-intel.mjs reads them, so these can be tested with small fixtures.
 

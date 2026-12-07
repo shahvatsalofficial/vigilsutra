@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { basename, extname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { audit, VERSION } from "./engine.js";

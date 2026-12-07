@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Builds a deterministic labeling sample: up to N findings per rule, with redacted context.
 // Usage: node benchmarks/sample.mjs <resultsDir> <workDir> <N> <outFile> [labelsToExclude.json]
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";

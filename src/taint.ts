@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { dirname, join } from "node:path";
 import type { ScannedFile } from "./types.js";
 import { isJs, isPy } from "./rules/util.js";

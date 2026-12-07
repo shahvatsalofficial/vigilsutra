@@ -318,7 +318,7 @@ writeFileSync(join(OUT, "index.html"), shell({ title: "VigilSutra AI: offline se
 
 /* ---------- 404, search, sitemap, robots, assets, samples ---------- */
 writeFileSync(join(OUT, "404.html"), shell({ title: "Page not found | VigilSutra AI", desc: "Page not found", url: "404.html", body: `<div class="wrap" id="content" style="padding:4rem 1.2rem"><h1>Page not found</h1><p class="lead">That page moved or never existed. Try the <a href="index.html">home page</a>, the <a href="start.html">5-minute start</a>, or press <code>/</code> to search.</p></div>` }));
-writeFileSync(join(OUT, "search.json"), JSON.stringify(pages.map((p) => ({ url: `${p.slug}.html`, title: p.title, desc: p.desc, heads: p.heads.map((h) => h.text), text: p.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 4000) }))));
+writeFileSync(join(OUT, "search.json"), JSON.stringify(pages.map((p) => ({ url: `${p.slug}.html`, title: p.title, desc: p.desc, heads: p.heads.map((h) => h.text), text: p.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 20000) }))));
 writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["", ...pages.map((p) => `${p.slug}.html`)].map((u) => `<url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 if (existsSync(join(ROOT, "llms.txt"))) copyFileSync(join(ROOT, "llms.txt"), join(OUT, "llms.txt"));

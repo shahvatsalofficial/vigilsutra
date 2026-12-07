@@ -39,6 +39,7 @@ jobs:
           node docs/gen-man.mjs > docs/vigilsutra.1
           node docs/gen-limits.mjs > docs/limits.md
           git diff --exit-code -- docs/rules.md docs/vigilsutra.1 docs/limits.md
+          node docs/gen-plain.mjs --check
       - name: The documentation site builds and every link resolves
         run: |
           node site/build.mjs

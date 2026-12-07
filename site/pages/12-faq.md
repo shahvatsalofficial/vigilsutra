@@ -1,94 +1,129 @@
-<!--meta nav="FAQ and glossary" group="Trust" desc="Answers to common questions, troubleshooting for common surprises, and a plain-language glossary."-->
-# FAQ and glossary
+<!--meta nav="FAQ" group="Trust" desc="Twenty-five short answers. Each answer is under 80 words. The same text is in the README."-->
+# FAQ
 
-## Common questions
+<p class="lead">Short answers. The same words are in the README. The questions work with JavaScript turned off.</p>
 
-**Does VigilSutra send my code anywhere?**
-No. The scan makes no network request and has no telemetry. A test enforces this. If you give a report to an AI assistant, that assistant's policy applies; share `results.json`, which is already redacted.
+<details class="q">
+<summary>What is VigilSutra?</summary>
+<p>VigilSutra is a command you run on a folder of code. It reads the files on your computer. It lists secrets and risky settings it knows how to spot. It also says how to check the fix. It does not send the files anywhere.</p>
+</details>
 
-**Do I need an account, an API key or an AI model?**
-No. The scan is deterministic. AI is optional and comes from your own assistant.
+<details class="q">
+<summary>Does it send my code anywhere?</summary>
+<p>No. The scan makes no network request. It does not phone home, and it does not count how you use it. A test checks this. If you paste a report into an AI chat, that chat's own rules apply. Share the redacted results file, not the source.</p>
+</details>
 
-**Is it a penetration-testing tool?**
-No. It reads files. It does not probe live systems, exploit anything, or test whether a credential works.
+<details class="q">
+<summary>What will it not find?</summary>
+<p>It will not find every bug. It does not test a live site. It does not prove a password works. It does not judge the design of login. It can miss a secret type it has no rule for. A clean report is not proof the project is safe.</p>
+</details>
 
-**Does a clean report mean my project is secure?**
-No. It means the checks found nothing. Dependencies beyond the bundled snapshot, logic flaws, authentication design and runtime state are not assessed. Every report lists what was **not** checked.
+<details class="q">
+<summary>How do I read a result?</summary>
+<p>Open vigilsutra-report/report.html. Start with the first plain sentence. Then look at the high rows. Each row names a rule, a file, and a line. The value of a secret is replaced with [REDACTED]. Run vigilsutra explain and the rule id to read the fix.</p>
+</details>
 
-**Can I bring my Gitleaks, detect-secrets or TruffleHog setup?**
-Yes. Run `vigilsutra import .gitleaks.toml --policy-out .vigilsutra.yml --rules-out vigilsutra-rules.json`. It writes new files, never overwrites, and lists in plain words what it could not carry over. See the migration guide in the repository (`docs/migrating.md`).
+<details class="q">
+<summary>What is a false positive?</summary>
+<p>A false positive is a row that looks like a problem but is not one. A test password in a sample file is a common case. Read the line. If it is not a real secret, record a waiver with your name and a date. Do not delete a real key and call it fixed.</p>
+</details>
 
-**How does it compare with other secret scanners?**
-The repository has a small open benchmark (made-up credentials and look-alikes). Run `node benchmarks/secrets/run.mjs`; it scores VigilSutra and any of Gitleaks, TruffleHog or detect-secrets that are installed. It measures one narrow thing, so read the limits on the results page before drawing conclusions.
+<details class="q">
+<summary>How do I fix the top three?</summary>
+<p>Fix the first high row, then the next, then the next. For a setting, edit the file or preview with vigilsutra fix . For a leaked key, rotate it at the provider first. Then run vigilsutra verify against the earlier results file.</p>
+</details>
 
-**Can it comment on my pull request?**
-Yes, with one comment that updates in place. Set `comment: "true"` on the GitHub Action. See the CI/CD page.
+<details class="q">
+<summary>How do I use it in CI?</summary>
+<p>Add a job that runs npx vigilsutra audit . --fail-on high. Pin the version. Give the job read access to the code. On a pull request you can also ask for one comment. The CI page shows a full example. A fork cannot post that comment.</p>
+</details>
 
-**Which languages are supported?**
-Code rules cover JavaScript, TypeScript and Python. Config rules cover Dockerfile, Kubernetes YAML, Terraform, GitHub Actions and AI-agent or MCP files. Secret rules apply to any text file.
+<details class="q">
+<summary>How do I report a bug?</summary>
+<p>Open a GitHub issue and pick the form. Use a tiny example and fake values only. Never paste a real key. If the bug is in VigilSutra itself and an attacker could use it, follow SECURITY.md instead of a public issue.</p>
+</details>
 
-**Why are so many findings "potential"?**
-Pattern matching cannot prove a data path. `potential` means a person or assistant should confirm it. Each rule explains what would make it a false positive.
+<details class="q">
+<summary>Do I need an account or an API key?</summary>
+<p>No. You need Node.js 20 or newer. There is no sign-in. The scan does not call an AI model. An AI assistant can run the command for you, but that part is optional.</p>
+</details>
 
-**Will it find secrets that were already deleted from the code?**
-Yes, within limits. It reads git objects (without running `git`) until the time limit, so a key committed last year and removed since can still be found. Gitleaks and TruffleHog support more token types; use one of them for deep history work.
+<details class="q">
+<summary>Does it attack live systems?</summary>
+<p>No. It only reads files you point it at. It does not log in to servers. It does not try passwords. It does not change a file unless you pass --apply to the fix command.</p>
+</details>
 
-**What should I do when it finds a leaked key?**
-Rotate or revoke it at the provider first. Deleting the line does not undo exposure. Then replace it with an environment variable or secret manager reference.
+<details class="q">
+<summary>Which files does it understand?</summary>
+<p>Secret checks read any text file. Code checks cover JavaScript and TypeScript. They also cover Python. Config checks cover Docker, Kubernetes, Terraform, and GitHub Actions. They also cover AI helper files. Other languages get the secret checks only.</p>
+</details>
 
-**How do I silence a known finding?**
-Use the narrowest tool: a [baseline](configuration.html#baseline-accept-todays-findings) for everything that exists today, a [waiver](configuration.html#waivers) for one rule on one path until a date, `disableRules` for a rule that is wrong for your whole project.
+<details class="q">
+<summary>Why does a row say potential?</summary>
+<p>Potential means the pattern matched, and a person still needs to confirm it. The tool cannot always prove the value is used. Confirmed means the shape of the secret is enough on its own. Read the line before you treat a potential row as real.</p>
+</details>
 
-**Is it compliant with OWASP, NIST, SOC 2 or GDPR?**
-No such claim is made. CWE ids appear for orientation only. It is not a certification or legal tool.
+<details class="q">
+<summary>Will it find a secret I already deleted?</summary>
+<p>It can. It reads old git objects without running git, until it hits the time limit. A file bigger than 1 MiB is skipped. Deleting the line does not undo a leak. If a key was ever committed, rotate it.</p>
+</details>
 
-**Can I use it commercially?**
-Yes. It is Apache-2.0, provided as is, with no warranty.
+<details class="q">
+<summary>What do I do when it finds a key?</summary>
+<p>Rotate or revoke the key at the provider first. Then remove it from the file and from history if you can. Put the new value in an environment variable or a secret store. Editing the line alone does not close the leak.</p>
+</details>
 
-**What does "Sutra" mean?**
-A Sanskrit word for a thread or a concise rule. The name suggests a thread of vigilance through your code.
+<details class="q">
+<summary>How do I hide a finding I accept?</summary>
+<p>Use the smallest exception you can. A baseline hides what exists today. A waiver hides one rule on one path until a date. A past date does not hide it. Turning a rule off hides it for the whole project.</p>
+</details>
 
-## Troubleshooting
+<details class="q">
+<summary>Can I reuse a Gitleaks setup?</summary>
+<p>Yes. Run vigilsutra import on the Gitleaks file, a detect-secrets baseline, or a TruffleHog config. It writes new files. It never overwrites, and it never runs a command from those files. It lists what it could not carry over.</p>
+</details>
 
-| What you see | Why, and what to do |
-|---|---|
-| `vigilsutra: command not found` | Use `npx vigilsutra ...`, or install globally with `npm install -g vigilsutra` |
-| The pre-commit hook says "not on PATH" | The hook needs a global install: `npm install -g vigilsutra` |
-| "Scanned 0 files" | Everything was ignored, too large or binary. Look at the skip counts on the summary line, and check for a project policy that ignores `**` (try `--no-policy`) |
-| "Scan was truncated" | A file-count or time limit stopped the scan. Raise `maxFiles` or `timeLimitMs`, or scan a narrower path |
-| A `vigilsutra-report/` folder appeared | It is the default output. It has its own `.gitignore`. Use `--no-report` to skip |
-| `.vigilsutra.yml line N: unsupported syntax` | The policy parser accepts a small YAML subset (`key: value` and `- item` lists) on purpose |
-| `unknown key "..."` | A typo in the policy. Unknown keys are errors so a typo cannot change scope silently |
-| Exit code 2 | Bad flag, bad path, or invalid policy or baseline file. The message says which |
-| Exit code 3 | The scan was cut short while `--fail-on` was set. Raise `timeLimitMs` or `maxFiles`, or narrow the path |
-| Exit code 4 | A defect in the tool. Run again with `--debug` and report it |
-| A finding you disagree with | `vigilsutra explain <rule id>` shows when it is a false positive. Open an issue with a minimal example (fake values only) |
-| Windows: file symlinks not followed | By design. Links are never followed |
+<details class="q">
+<summary>What does the secret benchmark measure?</summary>
+<p>It measures made-up secrets and look-alikes that this project wrote. On that set, VigilSutra scored 100 percent recall and precision. That number is not a score on real repositories. Other scanners are compared only when they are installed.</p>
+</details>
 
-## Glossary
+<details class="q">
+<summary>Can it comment on a pull request?</summary>
+<p>Yes. The GitHub Action keeps one comment and edits it on the next push. The comment names rules and files. It does not include the secret. The job needs pull-requests write. Without that right, the text goes to the job summary.</p>
+</details>
 
-| Term | Meaning |
-|---|---|
-| Baseline | A saved list of finding fingerprints accepted for now, so only new findings are reported |
-| Confidence | How reliable a rule is on a match: high, medium or low |
-| Confirmed | The evidence alone settles the finding, for example a token in a known format |
-| CWE | Common Weakness Enumeration, a public catalogue of weakness types. Shown for orientation only |
-| Fingerprint | A stable identity for a finding that ignores line numbers and secret values |
-| MCP | Model Context Protocol, a way for AI assistants to use external tools |
-| Not assessed | Something the tool did not examine. Never read as "safe" |
-| Path context | A marker on findings in test, example, archived or vendored folders |
-| Potential | A pattern match that a person must confirm |
-| Prompt injection | Text written to make an AI assistant ignore its instructions |
-| Redaction | Replacing a secret value with `[REDACTED]` before any output |
-| SARIF | A standard file format for security results, used by GitHub code scanning |
-| SBOM | Software bill of materials: a list of the components in your software |
-| Severity | How bad a finding would be if it is real |
-| Waiver | A dated exception for one rule on one path |
+<details class="q">
+<summary>What do the exit codes mean?</summary>
+<p>0 means nothing reached the fail level. 1 means a finding did, or verify saw a new one. 2 means a bad flag or a bad policy file. 3 means the scan stopped early and fail-on was set. 4 means a bug inside the tool. Please report code 4.</p>
+</details>
 
-## Roles
+<details class="q">
+<summary>Why did it scan zero files?</summary>
+<p>Every file was ignored, too large, or not text. Read the skip counts on the summary line. A project policy of star-star ignores everything. Try --no-policy to see if that policy is the cause.</p>
+</details>
 
-**You write the code.** Run `npx vigilsutra report .` before you push. Fix the first high finding, or record a waiver with your name and a date.
+<details class="q">
+<summary>The command was not found. What now?</summary>
+<p>The shell cannot see the program. Use npx vigilsutra so npm runs it. Or install Node.js 20 or newer and open a new terminal. On a git hook, the hook may have a shorter PATH than your terminal.</p>
+</details>
 
-**You review a pull request.** Read the one VigilSutra comment. It names rules and files. It does not include secret values. A comment with no findings is not a security certification.
+<details class="q">
+<summary>Does it follow links on Windows?</summary>
+<p>No. It does not follow file links. That is on purpose, so a link cannot make the scan read a file outside the folder you named.</p>
+</details>
 
-**You own the repository.** Keep `main` protected. Rotate any key the scan finds. Do not publish a report from a private repository.
+<details class="q">
+<summary>Is this a compliance certificate?</summary>
+<p>No. It does not claim a standard, a law, or an audit badge. CWE numbers are labels to help you read. They are not a control mapping. The tool is not legal advice.</p>
+</details>
+
+<details class="q">
+<summary>Who maintains it?</summary>
+<p>Vatsal Shah maintains it. The license is Apache-2.0. There is no warranty. Report a product bug with a GitHub issue. Report a vulnerability in this tool through SECURITY.md.</p>
+</details>
+
+<details class="q">
+<summary>What will it not change on disk?</summary>
+<p>A normal scan only writes the report folder, and that folder is gitignored. vigilsutra fix prints a preview and writes nothing until you pass --apply. It never deletes a secret. It never rewrites a key into a safe value.</p>
+</details>

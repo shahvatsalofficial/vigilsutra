@@ -268,7 +268,7 @@ for (const p of pages) {
   p.title = (/^#\s+(.*)$/m.exec(p.src)?.[1] ?? p.nav).replace(/`/g, "");
 }
 
-const LOGO = `<img src="assets/brand/logo-mark.svg" alt="" width="28" height="28">`;
+const LOGO = `<img class="logo-light" src="assets/brand/logo-horizontal-light.svg" alt="VigilSutra AI" width="112" height="33"><img class="logo-dark" src="assets/brand/logo-horizontal-dark.svg" alt="VigilSutra AI" width="112" height="33">`;
 const TOP = [["start.html", "Start"], ["scenarios.html", "Scenarios"], ["how-it-works.html", "How it works"], ["cli.html", "Reference"], ["evidence.html", "Trust"]];
 
 function shell({ title, desc, body, current, url, extraHead = "", main = true }) {
@@ -287,7 +287,7 @@ function shell({ title, desc, body, current, url, extraHead = "", main = true })
 <script>try{var t=localStorage.getItem("vs-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script></head>
 <body><a class="skip" href="#content">Skip to content</a>
 <header class="top"><button class="btn menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
-<a class="brand" href="index.html">${LOGO}<span>VigilSutra<small> docs</small></span></a><nav aria-label="Main">${nav}</nav><span class="sp"></span>
+<a class="brand" href="index.html">${LOGO}<small>docs</small></a><nav aria-label="Main">${nav}</nav><span class="sp"></span>
 <input id="q" type="search" placeholder="Find /" aria-label="Search the docs" autocomplete="off"><div id="results" role="listbox"></div>
 <a class="btn" href="${REPO}" rel="noopener noreferrer">GitHub</a><button class="btn" id="theme" type="button" aria-label="Toggle color theme">Theme</button></header>
 ${body}

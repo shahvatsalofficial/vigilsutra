@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The docs site header and the landing hero use the light and dark horizontal logos.
 - `vatsalshah12` has write access. Invite 349632669 is accepted. That is not a second organization, an npm trusted publisher, or a second copy of the signing key. Continuity stays unmet.
 - Governance no longer treats `vatsalshah-ai` as the maintainer's own login. A shared name is not an identity. Continuity still has no documented second signing key.
 - Governance, the maintainer role, and the assurance case are written down. The OpenSSF Best Practices badge is linked from the README. The roadmap names 0.18.0 as the current release.

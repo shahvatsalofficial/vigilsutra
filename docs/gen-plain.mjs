@@ -270,7 +270,7 @@ function ruleCount() {
 export function files() {
   const n = ruleCount();
   let readme = readFileSync(join(ROOT, "README.md"), "utf8");
-  readme = readme.replace(/applies \d+ deterministic rules/, `applies ${n} deterministic rules`);
+  readme = readme.replace(/applies (?:the )?\d+ (?:deterministic|implemented) rules/, `applies the ${n} implemented rules`);
   const faqMd = `## FAQ\n\nShort answers. The same words are on the docs site. Each answer is under 80 words.\n\n${faqBody()}\n`;
   if (!readme.includes("## FAQ\n")) throw new Error("README has no FAQ heading");
   if (!readme.includes("## Limitations (please read)")) throw new Error("README has no Limitations heading");

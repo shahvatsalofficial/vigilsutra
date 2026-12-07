@@ -29,7 +29,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 ## What is VigilSutra AI?
 
-VigilSutra AI (command: `vigilsutra`) is a command-line **security and privacy audit tool** for source repositories. You point it at a folder; it reads the files **locally, read-only**, applies 115 deterministic rules, and tells you what it found, where, how sure it is, and how to fix and re-verify it.
+VigilSutra AI (command: `vigilsutra`) is a command-line **security and privacy audit tool** for source repositories. You point it at a folder; it reads the files **locally, read-only**, applies the 115 implemented rules, and tells you what it found, where, how sure it is, and how to fix and re-verify it.
 
 It is built for developers, small teams and security reviewers who want a **private, no-account, no-API-key** first pass that also works as a CI gate and as a tool an AI coding assistant can drive.
 

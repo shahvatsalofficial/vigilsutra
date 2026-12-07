@@ -80,17 +80,12 @@ export const TROUBLE = [
   ["Windows file links", "Links are not followed. That is on purpose."]
 ];
 
-const SAMPLE = `HIGH     VS-K8S-001  Kubernetes container runs privileged
-         deployment.yaml:13  [confirmed, confidence high]
-         evidence: privileged: true
-HIGH     VS-CODE-001  Dynamic code execution (eval / new Function / exec)
-         server.js:7  [potential, confidence medium]
-         evidence: eval(req.body.expr);
-MEDIUM   VS-SECRET-004  Hardcoded credential assigned to a secret-named variable
-         server.js:3  [potential, confidence medium]
-         evidence: const db_password = "[REDACTED]";
-
-Summary: 0 critical, 8 high, 5 medium, 2 low, 1 info`;
+function sampleFromStart() {
+  const text = readFileSync(join(ROOT, "site", "pages", "01-start.md"), "utf8");
+  const block = /```term vigilsutra report examples\/intentionally-insecure\n([\s\S]*?)```/.exec(text);
+  if (!block) throw new Error("sample terminal block missing from site/pages/01-start.md");
+  return block[1].replace(/\n$/, "");
+}
 
 export function wordsOf(text) {
   return text.replace(/<[^>]+>/g, " ").replace(/[^A-Za-z0-9'+-]+/g, " ").split(/\s+/).filter(Boolean);
@@ -194,7 +189,7 @@ npx vigilsutra report examples/intentionally-insecure
 ## Minutes 3 to 7: read the summary
 
 \`\`\`term vigilsutra report examples/intentionally-insecure
-${SAMPLE}
+${sampleFromStart()}
 \`\`\`
 
 The password is shown as [REDACTED]. Open vigilsutra-report/report.html and start with the first sentence.

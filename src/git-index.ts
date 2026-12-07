@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { createHash } from "node:crypto";
 import { closeSync, fstatSync, lstatSync, openSync, readSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";

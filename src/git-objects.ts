@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { createHash } from "node:crypto";
 import { scrubTokens, tidy } from "./redact.js";
 import { decodeText } from "./decode.js";

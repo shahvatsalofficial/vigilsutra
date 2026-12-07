@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Inline SVG diagrams and charts for the docs site. Zero dependencies; colors come from CSS variables
 // so every figure follows the light/dark theme. All text is escaped.
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

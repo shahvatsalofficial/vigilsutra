@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
 // One source for the short FAQ, glossary, role notes, first-15-minute page, and troubleshooting.
 // Writes the README section, the docs site pages, and docs/plain-language.md.
 // shahvatsal.com is a different site. This file does not publish there.

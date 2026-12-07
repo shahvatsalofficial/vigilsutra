@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /** Bytes of a text file as a string, or null for binary data. UTF-16 is recognised by its byte-order mark. */
 export function decodeText(buf: Buffer): string | null {
   const le = buf[0] === 0xff && buf[1] === 0xfe;

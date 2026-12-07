@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { parseYaml } from "./yaml-lite.js";
 import { NESTED_QUANTIFIER } from "./custom-rules.js";
 import { cleanText } from "./safe-text.js";

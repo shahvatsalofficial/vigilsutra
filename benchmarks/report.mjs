@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Generates docs/assurance/benchmark.md and benchmarks/results-summary.json from recorded data.
 // Usage: node benchmarks/report.mjs <oldResultsDir(v0.1.0 rules)> <ciOutDir>
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";

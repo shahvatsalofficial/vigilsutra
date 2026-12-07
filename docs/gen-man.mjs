@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Writes the man page from the real help text: node docs/gen-man.mjs > docs/vigilsutra.1
 import { spawnSync } from "node:child_process";
 

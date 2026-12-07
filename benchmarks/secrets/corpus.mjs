@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // A synthetic secret-detection corpus. It is built when the benchmark runs, from a seed, so the repository
 // never contains a token-shaped string and every run of one seed gives the same files.
 //

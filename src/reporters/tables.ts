@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import type { Finding, ScanResult, Severity } from "../types.js";
 import { realPath } from "./paths.js";
 

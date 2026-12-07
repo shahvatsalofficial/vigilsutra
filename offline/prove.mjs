@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Used by `vigilsutra doctor --prove-offline`. Kept outside src/, which never imports these modules.
 // It replaces Node's network and process functions with ones that record the call and refuse it.
 import childProcess from "node:child_process";

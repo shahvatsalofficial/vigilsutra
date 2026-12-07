@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // The part of JSON Schema draft-07 that the CycloneDX 1.6 schemas use, so no validator package is needed.
 // An unknown keyword is an error: a check that is silently skipped would prove nothing.
 import { readFileSync } from "node:fs";

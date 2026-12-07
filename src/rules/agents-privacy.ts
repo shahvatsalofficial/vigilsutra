@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { scrubTokens, tidy } from "../redact.js";
 import type { Hit, Rule, ScannedFile } from "../types.js";
 import { isCode, lineRule, stripStrings } from "./util.js";

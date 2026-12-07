@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { readArchive } from "./archive.js";

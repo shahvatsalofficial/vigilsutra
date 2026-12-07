@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Renders a static terminal-style SVG from REAL CLI output (not hand-typed).
 // Usage: node docs/gen-demo-svg.mjs > docs/assets/demo.svg   (run after `npm run build`)
 import { spawnSync } from "node:child_process";

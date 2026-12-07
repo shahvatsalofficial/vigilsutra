@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { readRegular } from "./read-regular.js";
 import { SEVERITY_ORDER, type Finding, type ScanResult, type Severity } from "./types.js";
 

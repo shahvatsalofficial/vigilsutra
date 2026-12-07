@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import type { ScanResult } from "../types.js";
 
 /** GitHub workflow command escaping; properties also escape the separators. */

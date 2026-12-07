@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { TOKENS } from "./rules/tokens.js";
 /** Replace `[start,end)` of `text` with a fixed marker. Never reveals length or prefix. */
 export function redactSpan(text: string, span?: [number, number]): string {

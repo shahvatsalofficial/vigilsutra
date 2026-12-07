@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { cmp, matchAdvisories, normalise, type AdvisoryDb, type AdvisoryMatch } from "./advisories.js";
 import type { Component } from "./components.js";
 import { threatFor, type ThreatData } from "./threat-data.js";

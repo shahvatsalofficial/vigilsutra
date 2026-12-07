@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Verifies the built site: no leftover placeholders, every local link and #anchor resolves.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

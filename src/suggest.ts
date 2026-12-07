@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /** The candidate within two edits of `input`, if there is one. */
 export function closest(input: string, candidates: string[]): string | undefined {
   const distance = (a: string, b: string): number => {

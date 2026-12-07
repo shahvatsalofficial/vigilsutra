@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { basename, dirname, resolve } from "node:path";
 import { audit, type ImportedFinding } from "./engine.js";
 import { readRegular } from "./read-regular.js";

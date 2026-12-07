@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* Theme toggle, copy buttons, mobile menu, client-side search, table-of-contents highlight. No dependencies. */
 (function () {
   var root = document.documentElement;

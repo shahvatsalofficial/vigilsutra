@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { findManifests, readComponents, readText, type Component } from "./components.js";
 
 /** Something the project runs on or builds with, beyond its lockfile packages. */

@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { purl } from "./components.js";
 import type { Component } from "./components.js";
 import { readRegular } from "./read-regular.js";

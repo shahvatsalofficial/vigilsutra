@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { inflateRawSync, gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";

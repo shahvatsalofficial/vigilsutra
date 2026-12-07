@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Writes the page from what a scan itself declares: node docs/gen-limits.mjs > docs/limits.md
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

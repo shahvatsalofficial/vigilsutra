@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import type { Bundle } from "./intel.js";
 import type { StackItem } from "./stack.js";
 import { json } from "./threat-data.js";

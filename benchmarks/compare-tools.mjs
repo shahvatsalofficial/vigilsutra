@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // File-level comparison of VigilSutra with Gitleaks (secrets) and Semgrep (code/config) on the same repos.
 // Usage: node benchmarks/compare-tools.mjs <ciOutDir>   (a directory with vigilsutra/, gitleaks/, semgrep/)
 import { readdirSync, readFileSync } from "node:fs";

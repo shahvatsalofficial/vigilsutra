@@ -1,3 +1,8 @@
+/**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Compares labeled findings from an earlier run with a new run of the same repository commits.
 // Usage: node benchmarks/regress.mjs <labels.json> <newResultsDir>
 import { readdirSync, readFileSync } from "node:fs";

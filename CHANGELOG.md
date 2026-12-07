@@ -5,6 +5,7 @@
 - Governance, the maintainer role, and the assurance case are written down. Continuity is still one person. The OpenSSF Best Practices badge is linked from the README. The roadmap names 0.18.0 as the current release.
 - The reusable workflow token can update the pull-request comment and the weekly issue. This repository calls that workflow on pull requests. Git history is left to the test workflow.
 - Short FAQ, glossary, role notes, a first-15-minute page, and troubleshooting are generated from `docs/gen-plain.mjs`. The same FAQ is in the README. Each answer is under 80 words. The docs site was not copied to shahvatsal.com.
+- Source files now carry a copyright line and `SPDX-License-Identifier: Apache-2.0`. A test fails if a new `.ts`, `.mjs`, or `.js` source file omits them.
 
 ## 0.18.0 - 2026-12-06
 

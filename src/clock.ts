@@ -1,4 +1,9 @@
 /**
+ * Copyright Vatsal Shah and VigilSutra contributors.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Time written into reports. SOURCE_DATE_EPOCH (seconds, reproducible-builds.org) pins it so equal input
  * gives equal bytes. Waiver expiry never uses this: it must follow the real date.
  */

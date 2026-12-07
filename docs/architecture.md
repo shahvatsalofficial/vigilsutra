@@ -21,4 +21,4 @@ flowchart LR
 - **Reporters** are pure functions of `ScanResult`.
 - No runtime dependencies, no network, no subprocesses.
 
-Not built yet: advisory provider, AI reasoning adapters, plugin runtime, remediation planner.
+A plugin runtime is not built. Advisory snapshots, `vigilsutra fix`, and the agent skills are in the current release. See CHANGELOG.md.

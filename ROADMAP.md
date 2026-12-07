@@ -1,6 +1,6 @@
 # Roadmap
 
-Plans, not promises. Order may change; nothing here is implemented unless the README feature matrix says so. The current release is 0.17.0. What shipped after 0.4.0 is in CHANGELOG.md. The advisory snapshot in this package is dated 2026-11-29.
+Plans, not promises. Order may change; nothing here is implemented unless the README feature matrix says so. The current release is 0.18.0. What shipped is in CHANGELOG.md. The advisory snapshot in this package is dated 2026-11-29.
 
 ## Shipped in 0.4.0
 - SHA-1 and SHA-256 git history until the time limit. The 200-commit and 2,500-blob caps are gone. Blobs over 1 MiB are skipped.

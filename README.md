@@ -14,6 +14,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 [![CI](https://github.com/shahvatsalofficial/vigilsutra/actions/workflows/test.yml/badge.svg)](https://github.com/shahvatsalofficial/vigilsutra/actions/workflows/test.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/shahvatsalofficial/vigilsutra/badge)](https://scorecard.dev/viewer/?uri=github.com/shahvatsalofficial/vigilsutra)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17570/badge)](https://www.bestpractices.dev/en/projects/17570)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![npm](https://img.shields.io/npm/v/vigilsutra.svg)](https://www.npmjs.com/package/vigilsutra)
 ![Node >=20](https://img.shields.io/badge/node-%3E%3D20-339933)
@@ -503,7 +504,7 @@ Full text: [docs/legal.md](docs/legal.md).
 
 ## Contributing, security, license
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [ROADMAP.md](ROADMAP.md) · [docs/rule-authoring.md](docs/rule-authoring.md) · [CHANGELOG.md](CHANGELOG.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [GOVERNANCE.md](GOVERNANCE.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [ROADMAP.md](ROADMAP.md) · [docs/rule-authoring.md](docs/rule-authoring.md) · [CHANGELOG.md](CHANGELOG.md)
 - Cite this project with [CITATION.cff](CITATION.cff).
 - Author and maintainer: **[Vatsal Shah](https://shahvatsal.com)** · [shahvatsal.com](https://shahvatsal.com) ([@shahvatsalofficial](https://github.com/shahvatsalofficial)).
 - Found a bug or false positive? [Open an issue](https://github.com/shahvatsalofficial/vigilsutra/issues/new/choose). Found a vulnerability in VigilSutra? Follow [SECURITY.md](SECURITY.md).

@@ -1,24 +1,22 @@
 # Governance
 
-VigilSutra has one maintainer.
-
 ## Who decides
 
-GitHub user [shahvatsalofficial](https://github.com/shahvatsalofficial) (Vatsal Shah) is the maintainer. The maintainer decides what is merged, what is released, and how a vulnerability report is handled. Discussion happens on GitHub issues and pull requests. There is no voting body.
+GitHub user [shahvatsalofficial](https://github.com/shahvatsalofficial) (Vatsal Shah) is the administrator. That account holds the npm trusted-publisher setup and answers security reports. An account with write access can merge. Discussion happens on GitHub issues and pull requests. There is no voting body. A shared name does not identify two accounts as one person.
 
 ## Roles
 
 | Role | Who | Responsibility |
 |---|---|---|
-| Maintainer | Vatsal Shah (`shahvatsalofficial`) | Merge pull requests, publish releases, answer security reports, and hold the npm trusted-publisher setup |
+| Administrator | Vatsal Shah (`shahvatsalofficial`) | Publish releases, answer security reports, and hold the npm trusted-publisher setup |
 | Contributor | Anyone who opens a pull request | Propose a change. The work is licensed under Apache-2.0, as stated in [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Reporter | Anyone | Bug reports use [GitHub issues](https://github.com/shahvatsalofficial/vigilsutra/issues). Vulnerability reports use the private form in [SECURITY.md](SECURITY.md) |
 
-GitHub user `vatsalshah-ai` has write access. That login belongs to the maintainer. It is not a second person and it is not a second maintainer.
+GitHub user `vatsalshah-ai` has write access. That account approved and merged pull request 75, and merged pull request 76. GitHub user `vatsalshah12` is on the contributor list and is not a collaborator. A shared name does not identify these accounts as one person.
 
 ## Continuity
 
-Continuity is unmet. If the maintainer is unavailable, no other person can publish an npm release or sign a release. No second person holds the npm trusted-publisher right, and this repository does not document a lockbox or a will. Anyone can still open an issue. Write access on the maintainer's second login does not meet this requirement.
+Continuity is unmet. npm trusted publishing runs from GitHub Actions for this repository. No lockbox and no will are documented. `vatsalshah-ai` can merge. This page does not record a second copy of the signing key.
 
 ## Conduct and contributions
 

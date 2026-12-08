@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { campaignText, checkEol, checkPackage, explainFingerprint, loadKnowledge, lookupId, projectStatus, type Knowledge } from "./lookup.js";
+import { campaignText, checkComponent, checkEol, checkPackage, explainFingerprint, loadKnowledge, lookupId, projectStatus, type Knowledge } from "./lookup.js";
 import { cleanText } from "./safe-text.js";
 import { VERSION } from "./engine.js";
 
@@ -26,6 +26,7 @@ const tool = (name: string, description: string, properties: Record<string, unkn
 
 export const TOOLS = [
   tool("check_package", "Recorded advisories and malicious-package reports for one exact package version.", { ecosystem: text("npm, pypi, golang, cargo, composer, gem, maven or nuget"), name: text("package name"), version: text("exact version") }),
+  tool("check_component", "End-of-life data for one CPE 2.3 string. Package advisories are not indexed by CPE.", { cpe: text("cpe:2.3:a:vendor:product:version") }),
   tool("lookup_cve", "What one advisory id (CVE, GHSA, MAL) covers, with known-exploited and exploit-probability data.", { id: text("for example CVE-2021-44228") }),
   tool("eol", "Whether a product version is past or near end of life.", { product: text("endoflife.date product name, for example nodejs or postgresql"), version: text("version") }),
   tool("project_status", "Summary of the last VigilSutra report of the project the server was started for.", {}),
@@ -45,6 +46,7 @@ export function handler(project: string, load: () => Knowledge = () => loadKnowl
       return v;
     };
     if (name === "check_package") return checkPackage(data(), arg("ecosystem"), arg("name"), arg("version"));
+    if (name === "check_component") return checkComponent(data(), arg("cpe"));
     if (name === "lookup_cve") return lookupId(data(), arg("id"));
     if (name === "eol") return checkEol(data(), arg("product"), arg("version"));
     if (name === "project_status") return projectStatus(project);

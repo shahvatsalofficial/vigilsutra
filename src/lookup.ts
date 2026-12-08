@@ -80,6 +80,18 @@ export function lookupId(k: Knowledge, id: string): string {
   return [`${wanted} covers ${total} package range(s):`, ...hits, ...(total > hits.length ? [`- and ${total - hits.length} more`] : []), ...threat, `Data: ${k.source}.`].join("\n");
 }
 
+/** `cpe:2.3:a:vendor:product:version`. Package advisories are not indexed by CPE. */
+export function checkComponent(k: Knowledge, cpe: string): string {
+  const raw = cpe.trim().toLowerCase();
+  if (raw.length > 200 || /[\u0000-\u001f\u007f]/.test(raw)) throw new Error("cpe must be one CPE 2.3 string of at most 200 characters");
+  const match = /^cpe:2\.3:([aho*]):([a-z0-9._-]{1,64}):([a-z0-9._-]{1,64}):([a-z0-9._*+-]{1,64})(?::[a-z0-9._*+-]{0,32}){0,8}$/.exec(raw);
+  if (!match) throw new Error("cpe must look like cpe:2.3:a:vendor:product:version");
+  const subject = cleanText(`${match[1]}:${match[2]}:${match[3]}:${match[4]}`, 160);
+  if (match[4] === "*" || match[4] === "-") return `CPE ${subject} has no exact version, so it cannot be matched. Data: ${k.source}.`;
+  const slug = match[3] === "node.js" ? "nodejs" : match[3];
+  return [`CPE ${subject} is not a package name. Package advisories are matched by ecosystem and name, not by CPE.`, checkEol(k, slug, match[4])].join("\n");
+}
+
 export function checkEol(k: Knowledge, product: string, version: string): string {
   if (!k.eol) return `No end-of-life data: import an intel bundle that has it (vigilsutra intel import). Data: ${k.source}.`;
   const slug = product.toLowerCase().trim();

@@ -98,7 +98,7 @@ Answers come from the installed intel bundle, else from the snapshot in the pack
 { "mcpServers": { "vigilsutra": { "command": "vigilsutra", "args": ["mcp", "."] } } }
 ```
 
-`mcp` speaks the Model Context Protocol over standard input and output. Tools: `check_package`, `lookup_cve`, `eol`, `project_status`, `explain_finding`, `campaigns`. All are read-only. `project_status` and `explain_finding` read the last report in the folder you named. Text from advisories and projects has control characters removed, is cut to length and is marked as data, which lowers but does not remove the risk of an assistant following instructions hidden in it.
+`mcp` speaks the Model Context Protocol over standard input and output. Tools: `check_package`, `check_component`, `lookup_cve`, `eol`, `project_status`, `explain_finding`, `campaigns`. `check_component` takes one `cpe:2.3` string and answers from end-of-life data. It does not treat a CPE as a package name. All are read-only. `project_status` and `explain_finding` read the last report in the folder you named. Text from advisories and projects has control characters removed, is cut to length and is marked as data, which lowers but does not remove the risk of an assistant following instructions hidden in it.
 
 ## VEX: "this does not affect us"
 

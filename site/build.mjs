@@ -291,6 +291,7 @@ function shell({ title, desc, body, current, url, extraHead = "", main = true })
 <input id="q" type="search" placeholder="Find /" aria-label="Search the docs" autocomplete="off"><div id="results" role="listbox"></div>
 <a class="btn" href="${REPO}" rel="noopener noreferrer">GitHub</a><button class="btn" id="theme" type="button" aria-label="Toggle color theme">Theme</button></header>
 ${body}
+<div class="installbar"><code>npx vigilsutra audit .</code><button class="copy" type="button" aria-label="Copy install command">Copy</button></div>
 <footer class="site">VigilSutra AI v${VERSION} &middot; Apache-2.0 &middot; Created by Vatsal Shah. A pattern-based review aid, not a certification or legal advice.</footer>
 <script defer src="assets/site.js"></script></body></html>
 `;

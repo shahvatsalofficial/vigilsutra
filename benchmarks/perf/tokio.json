@@ -1,0 +1,14 @@
+{
+  "id": "tokio",
+  "commit": "feddb7f71e17f7506df1119f9be10f8fdff78ca6",
+  "status": "ok",
+  "ms": 9359,
+  "filesScanned": 892,
+  "bytesScanned": 6727995,
+  "findings": 184,
+  "truncated": false,
+  "truncatedReason": "",
+  "rssBytes": 317595648,
+  "rssDeltaBytes": 275902464,
+  "maxRssKb": 371928
+}

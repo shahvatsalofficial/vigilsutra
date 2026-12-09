@@ -1,0 +1,14 @@
+{
+  "id": "vscode",
+  "commit": "2db3061a722685fa020b841c4c7089d389f93400",
+  "status": "ok",
+  "ms": 346174,
+  "filesScanned": 22037,
+  "bytesScanned": 295960654,
+  "findings": 1635,
+  "truncated": false,
+  "truncatedReason": "",
+  "rssBytes": 745406464,
+  "rssDeltaBytes": 702058496,
+  "maxRssKb": 1041540
+}

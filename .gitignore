@@ -11,6 +11,10 @@ vigilsutra-results.json
 vigilsutra.sarif
 vigilsutra-report/
 site/dist/
+.tools/
+.bench-cache/
+.tools/
+.bench-cache/
 
 # Local steering knowledge base. Never commit.
 steering/

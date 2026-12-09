@@ -44,6 +44,41 @@ export function parseDetectSecrets(json) {
   return new Set(Object.keys(results).filter((k) => results[k]?.length).map(base));
 }
 
+/** Kingfisher JSON or JSONL. Only file paths are kept. */
+export function parseKingfisher(text) {
+  const out = new Set();
+  const add = (value) => {
+    if (typeof value === "string" && value.length > 0 && value.length < 4096) out.add(base(value));
+  };
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    add(node.path ?? node.file ?? node.file_path ?? node.filename);
+    const loc = node.location;
+    if (loc && typeof loc === "object") add(loc.path ?? loc.file ?? loc.file_path);
+    if (node.finding) walk(node.finding);
+    if (node.findings) walk(node.findings);
+  };
+  const raw = String(text ?? "").trim();
+  if (!raw) return out;
+  if (raw.startsWith("{") || raw.startsWith("[")) {
+    try {
+      walk(JSON.parse(raw));
+      return out;
+    } catch {
+      /* fall through to JSON lines */
+    }
+  }
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.startsWith("{")) continue;
+    try { walk(JSON.parse(line)); } catch { /* a log line */ }
+  }
+  return out;
+}
+
 export function parseVigilSutra(json) {
   return new Set((JSON.parse(json).findings ?? []).filter((f) => f.category === "secrets").map((f) => base(f.path)));
 }
@@ -103,6 +138,17 @@ export function tools(dir, out) {
       name: "detect-secrets",
       version: () => exists("detect-secrets"),
       run: () => parseDetectSecrets(run("detect-secrets", ["scan", "--all-files", dir]).stdout)
+    },
+    {
+      name: "Kingfisher",
+      version: () => exists("kingfisher", ["--version", "--no-update-check"]),
+      run: () => {
+        const report = join(out, "kingfisher.json");
+        // --no-validate and --no-update-check keep the run offline. --git-history none reads the files only.
+        const r = run("kingfisher", ["scan", dir, "--no-validate", "--no-update-check", "--git-history", "none", "--format", "json", "--output", report, "--quiet", "--redact"]);
+        if (r.error) throw r.error;
+        return parseKingfisher(readFileSync(report, "utf8"));
+      }
     }
   ];
 }
@@ -161,8 +207,8 @@ export function markdown(result) {
     "",
     "- The unit is a file: a secret file counts as found when the tool reports anything in it, and a look-alike file counts as a false alarm when the tool reports anything in it.",
     "- The credentials are synthetic. Real code has other shapes, other contexts and entropy-only secrets, so this measures one narrow thing, not overall quality. Other tools may be tuned for what this corpus does not contain.",
-    "- Tools were run with their default rules and without network verification. Scanners that are not installed where this was run are not in the table.",
-    "- Re-run it: `node benchmarks/secrets/run.mjs` (VigilSutra always, any other supported scanner that is on your PATH).",
+    "- Tools were run with their default rules and without network verification. A score of zero means that tool's report listed no file. Scanners that are not installed where this was run are not in the table.",
+    "- Re-run it: `node benchmarks/secrets/run.mjs` (VigilSutra always; Gitleaks, TruffleHog, detect-secrets and Kingfisher when they are on PATH). Kingfisher is run with `--no-validate` and `--no-update-check`.",
     ""
   ].join("\n");
 }

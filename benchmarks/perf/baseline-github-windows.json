@@ -1,0 +1,39 @@
+{
+    "date":  "2026-12-09",
+    "platform":  "win32",
+    "host":  "github-windows",
+    "node":  "v22.23.5",
+    "flags":  "GitHub-hosted windows-latest, shallow clone of the default branch head, slower of two runs (run 48397346090 and 48399546208); the second run was up to 23% faster, so the slower one is kept to avoid false alarms",
+    "rows":  [
+                 {
+                     "id":  "vscode",
+                     "commit":  "c9741cd49eecc728e087a1d21f73ed66800b79a2",
+                     "status":  "ok",
+                     "ms":  65291,
+                     "filesScanned":  22041,
+                     "bytesScanned":  296366286,
+                     "findings":  1635,
+                     "truncated":  false
+                 },
+                 {
+                     "id":  "kubernetes",
+                     "commit":  "471bc4539b3d7d4d3d2e550e5048706be691615a",
+                     "status":  "ok",
+                     "ms":  38988,
+                     "filesScanned":  31078,
+                     "bytesScanned":  253984227,
+                     "findings":  23389,
+                     "truncated":  false
+                 },
+                 {
+                     "id":  "tokio",
+                     "commit":  "b1ad42971fd0ea99fbb189127131d7a38d7dd0d5",
+                     "status":  "ok",
+                     "ms":  2093,
+                     "filesScanned":  892,
+                     "bytesScanned":  6727095,
+                     "findings":  184,
+                     "truncated":  false
+                 }
+             ]
+}

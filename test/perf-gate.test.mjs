@@ -35,3 +35,13 @@ test("the committed baseline matches itself", () => {
   assert.equal(saved.rows.length, 3);
   assert.deepEqual(regressions(saved, saved), []);
 });
+
+test("the GitHub Actions baseline is for github-windows and the workflow gates against it", () => {
+  const base = JSON.parse(readFileSync(new URL("../benchmarks/perf/baseline-github-windows.json", import.meta.url), "utf8"));
+  assert.equal(base.host, "github-windows");
+  assert.deepEqual(regressions(base, base), []);
+  assert.deepEqual(base.rows.map((r) => r.id).sort(), ["kubernetes", "tokio", "vscode"]);
+  assert.ok(base.rows.every((r) => r.status === "ok" && r.truncated === false && r.ms > 0));
+  const workflow = readFileSync(new URL("../.github/workflows/benchmark-perf.yml", import.meta.url), "utf8");
+  assert.match(workflow, /gate\.mjs benchmarks\/perf\/baseline-github-windows\.json/);
+});

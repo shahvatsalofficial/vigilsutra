@@ -4,18 +4,18 @@ Run on 2026-12-09. Corpus: 114 small files (seed 1), 54 with a made-up credentia
 
 | Tool | Version | Recall | Precision | F1 | Found | Missed | False alarms | Time |
 |---|---|---|---|---|---|---|---|---|
-| VigilSutra | 0.18.0 | 100.0 % | 100.0 % | 100.0 % | 54 | 0 | 0 | 7057 ms |
-| Gitleaks | 8.30.1 | 83.3 % | 93.8 % | 88.2 % | 45 | 9 | 3 | 48040 ms |
-| TruffleHog | trufflehog 3.100.1 | 0.0 % | 100.0 % | 0.0 % | 0 | 54 | 0 | 54309 ms |
-| detect-secrets | 1.5.0 | 0.0 % | 100.0 % | 0.0 % | 0 | 54 | 0 | 6305 ms |
-| Kingfisher | kingfisher 2.22.0 | 66.7 % | 100.0 % | 80.0 % | 36 | 18 | 0 | 5931 ms |
+| VigilSutra | 0.18.0 | 100.0 % | 100.0 % | 100.0 % | 54 | 0 | 0 | 140 ms |
+| Gitleaks | 8.30.1 | 83.3 % | 93.8 % | 88.2 % | 45 | 9 | 3 | 537 ms |
+| TruffleHog | trufflehog 3.100.1 | 50.0 % | 100.0 % | 66.7 % | 27 | 27 | 0 | 2100 ms |
+| detect-secrets | 1.5.0 | 0.0 % | 100.0 % | 0.0 % | 0 | 54 | 0 | 342 ms |
+| Kingfisher | kingfisher 2.22.0 | 66.7 % | 100.0 % | 80.0 % | 36 | 18 | 0 | 11340 ms |
 
 
 **VigilSutra** missed: nothing. False alarms on: nothing.
 
 **Gitleaks** missed: anthropic-key, database-url-password, telegram-bot-token. False alarms on: public-key-id.
 
-**TruffleHog** missed: anthropic-key, aws-access-key-id, database-url-password, digitalocean-token, github-fine-grained, github-token, google-api-key, huggingface-token, npm-token, openai-key, private-key, pypi-token, sendgrid-key, shopify-token, slack-bot-token, stripe-live-key, telegram-bot-token, twilio-key. False alarms on: nothing.
+**TruffleHog** missed: anthropic-key, aws-access-key-id, google-api-key, openai-key, private-key, pypi-token, shopify-token, telegram-bot-token, twilio-key. False alarms on: nothing.
 
 **detect-secrets** missed: anthropic-key, aws-access-key-id, database-url-password, digitalocean-token, github-fine-grained, github-token, google-api-key, huggingface-token, npm-token, openai-key, private-key, pypi-token, sendgrid-key, shopify-token, slack-bot-token, stripe-live-key, telegram-bot-token, twilio-key. False alarms on: nothing.
 

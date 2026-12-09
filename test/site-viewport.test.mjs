@@ -5,17 +5,21 @@
 
 // Renders the built docs site in Chrome at 360, 768 and 1280 and fails on horizontal page scroll.
 // Skips when Chrome is not installed, unless VS_REQUIRE_CHROME=1.
+// Uses a tiny ws:// client over node:net so Node 20 needs no --experimental-websocket.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const WIDTHS = [360, 768, 1280];
+const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 function chromePath() {
   const candidates = [
@@ -48,6 +52,109 @@ function serve(dir) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
+/** Minimal client-to-server text WebSocket for Chrome CDP (ws:// only). */
+function openWs(urlString) {
+  const url = new URL(urlString);
+  if (url.protocol !== "ws:") throw new Error(`unsupported websocket URL ${url.protocol}`);
+  const key = randomBytes(16).toString("base64");
+  const accept = createHash("sha1").update(key + WS_GUID).digest("base64");
+  const socket = connect({ host: url.hostname, port: Number(url.port || 80) });
+  const listeners = { message: [], open: [], error: [], close: [] };
+  let buf = Buffer.alloc(0);
+  let opened = false;
+
+  const emit = (kind, arg) => {
+    for (const fn of listeners[kind]) fn(arg);
+  };
+
+  const writeFrame = (opcode, payload) => {
+    const mask = randomBytes(4);
+    const len = payload.length;
+    let header;
+    if (len < 126) header = Buffer.from([0x80 | opcode, 0x80 | len]);
+    else if (len < 65536) {
+      header = Buffer.alloc(4);
+      header[0] = 0x80 | opcode;
+      header[1] = 0x80 | 126;
+      header.writeUInt16BE(len, 2);
+    } else {
+      header = Buffer.alloc(10);
+      header[0] = 0x80 | opcode;
+      header[1] = 0x80 | 127;
+      header.writeBigUInt64BE(BigInt(len), 2);
+    }
+    const masked = Buffer.alloc(len);
+    for (let i = 0; i < len; i++) masked[i] = payload[i] ^ mask[i % 4];
+    socket.write(Buffer.concat([header, mask, masked]));
+  };
+
+  const pump = () => {
+    while (buf.length >= 2) {
+      const opcode = buf[0] & 0x0f;
+      const masked = (buf[1] & 0x80) !== 0;
+      let len = buf[1] & 0x7f;
+      let offset = 2;
+      if (len === 126) {
+        if (buf.length < 4) return;
+        len = buf.readUInt16BE(2);
+        offset = 4;
+      } else if (len === 127) {
+        if (buf.length < 10) return;
+        len = Number(buf.readBigUInt64BE(2));
+        offset = 10;
+      }
+      const maskLen = masked ? 4 : 0;
+      if (buf.length < offset + maskLen + len) return;
+      const mask = masked ? buf.subarray(offset, offset + 4) : null;
+      offset += maskLen;
+      const data = Buffer.from(buf.subarray(offset, offset + len));
+      if (mask) for (let i = 0; i < data.length; i++) data[i] ^= mask[i % 4];
+      buf = buf.subarray(offset + len);
+      if (opcode === 0x1) emit("message", { data: data.toString("utf8") });
+      else if (opcode === 0x8) {
+        socket.end();
+        emit("close");
+      } else if (opcode === 0x9) writeFrame(0xa, data);
+    }
+  };
+
+  socket.once("connect", () => {
+    socket.write(
+      `GET ${url.pathname}${url.search} HTTP/1.1\r\nHost: ${url.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`
+    );
+  });
+
+  socket.on("data", (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    if (!opened) {
+      const end = buf.indexOf("\r\n\r\n");
+      if (end < 0) return;
+      const head = buf.subarray(0, end).toString("utf8");
+      buf = buf.subarray(end + 4);
+      const acceptHeader = head.split("\r\n").find((line) => line.toLowerCase().startsWith("sec-websocket-accept:"));
+      const got = acceptHeader ? acceptHeader.slice(acceptHeader.indexOf(":") + 1).trim() : "";
+      if (!/^HTTP\/1\.1 101\b/i.test(head) || got !== accept) {
+        const err = new Error(`websocket upgrade failed: ${head.split("\r\n")[0]}`);
+        emit("error", err);
+        socket.destroy(err);
+        return;
+      }
+      opened = true;
+      emit("open");
+    }
+    pump();
+  });
+
+  socket.on("error", (err) => emit("error", err));
+  socket.on("close", () => emit("close"));
+
+  return {
+    send(text) { writeFrame(0x1, Buffer.from(String(text), "utf8")); },
+    close() { socket.end(); },
+    addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); }
+  };
+}
+
 function cdp(ws, method, params = {}) {
   const id = cdp.next++;
   return new Promise((resolve, reject) => {
@@ -62,17 +169,14 @@ cdp.wait = new Map();
 test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePath() && !process.env.VS_REQUIRE_CHROME }, async () => {
   const bin = chromePath();
   assert.ok(bin, "Chrome is required");
-  // Node 20 needs `node --experimental-websocket`. Node 22+ has WebSocket built in.
-  assert.equal(typeof WebSocket, "function", "WebSocket is required; run with node --experimental-websocket on Node 20");
   const build = spawnSync(process.execPath, ["site/build.mjs"], { cwd: root, encoding: "utf8" });
   assert.equal(build.status, 0, build.stderr);
   const server = await serve(join(root, "site/dist"));
   const port = server.address().port;
   const profile = mkdtempSync(join(tmpdir(), "vs-chrome-"));
   const chrome = spawn(bin, ["--headless=new", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`], { stdio: ["ignore", "ignore", "pipe"] });
-  let debugPort = 0;
   try {
-    debugPort = await new Promise((resolve, reject) => {
+    const debugPort = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("Chrome did not open a debug port")), 20000);
       chrome.stderr.on("data", (buf) => {
         const m = String(buf).match(/127\.0\.0\.1:(\d+)/);
@@ -86,7 +190,7 @@ test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePa
     const body = await created.text();
     let page;
     try { page = JSON.parse(body); } catch { throw new Error(`Chrome /json/new returned ${created.status}: ${body.slice(0, 180)}`); }
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    const ws = openWs(page.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
       ws.addEventListener("open", resolve);
       ws.addEventListener("error", reject);

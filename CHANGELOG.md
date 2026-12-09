@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Viewport screenshot tests run with `node --experimental-websocket` so Node 20 has a `WebSocket` global for Chrome DevTools.
+- Viewport screenshot tests talk to Chrome over a tiny built-in `ws://` client, so Node 20 needs no `--experimental-websocket`.
 - Docs home Lighthouse mobile (lighthouse 12.6.0, local `site/dist`, 2026-12-09): performance 96, accessibility 100, best practices 100, SEO 100. Nav label is "Start in 5 minutes". Screenshot tests cover 360, 768 and 1280. Method: [docs/assurance/lighthouse-mobile.md](docs/assurance/lighthouse-mobile.md).
 - README rewritten as a 60-second page (198 lines): what it is, one install command, real output, feature map, how it works, trust, CI, limits, FAQ. The long reference moved to [docs/reference.md](docs/reference.md); nothing was dropped. A test keeps the README short, its images described and its links valid. The FAQ in the README is now one line per question.
 

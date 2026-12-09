@@ -28,4 +28,4 @@ jobs:
         env:
           VS_REQUIRE_CHROME: "1"
           CHROME_PATH: /usr/bin/google-chrome-stable
-        run: node --experimental-websocket --test test/site-viewport.test.mjs
+        run: node --test test/site-viewport.test.mjs

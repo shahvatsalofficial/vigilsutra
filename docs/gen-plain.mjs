@@ -36,7 +36,7 @@ export const FAQ = [
   ["What do I do when it finds a key?", "Rotate or revoke the key at the provider first. Then remove it from the file and from history if you can. Put the new value in an environment variable or a secret store. Editing the line alone does not close the leak."],
   ["How do I hide a finding I accept?", "Use the smallest exception you can. A baseline hides what exists today. A waiver hides one rule on one path until a date. A past date does not hide it. Turning a rule off hides it for the whole project."],
   ["Can I reuse a Gitleaks setup?", "Yes. Run vigilsutra import on the Gitleaks file, a detect-secrets baseline, or a TruffleHog config. It writes new files. It never overwrites, and it never runs a command from those files. It lists what it could not carry over."],
-  ["What does the secret benchmark measure?", "It measures made-up secrets and look-alikes that this project wrote. On that set, VigilSutra scored 100 percent recall and precision. That number is not a score on real repositories. Other scanners are compared only when they are installed."],
+  ["What does the secret benchmark measure?", "VigilSutra found every made-up secret in the small set. Gitleaks, TruffleHog, Kingfisher, and detect-secrets also ran. See the table. This is not a score on real code."],
   ["Can it comment on a pull request?", "Yes. The GitHub Action keeps one comment and edits it on the next push. The comment names rules and files. It does not include the secret. The job needs pull-requests write. Without that right, the text goes to the job summary."],
   ["What do the exit codes mean?", "0 means nothing reached the fail level. 1 means a finding did, or verify saw a new one. 2 means a bad flag or a bad policy file. 3 means the scan stopped early and fail-on was set. 4 means a bug inside the tool. Please report code 4."],
   ["Why did it scan zero files?", "Every file was ignored, too large, or not text. Read the skip counts on the summary line. A project policy of star-star ignores everything. Try --no-policy to see if that policy is the cause."],
@@ -276,7 +276,9 @@ export function files() {
   const n = ruleCount();
   let readme = readFileSync(join(ROOT, "README.md"), "utf8");
   readme = readme.replace(/applies (?:the )?\d+ (?:deterministic|implemented) rules/, `applies the ${n} implemented rules`);
-  const faqMd = `## FAQ\n\nShort answers. The same words are on the docs site. Each answer is under 80 words.\n\n${faqBody()}\n`;
+  // One line per question keeps the README short; the docs site has the same text with a glossary.
+  const oneLine = FAQ.map(([q, a]) => `<details><summary>${q}</summary>${a}</details>`).join("\n");
+  const faqMd = `## FAQ\n\nShort answers; each is under 80 words. The same words, a glossary and a troubleshooting page are on the [docs site](https://shahvatsalofficial.github.io/vigilsutra/faq.html).\n\n${oneLine}\n`;
   if (!readme.includes("## FAQ\n")) throw new Error("README has no FAQ heading");
   if (!readme.includes("## Limitations (please read)")) throw new Error("README has no Limitations heading");
   readme = readme.replace(/## FAQ\n[\s\S]*?\n## Limitations \(please read\)/, `${faqMd}\n## Limitations (please read)`);

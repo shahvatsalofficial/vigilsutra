@@ -91,6 +91,7 @@
 | `vigilsutra image <image.tar>` | Check a `docker save` file offline; `--sbom`, `--fail-on` |
 | `vigilsutra lsp [path]` | Language Server over standard input and output |
 | `vigilsutra import <file>` | Carry over a Gitleaks `.toml`, a detect-secrets baseline or a TruffleHog config and say what could not be mapped. `--type`, `--policy-out <file>` (the ignore list as a new policy file), `--rules-out <file>` (rules as a new `--rules` file). Never overwrites, never runs a command |
+| `vigilsutra verify-install <file>` | Check a downloaded release file against the `SHA256SUMS` of the same release (`--sums <file>`). Proves the bytes match the list, not who built it; the output names the `gh attestation verify` command for that |
 | `vigilsutra vex <results.json>` | OpenVEX file to edit; apply it with `audit --vex <file>` |
 
 How each works, with limits: [after the scan](https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/response.md).

@@ -4,6 +4,7 @@
  * Copyright Vatsal Shah and VigilSutra contributors.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -166,6 +167,8 @@ Commands:
       --sha256 <hex>      Expected SHA-256 of the file
       --signature <file>  Detached Ed25519 signature, with --public-key <file>
       --public-key <file> Public key in PEM form
+  verify-install <file>   Check a downloaded release file against SHA256SUMS; nothing is downloaded
+      --sums <file>       The SHA256SUMS file from the same release (default: SHA256SUMS next to the file)
   init [path]             Create .vigilsutra.yml if absent (never overwrites)
       --hook              Also install templates/pre-commit as .git/hooks/pre-commit if that hook is absent
   adapters list           Show adapter status
@@ -182,9 +185,9 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "vex", "import", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "vex", "import", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories", "verify-install"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom", "policy-out", "rules-out"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom", "policy-out", "rules-out", "sums"]);
 
 const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "fail-on-overdue", "quiet", "verbose", "debug"]);
 
@@ -291,6 +294,7 @@ const EXAMPLES: Record<string, string[]> = {
   waivers: ["vigilsutra waivers ."],
   "publish-check": ["vigilsutra publish-check", "vigilsutra publish-check . --target docker"],
   advisories: ["vigilsutra advisories status", "vigilsutra advisories verify db.json.gz --sha256 <hex>"],
+  "verify-install": ["vigilsutra verify-install vigilsutra-0.19.0.tgz --sums SHA256SUMS"],
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
 };
@@ -920,6 +924,24 @@ function main(): void {
       if (pos[0] !== "status") fail("usage: vigilsutra advisories status [file] | advisories verify <file> --sha256 <hex>");
       const { generated, ageDays, packages, ecosystems } = snapshotInfo(loadAdvisoryDb(file ?? defaultAdvisoryPath()));
       process.stdout.write(`Snapshot dated ${generated ?? "unknown"}${ageDays === undefined ? "" : ` (${ageDays} day(s) old)`}\nPackages: ${packages}\nEcosystems: ${ecosystems.join(", ")}\n`);
+      return;
+    }
+    case "verify-install": {
+      if (!pos[0]) fail("usage: vigilsutra verify-install <file> [--sums <SHA256SUMS>]");
+      const target = resolve(pos[0]);
+      const sumsPath = typeof flags.get("sums") === "string" ? resolve(flags.get("sums") as string) : join(dirname(target), "SHA256SUMS");
+      if (!existsSync(target)) fail(`no such file: ${pos[0]}`);
+      if (!existsSync(sumsPath)) fail(`no SHA256SUMS file at ${sumsPath}; download it from the same release`);
+      const wanted = new Map<string, string>();
+      for (const line of readFileSync(sumsPath, "utf8").split("\n")) {
+        const m = /^([0-9a-f]{64})\s+\*?(.+)$/i.exec(line.trim());
+        if (m) wanted.set(basename(m[2]), m[1].toLowerCase());
+      }
+      const expected = wanted.get(basename(target));
+      if (!expected) fail(`${basename(target)} is not listed in ${sumsPath}`, 1);
+      const actual = createHash("sha256").update(readFileSync(target)).digest("hex");
+      if (actual !== expected) fail(`checksum mismatch for ${basename(target)}: expected ${expected}, got ${actual}. Do not install it.`, 1);
+      process.stdout.write(`${basename(target)}: SHA-256 matches ${basename(sumsPath)}.\nThis proves the file is the one the sums list, not who built it. To check the build attestation too, run:\n  gh attestation verify "${pos[0]}" --repo shahvatsalofficial/vigilsutra\n`);
       return;
     }
     case "waivers": {

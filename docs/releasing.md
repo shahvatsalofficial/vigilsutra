@@ -18,7 +18,21 @@ Releases publish from GitHub Actions (`.github/workflows/release.yml`) using npm
 
 Fallback without Trusted Publishing: create a granular npm token limited to this package, store it as the repository secret `NPM_TOKEN`, and add `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` to the publish step.
 
+## Release checklist
+
+Copy this into the pull request of the release. Every box needs a link or a command output, not a promise.
+
+- [ ] One release holds every task planned for it; none is split across two versions
+- [ ] Version bumped (`scripts/bump-version.mjs`), CHANGELOG has "Read before upgrading", ROADMAP and README status updated
+- [ ] `node docs/gen-rules.mjs`, `gen-man.mjs`, `gen-limits.mjs`, `gen-plain.mjs` run; sample evidence regenerated (`examples/sample-evidence`)
+- [ ] `npm test`, self-audit, `publish-check`, `doctor --prove-offline` clean
+- [ ] Every required check green on the pull request, zero open code scanning alerts, zero unresolved conversations
+- [ ] After the release: `npm view vigilsutra version`, `npm audit signatures` in a clean install, `vigilsutra verify-install` on the tarball, `gh attestation verify`
+- [ ] ClickUp: comment on every task with analysis, what ran, test results and gaps; statuses honest
+
 ## Verify a download
+
+The short way: download the tarball and `SHA256SUMS` from the release, then `vigilsutra verify-install vigilsutra-X.Y.Z.tgz` (it finds `SHA256SUMS` next to the file). That proves the bytes match the list. The attestation commands below prove who built them.
 
 For releases from 0.17.0 on:
 

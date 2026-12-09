@@ -44,6 +44,12 @@ jobs:
         run: |
           node site/build.mjs
           node site/check.mjs site/dist
+      - name: Two packs of the same source are identical
+        run: |
+          mkdir -p ../pack-a ../pack-b
+          npm pack --ignore-scripts --pack-destination ../pack-a >/dev/null
+          npm pack --ignore-scripts --pack-destination ../pack-b >/dev/null
+          cmp ../pack-a/*.tgz ../pack-b/*.tgz
       - name: What would be published is clean
         run: node dist/cli.js publish-check .
       - name: The offline promise holds

@@ -457,12 +457,12 @@ test("more secret key names and template file names", () => {
   for (const line of ["API_KEY=YOUR_API_KEY", "API_KEY=${API_KEY}", "API_KEY="]) assert.ok(!ids(scan({ ".env-example": line })).some((i) => i.startsWith("VS-SECRET")), line);
 });
 
-test("fix leaves a WebSocket handshake and MD5 alone, and the README lists what it edits", () => {
+test("fix leaves a WebSocket handshake and MD5 alone, and docs/reference.md lists what it edits", () => {
   const code = 'import { createHash } from "node:crypto";\nexport const a = (k) => createHash("sha1").update(k + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");\nexport const b = (k) => createHash("md5").update(k).digest("hex");\n';
   const root = project({ "ws.js": code });
   assert.equal(cli(["fix", root, "--apply"]).status, 0);
   assert.equal(readFileSync(join(root, "ws.js"), "utf8"), code);
-  const documented = [...readFileSync("README.md", "utf8").split("## What `fix` changes")[1].split("\n## ")[0].matchAll(/^\| `(VS-[A-Z0-9-]+)` \|/gm)].map((m) => m[1]).sort();
+  const documented = [...readFileSync("docs/reference.md", "utf8").split("## What `fix` changes")[1].split("\n## ")[0].matchAll(/^\| `(VS-[A-Z0-9-]+)` \|/gm)].map((m) => m[1]).sort();
   const implemented = [...readFileSync("src/fix.ts", "utf8").matchAll(/^  "(VS-[A-Z0-9-]+)":/gm)].map((m) => m[1]).sort();
   assert.deepEqual(documented, implemented);
 });

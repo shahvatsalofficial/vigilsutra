@@ -88,7 +88,7 @@ This file is the copy for a third page. shahvatsal.com was not updated from this
 
 <details class="q">
 <summary>What does the secret benchmark measure?</summary>
-<p>It measures made-up secrets and look-alikes that this project wrote. On that set, VigilSutra scored 100 percent recall and precision. That number is not a score on real repositories. Other scanners are compared only when they are installed.</p>
+<p>VigilSutra found every made-up secret in the small set. Gitleaks, TruffleHog, Kingfisher, and detect-secrets also ran. See the table. This is not a score on real code.</p>
 </details>
 
 <details class="q">

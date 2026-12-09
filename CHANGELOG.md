@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- README rewritten as a 60-second page (198 lines): what it is, one install command, real output, feature map, how it works, trust, CI, limits, FAQ. The long reference moved to [docs/reference.md](docs/reference.md); nothing was dropped. A test keeps the README short, its images described and its links valid. The FAQ in the README is now one line per question.
+
+- The secret benchmark now also runs Kingfisher. The 2026-12-09 run scored Gitleaks 8.30.1, TruffleHog 3.100.1, detect-secrets 1.5.0 and Kingfisher 2.22.0 on the synthetic corpus. A zero means that tool reported no file. The table is [docs/benchmark-secrets.md](docs/benchmark-secrets.md). shahvatsal.com was not updated.
 - The assistant server has a read-only `check_component` tool. It takes one CPE 2.3 string and answers from end-of-life data. A CPE is not treated as a package name.
 - The docs site header and the landing hero use the light and dark horizontal logos.
 - `vatsalshah12` has write access. Invite 349632669 is accepted. That is not a second organization, an npm trusted publisher, or a second copy of the signing key. Continuity stays unmet.

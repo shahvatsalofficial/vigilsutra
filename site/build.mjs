@@ -269,7 +269,7 @@ for (const p of pages) {
 }
 
 const LOGO = `<img class="logo-light" src="assets/brand/logo-horizontal-light.svg" alt="VigilSutra AI" width="112" height="33"><img class="logo-dark" src="assets/brand/logo-horizontal-dark.svg" alt="VigilSutra AI" width="112" height="33">`;
-const TOP = [["start.html", "Start"], ["scenarios.html", "Scenarios"], ["how-it-works.html", "How it works"], ["cli.html", "Reference"], ["evidence.html", "Trust"]];
+const TOP = [["start.html", "Start in 5 minutes"], ["scenarios.html", "Scenarios"], ["how-it-works.html", "How it works"], ["cli.html", "Reference"], ["evidence.html", "Trust"]];
 
 function shell({ title, desc, body, current, url, extraHead = "", main = true }) {
   const nav = TOP.map(([h, t]) => `<a href="${h}"${h === current ? " aria-current=\"page\"" : ""}>${t}</a>`).join("");
@@ -292,7 +292,7 @@ function shell({ title, desc, body, current, url, extraHead = "", main = true })
 <a class="btn" href="${REPO}" rel="noopener noreferrer">GitHub</a><button class="btn" id="theme" type="button" aria-label="Toggle color theme">Theme</button></header>
 ${body}
 <footer class="site">VigilSutra AI v${VERSION} &middot; Apache-2.0 &middot; Created by Vatsal Shah. A pattern-based review aid, not a certification or legal advice.</footer>
-<script src="assets/site.js"></script></body></html>
+<script defer src="assets/site.js"></script></body></html>
 `;
 }
 

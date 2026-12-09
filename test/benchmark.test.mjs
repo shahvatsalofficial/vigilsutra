@@ -5,7 +5,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { benchmark, markdown, parseGitleaks, parseTrufflehog, parseDetectSecrets, score } from "../benchmarks/secrets/run.mjs";
+import { benchmark, markdown, parseGitleaks, parseTrufflehog, parseDetectSecrets, parseKingfisher, score } from "../benchmarks/secrets/run.mjs";
 import { buildCorpus } from "../benchmarks/secrets/corpus.mjs";
 
 test("corpus is deterministic per seed and has both classes", () => {
@@ -43,4 +43,7 @@ test("other scanners' reports are read", () => {
   assert.deepEqual([...parseGitleaks("")], []);
   assert.deepEqual([...parseTrufflehog('log line\n{"SourceMetadata":{"Data":{"Filesystem":{"file":"C:\\\\x\\\\p002.env"}}}}')], ["p002.env"]);
   assert.deepEqual([...parseDetectSecrets('{"results":{"a/p3.yml":[{}],"a/n4.json":[]}}')], ["p3.yml"]);
+  assert.deepEqual([...parseKingfisher('{"findings":[{"path":"C:\\\\x\\\\p004.env"}]}')], ["p004.env"]);
+  assert.deepEqual([...parseKingfisher('{"finding":{"location":{"file":"p005.toml"}}}\nnot json')], ["p005.toml"]);
+  assert.deepEqual([...parseKingfisher("")], []);
 });

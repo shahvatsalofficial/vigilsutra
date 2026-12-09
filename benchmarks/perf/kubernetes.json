@@ -1,0 +1,14 @@
+{
+  "id": "kubernetes",
+  "commit": "19e0a66977e5ce1d9df16fce3199cc2259d106b5",
+  "status": "ok",
+  "ms": 289975,
+  "filesScanned": 31085,
+  "bytesScanned": 253944723,
+  "findings": 23389,
+  "truncated": false,
+  "truncatedReason": "",
+  "rssBytes": 778362880,
+  "rssDeltaBytes": 737198080,
+  "maxRssKb": 852632
+}

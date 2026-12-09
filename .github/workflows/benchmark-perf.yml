@@ -1,0 +1,52 @@
+name: perf-benchmark
+
+# Manual or weekly. Clones three public repositories at depth 1 and times a worktree scan.
+# Fails when the same platform is more than 20% slower than benchmarks/perf/baseline.json.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - name: Clone and time
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path bench | Out-Null
+          $repos = @(
+            @{ id = "vscode"; url = "https://github.com/microsoft/vscode.git" },
+            @{ id = "kubernetes"; url = "https://github.com/kubernetes/kubernetes.git" },
+            @{ id = "tokio"; url = "https://github.com/tokio-rs/tokio.git" }
+          )
+          $rows = @()
+          foreach ($repo in $repos) {
+            $dir = Join-Path "bench" $repo.id
+            git clone --depth 1 --single-branch $repo.url $dir
+            if ($LASTEXITCODE -ne 0) { throw "clone failed $($repo.id)" }
+            $sha = (git -C $dir rev-parse HEAD).Trim()
+            node benchmarks/perf/run.mjs --root $dir --id $repo.id --commit $sha --out "bench/$($repo.id).json"
+            $rows += Get-Content "bench/$($repo.id).json" -Raw | ConvertFrom-Json
+          }
+          $doc = @{ date = (Get-Date -Format "yyyy-MM-dd"); platform = "win32"; host = "github-windows"; node = (node -p "process.version"); rows = $rows }
+          $doc | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 bench/results.json
+      - name: Fail above a 20% regression
+        shell: pwsh
+        run: node benchmarks/perf/gate.mjs benchmarks/perf/baseline.json bench/results.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-benchmark
+          path: bench/results.json
+          retention-days: 30

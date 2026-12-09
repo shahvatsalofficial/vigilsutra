@@ -62,6 +62,8 @@ cdp.wait = new Map();
 test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePath() && !process.env.VS_REQUIRE_CHROME }, async () => {
   const bin = chromePath();
   assert.ok(bin, "Chrome is required");
+  // Node 20 needs `node --experimental-websocket`. Node 22+ has WebSocket built in.
+  assert.equal(typeof WebSocket, "function", "WebSocket is required; run with node --experimental-websocket on Node 20");
   const build = spawnSync(process.execPath, ["site/build.mjs"], { cwd: root, encoding: "utf8" });
   assert.equal(build.status, 0, build.stderr);
   const server = await serve(join(root, "site/dist"));

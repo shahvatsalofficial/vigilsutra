@@ -52,11 +52,7 @@ function cdp(ws, method, params = {}) {
   const id = cdp.next++;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`timeout ${method}`)), 20000);
-    cdp.wait.set(id, (msg) => {
-      clearTimeout(timer);
-      if (msg.error) reject(new Error(msg.error.message));
-      else resolve(msg.result);
-    });
+    cdp.wait.set(id, { resolve, reject, timer });
     ws.send(JSON.stringify({ id, method, params }));
   });
 }
@@ -95,10 +91,12 @@ test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePa
     });
     ws.addEventListener("message", (ev) => {
       const msg = JSON.parse(ev.data);
-      const done = cdp.wait.get(msg.id);
-      if (done) {
+      const pending = cdp.wait.get(msg.id);
+      if (pending) {
         cdp.wait.delete(msg.id);
-        done(msg);
+        clearTimeout(pending.timer);
+        if (msg.error) pending.reject(new Error(String(msg.error.message)));
+        else pending.resolve(msg.result);
       }
     });
     await cdp(ws, "Page.enable");

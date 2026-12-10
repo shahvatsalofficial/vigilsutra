@@ -225,21 +225,13 @@ const SCRIPT = `
 `;
 const SCRIPT_HASH = createHash("sha256").update(SCRIPT).digest("base64");
 
-const RULE_PAGE = "https://github.com/shahvatsalofficial/vigilsutra/blob/main/docs/rules.md#";
-/** A link to the rule's page, for rules that ship with the tool. It is only followed when the reader clicks it. */
-function rulePage(f: Finding): string {
-  if (!/^VS-(?!CUSTOM|EXT)[A-Z]+-[0-9]+$/.test(f.ruleId)) return "";
-  const anchor = `${f.ruleId}: ${f.title}`.toLowerCase().replace(/[^a-z0-9 _-]/g, "").replace(/ /g, "-");
-  return `<dt>Rule page</dt><dd><a href="${RULE_PAGE}${htmlEsc(anchor)}" rel="noopener noreferrer">${htmlEsc(f.ruleId)} in the rule list</a></dd>`;
-}
-
 function findingHtml(f: Finding, i: number): string {
   return `<details class="finding f-${f.severity}" data-path="${htmlEsc(f.path)}"${f.pathContext ? ' data-test="1"' : ""} data-rule="${htmlEsc(f.ruleId)}" data-cat="${htmlEsc(f.category)}" id="f-${htmlEsc(f.fingerprint.slice(0, 12))}"${(f.severity === "critical" || f.severity === "high") && !f.pathContext ? " open" : ""}>
 <summary><span class="sev ${f.severity}">${f.severity}</span> ${htmlEsc(f.ruleId)}: ${htmlEsc(f.title)}</summary>
 <p class="where">${htmlEsc(f.path)}:${f.startLine}</p>
 <p><span class="chip">${htmlEsc(f.status)}</span><span class="chip">confidence ${htmlEsc(f.confidence)}</span>${f.pathContext ? '<span class="chip">test, example or vendored path</span>' : ""}${f.cwe.map((c) => `<span class="chip">${htmlEsc(c)}</span>`).join("")}</p>
 <p><strong>Evidence${f.redacted ? " (redacted)" : ""}</strong></p><pre>${htmlEsc(f.excerpt)}</pre>${f.note ? `\n<p><strong>Note</strong> ${htmlEsc(f.note)}</p>` : ""}
-<dl><dt>Why it matters</dt><dd>${htmlEsc(f.description)}</dd><dt>Fix</dt><dd>${htmlEsc(f.remediation)}</dd><dt>Verify</dt><dd>${htmlEsc(f.verification)}</dd>${rulePage(f)}<dt>May be a false positive when</dt><dd>${htmlEsc(f.falsePositives)}</dd></dl>
+<dl><dt>Why it matters</dt><dd>${htmlEsc(f.description)}</dd><dt>Fix</dt><dd>${htmlEsc(f.remediation)}</dd><dt>Verify</dt><dd>${htmlEsc(f.verification)}</dd><dt>May be a false positive when</dt><dd>${htmlEsc(f.falsePositives)}</dd></dl>
 <p class="meta">Finding ${i}. Fingerprint <code>${htmlEsc(f.fingerprint)}</code> <button type="button" class="copy" data-copy="${htmlEsc(f.fingerprint)}" hidden>Copy</button></p>
 </details>`;
 }

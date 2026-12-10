@@ -1,15 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 - 2026-12-10
+
+### Read before upgrading
+
+- No finding, exit code or file format changes on purpose. There is one new command, `verify-install`, and the assistant server has one new read-only tool, `check_component`.
+- The long README text moved to `docs/reference.md`. Links to old README headings need updating.
+
+### Changes
 
 - New command `verify-install <file>`: checks a downloaded release file against the `SHA256SUMS` of the same release, offline, and names the attestation command for the rest. Release checklist in docs/releasing.md. CI packs the source twice and requires identical files.
 - A sample SOC 2 evidence bundle (`examples/sample-evidence/soc2`) made from the demo project, with checksums. Supporting evidence, not a certification.
 - Docs site: a fixed install bar with a copy button on screens up to 640 px wide.
-
 - Viewport screenshot tests talk to Chrome over a tiny built-in `ws://` client, so Node 20 needs no `--experimental-websocket`.
 - Docs home Lighthouse mobile (lighthouse 12.6.0, local `site/dist`, 2026-12-09): performance 96, accessibility 100, best practices 100, SEO 100. Nav label is "Start in 5 minutes". Screenshot tests cover 360, 768 and 1280. Method: [docs/assurance/lighthouse-mobile.md](docs/assurance/lighthouse-mobile.md).
 - README rewritten as a 60-second page (198 lines): what it is, one install command, real output, feature map, how it works, trust, CI, limits, FAQ. The long reference moved to [docs/reference.md](docs/reference.md); nothing was dropped. A test keeps the README short, its images described and its links valid. The FAQ in the README is now one line per question.
-
 - Worktree scans of shallow clones, with no early stop: tokio `feddb7f` 36.9 s (892 files), Kubernetes `19e0a66` 290.0 s (31085 files), VS Code `2db3061` 346.2 s (22037 files). A same-host run more than 20% slower fails `benchmarks/perf/gate.mjs`. Table: [docs/benchmark-perf.md](docs/benchmark-perf.md).
 - New perf baseline `benchmarks/perf/baseline-github-windows.json` from two real GitHub Actions runs. The weekly perf job gates against it, so an Actions regression above 20% can now fail.
 - New docs page `Benchmark results`: the secret scores and the large-repository scan times, kept in step with `results.json` and `baseline.json` by `test/benchmark-page.test.mjs`, which also checks the example workflow and the two scheduled benchmark workflows.

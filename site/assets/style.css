@@ -137,3 +137,6 @@ figure.dia{content-visibility:auto;contain-intrinsic-size:auto 280px}
 details.q{border:1px solid var(--line);border-radius:12px;margin:.55rem 0;background:var(--surface)}
 details.q summary{cursor:pointer;font-weight:700;padding:.85rem 1rem;min-height:44px;display:flex;align-items:center}
 details.q p{padding:0 1rem 1rem;margin:0}
+
+.installbar{display:none}
+@media(max-width:640px){.installbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--shadow)}.installbar code{flex:1;overflow-x:auto;white-space:nowrap;font-family:var(--mono);font-size:.85rem}.installbar .copy{min-width:44px;min-height:44px;position:static}body{padding-bottom:4rem}}

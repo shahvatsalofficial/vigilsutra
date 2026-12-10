@@ -123,6 +123,8 @@ Commands:
       \-\-sha256 <hex>      Expected SHA\-256 of the file
       \-\-signature <file>  Detached Ed25519 signature, with \-\-public\-key <file>
       \-\-public\-key <file> Public key in PEM form
+  verify\-install <file>   Check a downloaded release file against SHA256SUMS; nothing is downloaded
+      \-\-sums <file>       The SHA256SUMS file from the same release (default: SHA256SUMS next to the file)
   init [path]             Create .vigilsutra.yml if absent (never overwrites)
       \-\-hook              Also install templates/pre\-commit as .git/hooks/pre\-commit if that hook is absent
   adapters list           Show adapter status

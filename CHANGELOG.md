@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- HTML report: each finding of a built-in rule links to the page for that rule. The link is only followed when you click it; the report still loads nothing.
+
 - New command `verify-install <file>`: checks a downloaded release file against the `SHA256SUMS` of the same release, offline, and names the attestation command for the rest. Release checklist in docs/releasing.md. CI packs the source twice and requires identical files.
 - A sample SOC 2 evidence bundle (`examples/sample-evidence/soc2`) made from the demo project, with checksums. Supporting evidence, not a certification.
 - Docs site: a fixed install bar with a copy button on screens up to 640 px wide.

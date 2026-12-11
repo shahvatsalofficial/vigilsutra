@@ -230,7 +230,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.18.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.19.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](ci-cd.md).

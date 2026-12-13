@@ -104,6 +104,16 @@ export function splitByEcosystem(db) {
   return new Map([...shards].map(([ecosystem, pairs]) => [ecosystem, Object.fromEntries(pairs)]));
 }
 
+/** Byte size of each `advisories/<ecosystem>.json.gz` shard. Other bundle files are left out. */
+export function ecosystemBytes(files) {
+  const out = {};
+  for (const [name, buf] of files) {
+    const eco = /^advisories\/([a-z0-9.-]+)\.json\.gz$/.exec(name)?.[1];
+    if (eco && buf) out[eco] = buf.length;
+  }
+  return out;
+}
+
 /** True when the published bundle was built from sources with these change tags and is younger than the limit. */
 export function isCurrent(previous, sourcesTag, now, maxAgeHours) {
   if (!sourcesTag || previous?.sourcesTag !== sourcesTag) return false;

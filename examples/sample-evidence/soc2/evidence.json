@@ -4,10 +4,10 @@
     "key": "soc2",
     "name": "SOC 2 Trust Services Criteria"
   },
-  "generatedAt": "2026-12-07T00:00:00.000Z",
+  "generatedAt": "2026-12-10T00:00:00.000Z",
   "tool": {
     "name": "vigilsutra",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "rulesVersion": "1.20.0"
   },
   "project": "intentionally-insecure",
@@ -153,7 +153,7 @@
     "Git history is read until the time limit. A blob larger than 1 MiB is skipped. SHA-1 and SHA-256 object ids are both read.",
     "Absence of findings is not evidence of security.",
     "HEAD did not resolve, so git history was not read.",
-    "Advisory database db.json.gz dated 2026-11-29, 8 day(s) old, ecosystems cargo, composer, gem, golang, maven, npm, nuget, pypi (255868 package names). Match is name and version against recorded ranges. It is a snapshot, not a live feed."
+    "Advisory database db.json.gz dated 2026-11-29, 11 day(s) old, ecosystems cargo, composer, gem, golang, maven, npm, nuget, pypi (255868 package names). Match is name and version against recorded ranges. It is a snapshot, not a live feed."
   ],
   "waivers": [],
   "waived": [],

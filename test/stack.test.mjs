@@ -28,7 +28,8 @@ const FILES = {
   ".nvmrc": "v18.17.0\n",
   ".python-version": "3.8.1\n",
   "package.json": JSON.stringify({ name: "app", engines: { node: ">=18" } }, null, 2),
-  "docker-compose.yml": "services:\n  db:\n    image: postgres:12.3-alpine\n  mongo:\n    image: mongo:4.4\n  cache:\n    image: redis\n  own:\n    image: ghcr.io/acme/tool:2.1\n",
+  "docker-compose.yml": "services:\n  db:\n    image: postgres:12.3-alpine\n  mongo:\n    image: mongo:4.4\n  cache:\n    image: redis\n  bus:\n    image: apache/kafka:3.7.0\n  own:\n    image: ghcr.io/acme/tool:2.1\n",
+  "build.gradle": "sourceCompatibility = \"17\"\n",
   Dockerfile: "FROM node:18-alpine AS build\nFROM build\nFROM debian:bookworm-slim\nFROM ${BASE}\n",
   "main.tf": 'terraform {\n  required_providers {\n    aws = {\n      source = "hashicorp/aws"\n      version = "~> 5.0"\n    }\n  }\n}\nresource "aws_db_instance" "a" {\n  engine = "postgres"\n  engine_version = "12.3"\n}\n',
   ".github/workflows/ci.yml": "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n",
@@ -58,6 +59,9 @@ test("the inventory lists runtimes, images, services, actions and what it could 
   assert.equal(find(stack.items, "mongo").product, "mongodb");
   assert.equal(find(stack.items, "debian").version, "bookworm");
   assert.equal(find(stack.items, "postgres", "main.tf").kind, "service");
+  assert.equal(find(stack.items, "apache/kafka").product, "apache-kafka");
+  assert.equal(find(stack.items, "apache/kafka").cpe, "cpe:2.3:a:apache:kafka:3.7.0:*:*:*:*:*:*:*");
+  assert.equal(find(stack.items, "java", "build.gradle").version, "17");
   assert.equal(find(stack.items, "hashicorp/aws").version, "~> 5.0");
   assert.equal(find(stack.items, "actions/checkout").version, "v4");
   assert.equal(find(stack.items, "helm:postgresql").version, "12.1.0");

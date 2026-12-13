@@ -33,8 +33,22 @@ export interface Exposure {
   kind: string;
   location?: string;
   remote?: string;
+  /** True when the git remote is on a public forge. The value is treated as already copied. */
+  assumeCompromised?: boolean;
   revokeUrl?: string;
   steps: { step: "Invalidate" | "Investigate" | "Remove" | "Replace" | "Prevent"; actions: string[] }[];
+}
+
+const PUBLIC_FORGE = /^(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org)$/i;
+
+/** A remote on a public forge. Self-hosted hosts are not guessed. */
+export function publicForge(remote: string | undefined): boolean {
+  if (!remote) return false;
+  try {
+    return PUBLIC_FORGE.test(new URL(remote).hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** The first remote in the project's git config, without any user name or token in the address. */
@@ -50,14 +64,16 @@ export function exposureFor(ruleId: string, opts: { location?: string; remote?: 
   if (!rule || rule.category !== "secrets") throw new Error(`${cleanText(ruleId, 40)} is not a secret rule; exposure covers VS-SECRET findings (vigilsutra rules list)`);
   const revokeUrl = REVOKE[rule.id];
   const history = opts.inHistory ? "The value is in git history." : "Check git history too: deleting a line does not remove earlier commits.";
+  const assumeCompromised = publicForge(opts.remote);
   return {
     ruleId: rule.id,
     kind: rule.title.replace(/ (in source|committed)$/i, ""),
     ...(opts.location ? { location: opts.location } : {}),
     ...(opts.remote ? { remote: opts.remote } : {}),
+    ...(assumeCompromised ? { assumeCompromised } : {}),
     ...(revokeUrl ? { revokeUrl } : {}),
     steps: [
-      { step: "Invalidate", actions: [ROTATION[rule.id] ?? "Revoke or rotate the credential at whoever issued it.", ...(revokeUrl ? [`Start here: ${revokeUrl}`] : []), "Do this first. Everything below can wait; a working key cannot."] },
+      { step: "Invalidate", actions: [ROTATION[rule.id] ?? "Revoke or rotate the credential at whoever issued it.", ...(revokeUrl ? [`Start here: ${revokeUrl}`] : []), ...(assumeCompromised ? ["Treat this as critical. The git remote is on a public forge, so assume the value is already copied."] : []), "Do this first. Everything below can wait; a working key cannot."] },
       { step: "Investigate", actions: ["Read the provider's access, audit and billing logs from the day the value was first committed or published.", "Look for new keys, users, webhooks or deployments that nobody on your team made.", ...(opts.remote ? [`This project has the remote ${opts.remote}. If it is public, or ever was, treat the value as already used by someone else.`] : ["If the project was ever public, treat the value as already used by someone else."])] },
       { step: "Remove", actions: [history, "Rewriting history does not reach forks, clones, caches or mirrors, so it never replaces revoking.", "If a value cannot be revoked at once, make the repository private while you do; that only stops new reads."] },
       { step: "Replace", actions: ["Create the new credential with the fewest permissions and a short life.", "Load it from an environment variable or a secret manager, never from a committed file."] },

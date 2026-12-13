@@ -1161,7 +1161,7 @@ An MCP server entry runs `npx -y` or `uvx` without a pinned version, so each lau
 
 ### VS-AGENT-005: Editor or agent configuration runs a command when the project is opened
 
-A VS Code task set to run on folder open, or a Claude Code session-start hook that downloads, decodes or runs a script from the project's own editor folders. Worms have planted both to start again each time a developer opens the project.
+A VS Code task set to run on folder open, a Claude Code session-start hook, or a git hook script under .git/hooks. Worms have planted these so they start again when a developer opens the project or runs git.
 
 - **Fix:** Read the command and the file it runs, and check who added it. Remove the entry if the team did not write it, then treat secrets on machines that opened the project as exposed.
 - **Verify:** Entry removed or reviewed and accepted in a baseline.

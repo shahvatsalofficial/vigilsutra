@@ -100,6 +100,16 @@ export function inventory(rootInput: string, policy: Policy, deadline = Date.now
         continue;
       }
       if (st.isDirectory()) {
+        // Objects and refs stay unread. Hook scripts are the exception: worms write them so they run on the next git command.
+        if (e.name === ".git" || rel.endsWith("/.git")) {
+          const hooksAbs = join(abs, "hooks");
+          try {
+            if (lstatSync(hooksAbs).isDirectory()) walk(hooksAbs, `${rel}/hooks`);
+          } catch {
+            /* no hooks directory */
+          }
+          continue;
+        }
         if (ignored(rel + "/placeholder")) {
           stats.skippedIgnored++;
           continue;
@@ -108,7 +118,11 @@ export function inventory(rootInput: string, policy: Policy, deadline = Date.now
         continue;
       }
       if (!st.isFile()) continue;
-      if (ignored(rel)) {
+      if (ignored(rel) && !/(^|\/)\.git\/hooks\/[^/]+$/.test(rel)) {
+        stats.skippedIgnored++;
+        continue;
+      }
+      if (/(^|\/)\.git\/hooks\/[^/]+\.sample$/.test(rel)) {
         stats.skippedIgnored++;
         continue;
       }

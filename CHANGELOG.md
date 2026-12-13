@@ -1,15 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 - 2026-12-14
 
+### Read before upgrading
+
+- A git hook under `.git/hooks` that contains a command is now `VS-AGENT-005`. Sample hooks and the rest of `.git` stay unread. Exit codes are unchanged.
+- `exposure` JSON can include `assumeCompromised` when the git remote is on github.com, gitlab.com, or bitbucket.org. The secret value is still never printed.
+- `stack` can list a Gradle Java version and an `apache/kafka` image that 0.18.0 left out. Intel `latest.json` gains `ecosystemBytes`.
+- New command `verify-install`. The assistant server has one new read-only tool, `check_component`.
+- The long README text moved to `docs/reference.md`. Links to old README headings need updating.
+
+### Changes
+
+- Git hooks under `.git/hooks` are scanned (sample hooks are not). Other `.git` data stays unread. A hook with a command is `VS-AGENT-005`.
+- `stack` reads a Gradle `sourceCompatibility` or `JavaLanguageVersion`, and names `apache/kafka` images as Apache Kafka.
+- `intel` bundle `latest.json` now records the byte size of each ecosystem advisory shard (`ecosystemBytes`).
+- `exposure` sets `assumeCompromised` when the git remote is on github.com, gitlab.com, or bitbucket.org, and says to treat that as critical. The secret value is still never printed or sent.
+- Brief schedule examples now include a Kubernetes CronJob and a systemd timer. VigilSutra still does not send Slack, email, or webhook messages.
 - New command `verify-install <file>`: checks a downloaded release file against the `SHA256SUMS` of the same release, offline, and names the attestation command for the rest. Release checklist in docs/releasing.md. CI packs the source twice and requires identical files.
 - A sample SOC 2 evidence bundle (`examples/sample-evidence/soc2`) made from the demo project, with checksums. Supporting evidence, not a certification.
 - Docs site: a fixed install bar with a copy button on screens up to 640 px wide.
-
 - Viewport screenshot tests talk to Chrome over a tiny built-in `ws://` client, so Node 20 needs no `--experimental-websocket`.
 - Docs home Lighthouse mobile (lighthouse 12.6.0, local `site/dist`, 2026-12-09): performance 96, accessibility 100, best practices 100, SEO 100. Nav label is "Start in 5 minutes". Screenshot tests cover 360, 768 and 1280. Method: [docs/assurance/lighthouse-mobile.md](docs/assurance/lighthouse-mobile.md).
 - README rewritten as a 60-second page (198 lines): what it is, one install command, real output, feature map, how it works, trust, CI, limits, FAQ. The long reference moved to [docs/reference.md](docs/reference.md); nothing was dropped. A test keeps the README short, its images described and its links valid. The FAQ in the README is now one line per question.
-
 - Worktree scans of shallow clones, with no early stop: tokio `feddb7f` 36.9 s (892 files), Kubernetes `19e0a66` 290.0 s (31085 files), VS Code `2db3061` 346.2 s (22037 files). A same-host run more than 20% slower fails `benchmarks/perf/gate.mjs`. Table: [docs/benchmark-perf.md](docs/benchmark-perf.md).
 - New perf baseline `benchmarks/perf/baseline-github-windows.json` from two real GitHub Actions runs. The weekly perf job gates against it, so an Actions regression above 20% can now fail.
 - New docs page `Benchmark results`: the secret scores and the large-repository scan times, kept in step with `results.json` and `baseline.json` by `test/benchmark-page.test.mjs`, which also checks the example workflow and the two scheduled benchmark workflows.
@@ -18,7 +31,7 @@
 - The docs site header and the landing hero use the light and dark horizontal logos.
 - `vatsalshah12` has write access. Invite 349632669 is accepted. That is not a second organization, an npm trusted publisher, or a second copy of the signing key. Continuity stays unmet.
 - Governance no longer treats `vatsalshah-ai` as the maintainer's own login. A shared name is not an identity. Continuity still has no documented second signing key.
-- Governance, the maintainer role, and the assurance case are written down. The OpenSSF Best Practices badge is linked from the README. The roadmap names 0.18.0 as the current release.
+- Governance, the maintainer role, and the assurance case are written down. The OpenSSF Best Practices badge is linked from the README. The roadmap names 0.19.0 as the current release. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured for this release.
 - The reusable workflow token can update the pull-request comment and the weekly issue. This repository calls that workflow on pull requests. Git history is left to the test workflow.
 - Short FAQ, glossary, role notes, a first-15-minute page, and troubleshooting are generated from `docs/gen-plain.mjs`. The same FAQ is in the README. Each answer is under 80 words. The docs site was not copied to shahvatsal.com.
 - Source files now carry a copyright line and `SPDX-License-Identifier: Apache-2.0`. A test fails if a new `.ts`, `.mjs`, or `.js` source file omits them.

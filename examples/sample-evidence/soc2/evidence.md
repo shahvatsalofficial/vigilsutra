@@ -3,8 +3,8 @@
 > This is supporting evidence about one scan of one folder. It is not an audit, a certification or a statement of compliance.
 
 - Project: intentionally-insecure
-- Generated: 2026-12-07T00:00:00.000Z
-- Tool: vigilsutra 0.18.0, rules 1.20.0
+- Generated: 2026-12-10T00:00:00.000Z
+- Tool: vigilsutra 0.19.0, rules 1.20.0
 - Advisory data: snapshot, 2026-11-29
 - Files read: 5
 - Findings: 20

@@ -24,7 +24,7 @@
 - `ingest` accepts `helm`, `scoutsuite`, and `steampipe`. Duplicate imported rows are dropped. `--with-audit` keeps audit findings and drops an ingest row with the same rule, path, line, and excerpt.
 - `brief` prints a bulletin only when its service is in the stack inventory. The bulletin file is `.vigilsutra/bulletins.json`.
 - `watch` repeats `brief`. `--every` is minutes. Without `--max-runs`, it runs once and points at the CronJob and systemd timer.
-- `pwned` hashes stdin and looks for that hash in a local range file. The value is not printed.
+- `pwned` hashes stdin with SHA-256 and looks for that hash in a local range file. The value is not printed. It does not download a breach list.
 - `intel sync <directory> --out <file>` builds a snapshot from OSV zip files already on disk. Extra words keep those ecosystems only. The download stays in the GitHub intel workflow.
 - `watch-org <org>` lists public repository names when `GITHUB_TOKEN` or `GH_TOKEN` is set. With no token, nothing is contacted.
 - Text reports add a one-line why and one suppress line.

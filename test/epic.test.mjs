@@ -137,7 +137,7 @@ test("scoutsuite and steampipe rows are read, and duplicates are dropped", () =>
 
 test("a local hash is present only when the range file says so", () => {
   const value = "not-a-real-secret-" + "abc";
-  const hash = createHash("sha1").update(value).digest("hex").toUpperCase();
+  const hash = createHash("sha256").update(value).digest("hex").toUpperCase();
   assert.equal(pwned(value, `${hash}:3\n`), "present");
   assert.equal(pwned(value, `${hash}:0\n`), "absent");
   assert.equal(pwned("other-value", `${hash}:3\n`), "absent");

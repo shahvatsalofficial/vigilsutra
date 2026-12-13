@@ -14,7 +14,7 @@ You get five steps in order: invalidate, investigate, remove, replace, prevent, 
 
 VigilSutra does not test whether a credential works. `watch-org` lists public repository names when you set a token. It is separate from `exposure`.
 
-A local pwned check hashes a value from stdin and looks for that hash in a file you supply. The value is not printed and nothing is contacted:
+A local pwned check hashes a value from stdin with SHA-256 and looks for that hash in a file you supply (`HASH:count` lines). It does not use SHA-1 and it does not contact a breach service. The value is not printed:
 
 ```bash
 vigilsutra pwned ranges.txt < secret.txt

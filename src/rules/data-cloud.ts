@@ -74,7 +74,7 @@ export const dataCloudRules: Rule[] = [
     verification: "The old password is refused.",
     applies: (f) => isDbConfig(f) && !/^\.(?:github|gitlab)\/|^\.gitlab-ci\.yml$|^\.circleci\//.test(f.path),
     check: (f) => [
-      ...lineRule(f, /\b(?:POSTGRES(?:QL)?_PASSWORD|(?:MYSQL|MARIADB)(?:_ROOT)?_PASSWORD|MONGO_INITDB_ROOT_PASSWORD|(?:MSSQL_)?SA_PASSWORD|ORACLE_(?:PWD|PASSWORD)|RABBITMQ_DEFAULT_PASS|REDIS_PASSWORD|ELASTIC_PASSWORD|CLICKHOUSE_PASSWORD)["']?\s*[:=]\s*["']?(?:postgres|mysql|mariadb|root|admin|password|passw0rd|123456|oracle|guest|changeme|mongo|redis|elastic|secret)["']?\s*(?:#.*)?$/i, { skipComments: true }),
+      ...lineRule(f, /\b(?:POSTGRES(?:QL)?_PASSWORD|(?:MYSQL|MARIADB)(?:_ROOT)?_PASSWORD|MONGO_INITDB_ROOT_PASSWORD|(?:MSSQL_)?SA_PASSWORD|ORACLE_(?:PWD|PASSWORD)|RABBITMQ_DEFAULT_PASS|REDIS_PASSWORD|ELASTIC_PASSWORD|CLICKHOUSE_PASSWORD|SNOWFLAKE_PASSWORD)["']?\s*[:=]\s*["']?(?:postgres|mysql|mariadb|root|admin|password|passw0rd|123456|oracle|guest|changeme|mongo|redis|elastic|secret|snowflake)["']?\s*(?:#.*)?$/i, { skipComments: true }),
       ...lineRule(f, /\bNEO4J_AUTH["']?\s*[:=]\s*["']?neo4j\/(?:neo4j|password)\b|^\s*requirepass\s+(?:""|'')\s*$/, { skipComments: true }),
       ...(/<(?:clickhouse|yandex)>/.test(f.text) ? lineRule(f, /<password>\s*<\/password>/) : [])
     ]
@@ -109,7 +109,7 @@ export const dataCloudRules: Rule[] = [
     falsePositives: "Disposable test databases.",
     verification: "The grant names a role and lists privileges.",
     applies: (f) => f.ext === ".sql",
-    check: (f) => lineRule(f, /\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+[^;]*?\bTO\s+PUBLIC\b|\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+\*\.\*\s+TO\s+\S+@['"`]%['"`]/i, { filter: (_m, line) => !sqlComment(line) })
+    check: (f) => lineRule(f, /\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+[^;]*?\bTO\s+PUBLIC\b|\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+\*\.\*\s+TO\s+\S+@['"`]%['"`]|\bPRAGMA\s+key\s*=\s*(?:''|"")/i, { filter: (_m, line) => !sqlComment(line) })
   },
   {
     ...db,
@@ -225,6 +225,88 @@ export const dataCloudRules: Rule[] = [
       lineRule(f, /["']?\b(?:allowed_origins|allow_origins|AllowedOrigins|AllowOrigins|allowedOrigins)\b["']?\s*[:=]\s*\[?\s*["']\*["']|^\s*-\s*["']\*["']\s*$/, {
         skipComments: true,
         filter: (m, _line, n) => !m[0].trimStart().startsWith("-") || /\b(?:AllowedOrigins|AllowOrigins|allowedOrigins)\b["']?\s*:\s*$/.test(f.lines[n - 2] ?? "")
+      })
+  },
+  {
+    ...db,
+    id: "VS-IAC-014",
+    title: "Cloud snapshot or machine image is public",
+    severity: "high",
+    confidence: "medium",
+    cwe: ["CWE-284"],
+    description: "A snapshot, machine image or AMI is marked public, so anyone can copy the disk.",
+    remediation: "Keep the snapshot private. Share it only with the accounts that need it.",
+    falsePositives: "A public image that is meant to be published, with no private data on the disk.",
+    verification: "The snapshot or image is not listed as public.",
+    applies: isCloud,
+    check: (f) =>
+      lineRule(f, /^\s*(?:publicly_accessible|public)\s*=\s*true\b/, {
+        skipComments: true,
+        filter: (_m, _line, n) => /snapshot|machine_image|\bami\b/i.test(`${enclosingBlock(f, n).openers.join(" ")} ${enclosingBlock(f, n).body}`)
+      })
+  },
+  {
+    ...db,
+    id: "VS-IAC-015",
+    title: "Object versioning can be deleted without a second factor",
+    severity: "medium",
+    confidence: "medium",
+    cwe: ["CWE-308"],
+    description: "Versioning is on, but MFA delete is off, so one stolen key can remove every version.",
+    remediation: "Set MFA delete to Enabled on the bucket that keeps the only copy.",
+    falsePositives: "A bucket whose versions are not the only copy of the data.",
+    verification: "Deleting a version asks for a second factor.",
+    applies: isCloud,
+    check: (f) => lineRule(f, /^\s*mfa_delete\s*=\s*(?:false\b|"Disabled"|'Disabled')/, { skipComments: true })
+  },
+  {
+    ...db,
+    id: "VS-IAC-016",
+    title: "Workload uses the default service account",
+    severity: "medium",
+    confidence: "medium",
+    cwe: ["CWE-250"],
+    description: "A workload uses the default compute service account, which is shared and often over-privileged.",
+    remediation: "Create a service account for this workload and grant it only the roles it needs.",
+    falsePositives: "A name that happens to contain the same suffix and is not the default account.",
+    verification: "The workload identity is a dedicated service account.",
+    applies: isCloud,
+    check: (f) => lineRule(f, /-compute@developer\.gserviceaccount\.com|service_account_id\s*=\s*"default"/, { skipComments: true })
+  },
+  {
+    ...db,
+    id: "VS-IAC-017",
+    title: "Cloudflare firewall allows every address",
+    severity: "medium",
+    confidence: "medium",
+    cwe: ["CWE-284"],
+    description: "A Cloudflare rule allows traffic from every address.",
+    remediation: "List the addresses that need access, or use a block rule for the rest.",
+    falsePositives: "A public site that is meant to answer every address, with no admin path behind the rule.",
+    verification: "A request from an unlisted address is refused.",
+    applies: (f) => isCloud(f) || isYaml(f) || f.ext === ".tf",
+    check: (f) =>
+      lineRule(f, /["'](?:0\.0\.0\.0\/0|\(ip\.src in \{0\.0\.0\.0\/0\})["']/, {
+        skipComments: true,
+        filter: () => /cloudflare/i.test(f.text) && /\ballow\b|\bskip\b/i.test(f.text)
+      })
+  },
+  {
+    ...db,
+    id: "VS-IAC-018",
+    title: "Warehouse grants access to every account",
+    severity: "high",
+    confidence: "medium",
+    cwe: ["CWE-284"],
+    description: "A BigQuery or Snowflake grant names every authenticated user, or every user.",
+    remediation: "Grant the dataset or warehouse to a named group.",
+    falsePositives: "A dataset that is published on purpose and holds no private rows.",
+    verification: "An account outside the group cannot read the data.",
+    applies: isCloud,
+    check: (f) =>
+      lineRule(f, /allAuthenticatedUsers|special_group\s*=\s*["']allUsers["']/, {
+        skipComments: true,
+        filter: () => /bigquery|snowflake/i.test(f.text)
       })
   }
 ];

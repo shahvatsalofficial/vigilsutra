@@ -119,7 +119,16 @@ pipeline
 | Git objects under `.git` (without running `git`) unless `--no-history` | A pre-commit hook from `init --hook` |
 | Its own bundled advisory snapshot | Edited files only from `fix --apply` |
 
-It makes no network requests and runs no subprocesses.
+`audit` and the other read-only commands make no network requests and run no subprocesses. `intel sync` contacts the network only when the argument is an https URL. `watch-org` contacts GitHub only when `GITHUB_TOKEN` or `GH_TOKEN` is set. `brief --notify-url` and `watch --notify-url` POST finding counts only.
+
+## Schedule, notify, and local pwned check
+
+| Flag | Meaning |
+|---|---|
+| `--every` | Minutes between `watch` runs, from 1 to 1440. Without `--max-runs`, one run |
+| `--max-runs` | Stop `watch` after n runs, from 1 to 100 |
+| `--notify-url` | https URL that receives finding counts. Off unless set |
+| `--with-audit` | Audit the folder that holds an ingest file, and drop ingest rows already found |
 
 ## Exact help text
 

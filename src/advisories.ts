@@ -21,6 +21,8 @@ export interface Advisory {
   severity: Severity;
   /** CVE names for the same flaw, used to look up known-exploited and score data. */
   aliases?: string[];
+  /** The publisher retracted this advisory. It is kept and shown at low confidence. */
+  withdrawn?: boolean;
 }
 
 export type AdvisoryDb = Map<string, Advisory[]>;

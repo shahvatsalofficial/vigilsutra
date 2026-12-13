@@ -46,8 +46,8 @@ process.stderr.write(`wrote ${dest} from ${docs} documents, ${packages.size} pac
 
 function ingest(doc) {
   if (!doc || typeof doc.id !== "string" || !Array.isArray(doc.affected)) return;
-  // A withdrawn advisory was retracted by its publisher.
-  if (doc.withdrawn) return;
+  // A withdrawn advisory was retracted. It is kept and marked, not dropped.
+  const withdrawn = Boolean(doc.withdrawn);
   for (const aff of doc.affected) {
     const eco = ECO[aff.package?.ecosystem];
     const name = aff.package?.name;
@@ -58,6 +58,7 @@ function ingest(doc) {
     const cves = [...new Set([doc.id, ...(Array.isArray(doc.aliases) ? doc.aliases : [])].filter((a) => /^CVE-\d{4}-\d{4,}$/.test(String(a))))].sort();
     for (const range of rangesOf(aff)) {
       const row = { id: doc.id, introduced: range.introduced, severity };
+      if (withdrawn) row.withdrawn = true;
       if (range.fixed) row.fixed = range.fixed;
       if (range.lastAffected) row.lastAffected = range.lastAffected;
       // CVE names let known-exploited and score data from an intel bundle be matched.

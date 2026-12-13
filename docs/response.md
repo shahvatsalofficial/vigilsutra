@@ -1,6 +1,6 @@
 # After the scan: exposed secrets, exports, daily briefs, questions, VEX and evidence
 
-Everything here runs offline. Nothing is contacted, and nothing in an input file is run.
+An audit reads the files you point at and does not contact anything. Three commands are the exception, and only when you ask: `intel sync` with an https URL, `watch-org` with a token, and `watch --notify-url` or `brief --notify-url`. The notify request sends finding counts, not file contents or secret values. Nothing in an input file is run.
 
 ## An exposed credential
 
@@ -12,7 +12,13 @@ vigilsutra exposure 3f9a1c2b --disclose # a private note to send the owner
 
 You get five steps in order: invalidate, investigate, remove, replace, prevent, with the provider's page for revoking where VigilSutra knows it. The remote address of the repository is shown without any user name or token. The note from `--disclose` names the place and never the value.
 
-VigilSutra does not test whether a credential works, and it does not watch repositories or accounts for you.
+VigilSutra does not test whether a credential works. `watch-org` lists public repository names when you set a token. It is separate from `exposure`.
+
+A local pwned check hashes a value from stdin and looks for that hash in a file you supply. The value is not printed and nothing is contacted:
+
+```bash
+vigilsutra pwned ranges.txt < secret.txt
+```
 
 ## Exports you already have
 
@@ -22,12 +28,15 @@ VigilSutra does not test whether a credential works, and it does not watch repos
 | `k8s` | `kubectl get deploy,sts,ds,po,svc,ing,role,clusterrole,rolebinding,clusterrolebinding -A -o json > cluster.json` | Each object is judged by the Kubernetes rules. `data` and `stringData` of a Secret are not read, and annotations are dropped. |
 | `sarif` | any tool that writes SARIF | Each failing result is listed as `VS-EXT-001` with the other tool's severity. |
 | `prowler` | `prowler aws -M json-ocsf` | Each `FAIL` is listed as `VS-EXT-001`. |
+| `helm` | a JSON list of objects with `apiVersion` and `kind` | Same rules as `k8s`. |
+| `scoutsuite` | ScoutSuite JSON with `services` | Flagged items are listed as `VS-EXT-001`. |
+| `steampipe` | JSON rows with `control_id` and `status` | Rows whose status is `alarm` are listed as `VS-EXT-001`. |
 
 ```bash
 vigilsutra ingest plan.json --type tfplan --fail-on high
 ```
 
-Paths such as `plan/aws_security_group.web.tf` and their line numbers refer to the rendering, not to your source files. The same problem found by `audit` in source and by `ingest` in a plan is reported by both; they are not merged. Results of other tools are not checked by VigilSutra. Inputs are limited to 64 MB and 20,000 entries; past that the result is marked incomplete.
+Paths such as `plan/aws_security_group.web.tf` and their line numbers refer to the rendering, not to your source files. The same problem found by `audit` in source and by `ingest` in a plan is reported by both unless you pass `--with-audit`, which keeps the audit findings and drops an ingest row with the same rule, path, line and excerpt. Duplicate rows inside one imported file are dropped. Results of other tools are not checked by VigilSutra. Inputs are limited to 64 MB and 20,000 entries; past that the result is marked incomplete.
 
 ## What changed since last time
 
@@ -46,7 +55,7 @@ To watch what you actually deployed, save an SBOM with each build and check that
 vigilsutra brief . --inventory-from deployed.cdx.json --state deployed-brief.json
 ```
 
-Import a current intel bundle first, or the answer can only be as new as the snapshot in the package. VigilSutra does not send messages: pass the output to your own scheduler or notifier.
+Import a current intel bundle first, or the answer can only be as new as the snapshot in the package. A brief does not send messages unless you pass `--notify-url`. That request contains finding counts only. A CronJob and a systemd timer are the durable way to repeat a run. `watch --every` repeats in one process for `--max-runs` times and is a poor scheduler.
 
 ### Run it daily
 

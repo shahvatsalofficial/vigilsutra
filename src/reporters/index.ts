@@ -42,12 +42,14 @@ export function toText(r: ScanResult, color = false): string {
     out.push(`${c(paint[f.severity], f.severity.toUpperCase().padEnd(8))} ${f.ruleId}  ${f.title}`);
     out.push(`         ${safe(f.path)}:${f.startLine}  [${f.status}, confidence ${f.confidence}]`);
     out.push(`         evidence: ${f.excerpt}`);
+    out.push(`         why: ${safe(f.description.split(". ")[0].slice(0, 180))}`);
     if (f.note) out.push(`         note: ${safe(f.note)}`);
   }
   for (const w of r.waived ?? []) out.push(`Waived   ${w.ruleId}  ${safe(w.path)}:${w.line}  by ${safe(w.owner)} until ${w.until}${w.reason ? `: ${safe(w.reason)}` : ""}`);
   out.push("");
   out.push(`Summary: ${SEV.map((s) => `${r.summary.bySeverity[s]} ${s}`).join(", ")}${r.summary.baselineSuppressed ? `; ${r.summary.baselineSuppressed} suppressed by baseline` : ""}`);
   out.push("Limits: pattern-based, offline, no taint analysis. Run `vigilsutra explain <RULE-ID>` for fixes.");
+  out.push("Suppress one finding: vigilsutra baseline --out .vigilsutra-baseline.json, or a waiver RULE|path|owner|YYYY-MM-DD|why in .vigilsutra.yml.");
   return out.join("\n") + "\n";
 }
 

@@ -11,7 +11,7 @@ import { agentPrivacyRules, processRules } from "./agents-privacy.js";
 import { supplyRules } from "./supply.js";
 import { dataCloudRules } from "./data-cloud.js";
 
-export const RULES_VERSION = "1.20.0";
+export const RULES_VERSION = "1.21.0";
 
 export const ALL_RULES: Rule[] = [...secretRules, ...infraRules, ...dataCloudRules, ...codeRules, ...agentPrivacyRules, ...processRules, ...supplyRules];
 

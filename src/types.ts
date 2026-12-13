@@ -74,6 +74,8 @@ export interface DependencyInfo {
   /** Some advisory for this version is on the known-exploited list of the intel bundle in use. */
   /** A malicious-package report or a campaign entry covers this version. */
   malicious?: boolean;
+  /** Every advisory that matched was retracted by its publisher. */
+  withdrawn?: boolean;
   exploited?: boolean;
   /** The highest exploit-probability score (0 to 1) among its advisories, from the intel bundle in use. */
   epss?: number;

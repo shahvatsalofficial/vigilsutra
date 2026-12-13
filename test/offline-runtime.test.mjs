@@ -48,7 +48,8 @@ test("every offline command runs to completion with the network and subprocesses
     [CLI, "doctor"],
     [CLI, "adapters", "list"],
     [CLI, "adapters", "install", "claude", "--project", work, "--dry-run"],
-    [CLI, "init", work]
+    [CLI, "init", work],
+    [CLI, "watch", work, "--max-runs", "1", "--no-report"]
   ];
   for (const c of cmds) {
     const r = run(c, log);

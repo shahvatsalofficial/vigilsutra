@@ -24,7 +24,7 @@ const MANIFESTS = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|requirements\.
 const NOT_YOURS = /^(usr\/(share|include|lib|lib64|src)\/|var\/lib\/(dpkg|apt|rpm)\/|lib\/(apk|modules|x86_64-linux-gnu|aarch64-linux-gnu)\/)|(^|\/)(node_modules|site-packages|dist-packages)\//;
 
 export interface OsPackage {
-  type: "deb" | "apk";
+  type: "deb" | "apk" | "rpm";
   name: string;
   version: string;
 }
@@ -44,6 +44,22 @@ export function parseApk(text: string): OsPackage[] {
     const name = /^P:(.+)$/m.exec(block)?.[1];
     const version = /^V:(.+)$/m.exec(block)?.[1];
     return name && version ? [{ type: "apk" as const, name, version }] : [];
+  });
+}
+
+/** A text RPM list: `Name`/`Version` blocks, or one `name version` line. Binary databases are left unread. */
+export function parseRpm(text: string): OsPackage[] {
+  if (!text || text.includes("\0")) return [];
+  const named = text.split(/\r?\n\r?\n/).flatMap((block) => {
+    const name = /^Name\s*:\s*(\S+)/m.exec(block)?.[1];
+    const version = /^Version\s*:\s*(\S+)/m.exec(block)?.[1];
+    const release = /^Release\s*:\s*(\S+)/m.exec(block)?.[1];
+    return name && version ? [{ type: "rpm" as const, name, version: release ? `${version}-${release}` : version }] : [];
+  });
+  if (named.length) return named;
+  return text.split(/\r?\n/).flatMap((line) => {
+    const m = /^([A-Za-z0-9._+-]+)\s+(\d\S+)$/.exec(line.trim());
+    return m ? [{ type: "rpm" as const, name: m[1], version: m[2] }] : [];
   });
 }
 
@@ -73,7 +89,7 @@ export interface ImageReport {
 }
 
 /** Reads a `docker save` (or OCI layout with manifest.json) tar. No daemon is used and nothing in it is run. */
-export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: boolean } = {}): ImageReport {
+export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: boolean; advisoriesFile?: string } = {}): ImageReport {
   const abs = resolve(file);
   const raw = readRegular(abs, MAX_IMAGE);
   if (!raw) throw new Error("the image file cannot be read, is not a regular file, or is larger than 1 GB");
@@ -146,8 +162,9 @@ export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: 
   const read = (path: string): string => final.get(path)?.data.toString("utf8") ?? "";
   const release = read("etc/os-release") || read("usr/lib/os-release");
   const distribution = cleanText(/^PRETTY_NAME="?([^"\n]*)/m.exec(release)?.[1] ?? "unknown", 80);
-  const os = [...parseDpkg(read("var/lib/dpkg/status")), ...parseApk(read("lib/apk/db/installed"))];
-  if (final.has("var/lib/rpm/rpmdb.sqlite") || final.has("var/lib/rpm/Packages")) notes.push("An RPM database is present and was not read.");
+  const rpm = [...parseRpm(read("var/lib/rpm/manifest")), ...parseRpm(read("var/lib/rpm/Packages"))];
+  const os = [...parseDpkg(read("var/lib/dpkg/status")), ...parseApk(read("lib/apk/db/installed")), ...new Map(rpm.map((p) => [p.name, p])).values()];
+  if ((final.has("var/lib/rpm/rpmdb.sqlite") || final.has("var/lib/rpm/Packages")) && !os.some((p) => p.type === "rpm")) notes.push("An RPM database is present. A text list at var/lib/rpm/manifest (one name and version per line) is read. The sqlite database is not opened.");
 
   const components: Component[] = [];
   const manifestFiles: [string, Kept][] = [];
@@ -192,7 +209,8 @@ export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: 
   const environment = textFile("image-config/environment.ini", Buffer.from(env.join("\n")), "Set in the image configuration; anyone with the image can read it.");
   if (environment && env.length) files.push(environment);
 
-  const result = audit({ root: resolve(abs, ".."), files, secretsOnly: true, components: unique, imported, evidenceOnly: true, history: false, ignoreProjectPolicy: true, noIntel: opts.noIntel, advisories: opts.advisories });
+  const osComponents: Component[] = os.map((p) => ({ ecosystem: p.type, name: p.name, version: p.version, path: "image-os" }));
+  const result = audit({ root: resolve(abs, ".."), files, secretsOnly: true, components: [...unique, ...osComponents], imported, evidenceOnly: true, history: false, ignoreProjectPolicy: true, noIntel: opts.noIntel, advisories: opts.advisories, advisoriesFile: opts.advisoriesFile });
   result.project = { name: basename(abs), detected: ["container-image"] };
   if (truncated) {
     result.scope.truncated = true;
@@ -200,19 +218,18 @@ export function scanImage(file: string, opts: { noIntel?: boolean; advisories?: 
   }
   result.limitations.unshift(
     `Container image: ${distribution}, ${manifest.Layers.length} layer(s), ${os.length} distribution package(s), ${unique.length} language package(s).`,
-    "Distribution packages are listed but not matched against advisories: the advisory data covers language ecosystems only.",
+    "Distribution packages are compared when the advisory data has rows for apk, deb or rpm.",
     "In layers, files of the distribution and of installed third-party packages are not checked for secrets. Only secret rules read file contents.",
     ...notes
   );
-  if (os.length) result.notAssessed.push("distribution package vulnerabilities");
   return { result, os: { distribution, packages: os }, components: unique, tags: Array.isArray(manifest.RepoTags) ? manifest.RepoTags.map((t) => cleanText(t, 200)) : [] };
 }
 
 /** CycloneDX with the language packages and the distribution packages. */
 export function imageSbom(report: ImageReport, toolVersion: string): string {
   const bom = JSON.parse(cycloneDx(report.components, toolVersion, { name: report.result.project.name })) as { components: unknown[] };
-  const namespace = /alpine/i.test(report.os.distribution) ? "alpine" : /ubuntu/i.test(report.os.distribution) ? "ubuntu" : "debian";
   for (const p of report.os.packages) {
+    const namespace = p.type === "apk" ? "alpine" : p.type === "rpm" ? "rpm" : /ubuntu/i.test(report.os.distribution) ? "ubuntu" : "debian";
     const purl = `pkg:${p.type}/${namespace}/${encodeURIComponent(p.name)}@${encodeURIComponent(p.version)}`;
     bom.components.push({ type: "library", "bom-ref": purl, name: p.name, version: p.version, purl });
   }

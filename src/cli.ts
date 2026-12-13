@@ -34,8 +34,9 @@ import { archiveCheck, publishCheck, publishFails, publishText } from "./publish
 import { SEVERITY_ORDER, type ScanResult, type Severity } from "./types.js";
 import type { Finding } from "./types.js";
 import { disclosureText, exposureFor, exposureText, remoteOf } from "./exposure.js";
-import { ingest, INGEST_TYPES, type IngestType } from "./ingest.js";
-import { briefText, componentsFromSbom, makeBrief, readState } from "./brief.js";
+import { ingest, INGEST_TYPES, mergeScan, type IngestType } from "./ingest.js";
+import { briefText, bulletinsFor, componentsFromSbom, makeBrief, readState } from "./brief.js";
+import { pwned } from "./pwned.js";
 import { readVex, vexSkeleton } from "./vex.js";
 import { guessType, importConfig, importReport, IMPORT_TYPES, policyText, type ImportType } from "./import.js";
 import { answer, loadKnowledge } from "./lookup.js";
@@ -106,7 +107,8 @@ Commands:
       --previous <file>   Report that holds the fingerprint (default vigilsutra-report/results.json)
       --disclose          Print a private note to send the credential's owner; it never includes the value
       --format <f>        text (default) or json
-  ingest <file> --type <t>  Judge an export you already have: tfplan, k8s, sarif or prowler
+  ingest <file> --type <t>  Judge an export you already have: tfplan, k8s, helm, sarif, prowler, scoutsuite or steampipe
+      --with-audit        Also audit the folder that holds the file, and drop ingest rows already found
       --format <f>        Any audit format; --out <file> writes it to a file
       --fail-on <sev>     Exit 1 if any finding is at/above this severity
   image <image.tar>       Check a "docker save" file offline: secrets per layer, root user, language packages
@@ -115,6 +117,12 @@ Commands:
       --fail-on <sev>     Exit 1 if any finding is at/above this severity; exit 3 if not all of it was read
       --no-intel          Use the advisory snapshot shipped with the package
   brief [path]            What is new or worse since the last run, from a local history file
+      --notify-url <url>  POST finding counts only. Off unless you set this
+  watch [path]            Same comparison as brief. One run unless you set a repeat
+      --every <minutes>   From 1 to 1440. Without --max-runs, one run and a note to use cron
+      --max-runs <n>      Stop after n runs (1 to 100)
+  pwned <range-file>      Hash stdin locally and look it up in a file you supply. The value is not printed
+  watch-org <org>         List public repository names. Needs GITHUB_TOKEN. Uses the network
       --state <file>      History file (default <path>/.vigilsutra/brief.json)
       --inventory-from <sbom.json>  Check the packages of a CycloneDX SBOM instead of scanning the project
       --fail-on <sev>     Exit 1 only if something new or worse is at/above this severity
@@ -162,6 +170,8 @@ Commands:
   intel verify <bundle>   Check a bundle without installing it
   intel export <file>     Copy the installed bundle for another machine
   intel trust <key.pem>   Trust one more Ed25519 public key for bundles
+  intel sync <dir-or-url> Build a snapshot from local OSV zips, or download one https URL. Uses the network only for an https URL
+      --out <file>        Where to write the snapshot. Pass ecosystem names after the directory to keep only those
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
       --sha256 <hex>      Expected SHA-256 of the file
@@ -185,11 +195,11 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "vex", "import", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories", "verify-install"];
+const COMMANDS = ["audit", "report", "sbom", "fix", "baseline", "verify", "diff", "triage", "intel", "stack", "eol", "exposure", "ingest", "image", "brief", "watch", "pwned", "watch-org", "vex", "import", "ask", "mcp", "lsp", "evidence", "rules", "explain", "doctor", "publish-check", "init", "adapters", "completion", "waivers", "advisories", "verify-install"];
 
-const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom", "policy-out", "rules-out", "sums"]);
+const VALUE_FLAGS = new Set(["format", "out", "fail-on", "baseline", "previous", "project", "policy", "report-dir", "since", "advisories", "rules", "target", "maturity", "theme", "archive", "sha256", "signature", "public-key", "owner", "days", "report-url", "max-intel-age", "min-epss", "ics", "warn-days", "type", "state", "inventory-from", "vex", "author", "ecosystem", "framework", "sign-key", "sbom", "policy-out", "rules-out", "sums", "every", "max-runs", "notify-url"]);
 
-const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "fail-on-overdue", "quiet", "verbose", "debug"]);
+const BOOL_FLAGS = new Set(["help", "report", "no-report", "no-policy", "no-history", "staged", "no-advisories", "no-color", "apply", "hook", "force", "dry-run", "annotate", "local", "authors", "prune", "include-suppressed", "ignore-dev", "prove-offline", "stable-only", "no-intel", "allow-older", "fail-on-kev", "fail-on-overdue-kev", "fail-on-eol", "installed", "disclose", "fail-on-overdue", "quiet", "verbose", "debug", "with-audit"]);
 
 function parse(argv: string[]): Args {
   const pos: string[] = [];
@@ -276,11 +286,14 @@ const EXAMPLES: Record<string, string[]> = {
   triage: ["vigilsutra triage . --owner ada"],
   stack: ["vigilsutra stack .", "vigilsutra stack . --format cyclonedx --out stack.cdx.json"],
   eol: ["vigilsutra eol . --warn-days 180 --fail-on-eol", "vigilsutra eol . --ics eol.ics"],
-  intel: ["vigilsutra intel status", "vigilsutra intel import intel-2026-12-01.tar.gz", "vigilsutra audit . --max-intel-age 72h"],
+  intel: ["vigilsutra intel status", "vigilsutra intel import intel-2026-12-01.tar.gz", "vigilsutra intel sync ./osv-zips --out advisories.json npm maven"],
   exposure: ["vigilsutra exposure VS-SECRET-008", "vigilsutra exposure 3f9a1c2b --disclose"],
-  ingest: ["terraform show -json plan.out > plan.json", "vigilsutra ingest plan.json --type tfplan --fail-on high", "vigilsutra ingest scan.sarif --type sarif"],
+  ingest: ["terraform show -json plan.out > plan.json", "vigilsutra ingest plan.json --type tfplan --fail-on high", "vigilsutra ingest scan.sarif --type sarif --with-audit"],
   image: ["docker save -o app.tar app:latest", "vigilsutra image app.tar --sbom app.cdx.json --fail-on high"],
   brief: ["vigilsutra brief . --fail-on high", "vigilsutra brief . --inventory-from deployed.cdx.json --state deployed-brief.json"],
+  watch: ["vigilsutra watch .", "vigilsutra watch . --every 15 --max-runs 2"],
+  pwned: ["vigilsutra pwned ranges.txt < secret.txt"],
+  "watch-org": ["vigilsutra watch-org my-org"],
   vex: ["vigilsutra vex vigilsutra-report/results.json --author ada --out project.openvex.json", "vigilsutra audit . --vex project.openvex.json"],
   import: ["vigilsutra import .gitleaks.toml --policy-out .vigilsutra.yml --rules-out vigilsutra-rules.json", "vigilsutra import .secrets.baseline"],
   ask: ['vigilsutra ask "is axios 1.14.1 safe"', "vigilsutra ask CVE-2021-44228"],
@@ -294,7 +307,7 @@ const EXAMPLES: Record<string, string[]> = {
   waivers: ["vigilsutra waivers ."],
   "publish-check": ["vigilsutra publish-check", "vigilsutra publish-check . --target docker"],
   advisories: ["vigilsutra advisories status", "vigilsutra advisories verify db.json.gz --sha256 <hex>"],
-  "verify-install": ["vigilsutra verify-install vigilsutra-0.19.0.tgz --sums SHA256SUMS"],
+  "verify-install": ["vigilsutra verify-install vigilsutra-0.20.0.tgz --sums SHA256SUMS"],
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
 };
@@ -388,7 +401,51 @@ function sev(v: string | true | undefined): Severity | undefined {
   return v as Severity;
 }
 
-function main(): void {
+async function loadExtra(name: string): Promise<{ sync?: (target: string, outFile: string, ecosystems: string[]) => Promise<string>; send?: (url: string, report: ScanResult) => Promise<void>; run?: (org: string) => Promise<string[]> }> {
+  return import(pathToFileURL(join(PACKAGE_ROOT, "extras", name)).href);
+}
+
+async function runBrief(root: string, flags: Map<string, string | true>): Promise<number> {
+  const sbom = flags.get("inventory-from");
+  const given = typeof sbom === "string" ? componentsFromSbom(resolve(sbom), basename(sbom)) : undefined;
+  const baseline = flags.get("baseline");
+  const options = { ...auditOpts(root, flags), baselineFile: typeof baseline === "string" ? resolve(baseline) : undefined };
+  const result = audit(given ? { ...options, files: [], components: given.components, evidenceOnly: true, history: false } : options);
+  if (given && result.notAssessed.includes("vulnerability advisories")) fail("no advisory data was loaded, so the SBOM was not checked", 3);
+  const stateFlag = flags.get("state");
+  const file = resolve(typeof stateFlag === "string" ? stateFlag : join(root, ".vigilsutra", given ? "brief-sbom.json" : "brief.json"));
+  const base = typeof stateFlag === "string" ? process.cwd() : root;
+  refuseLinks(base, file);
+  const brief = makeBrief(result, readState(file), result.generatedAt);
+  if (gitTracks(file, createGitCache()) === true) brief.notes.push("The history file is tracked by git: whoever can commit can change what counts as new. Keep it outside the repository for a gate.");
+  if (given?.skipped) brief.notes.push(`${given.skipped} SBOM component(s) without a usable package URL were not checked.`);
+  const bulletinFile = join(root, ".vigilsutra", "bulletins.json");
+  if (!given && existsSync(bulletinFile)) {
+    try {
+      const services = readStack(root).items.flatMap((i) => [i.name, i.product ?? ""]);
+      for (const line of bulletinsFor(services, readFileSync(bulletinFile, "utf8"))) brief.notes.push(line);
+    } catch {
+      brief.notes.push("Bulletins were not applied: the stack or the bulletin file could not be read.");
+    }
+  }
+  const created = !existsSync(dirname(file));
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  if (created && typeof stateFlag !== "string") writeFileSync(join(dirname(file), ".gitignore"), "# Local scan history.\n*\n");
+  writeFileSync(file, JSON.stringify(brief.state) + "\n", { mode: 0o600 });
+  const notify = flags.get("notify-url");
+  if (typeof notify === "string") {
+    if (!/^https:\/\//i.test(notify)) fail("--notify-url must be an https URL");
+    await (await loadExtra("notify.mjs")).send!(notify, result);
+  }
+  const { state: _state, ...shown } = brief;
+  process.stdout.write(flags.get("format") === "json" ? JSON.stringify({ ...shown, ...(result.intel ? { intel: result.intel } : {}) }, null, 2) + "\n" : briefText(brief, result.intel));
+  const failOn = sev(flags.get("fail-on"));
+  if (failOn && [...brief.added, ...brief.changed].some((t) => SEVERITY_ORDER.indexOf(t.severity) >= SEVERITY_ORDER.indexOf(failOn))) return 1;
+  if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass.`, 3);
+  return 0;
+}
+
+async function main(): Promise<void> {
   let argv = process.argv.slice(2);
   // Bare `vigilsutra` in a terminal scans the current folder. Scripts and pipes still get the help text.
   if (!argv.length && process.stdout.isTTY) argv = ["report"];
@@ -513,7 +570,11 @@ function main(): void {
       if (!pos[0] || typeof type !== "string" || !INGEST_TYPES.includes(type as IngestType)) fail(`usage: vigilsutra ingest <file> --type ${INGEST_TYPES.join("|")}`);
       const format = (flags.get("format") as string | undefined) ?? "text";
       if (!FORMATS.includes(format as Format)) fail(`unknown format "${format}"`);
-      const result = ingest(pos[0], type as IngestType);
+      let result = ingest(pos[0], type as IngestType);
+      if (flags.has("with-audit")) {
+        const root = checkRoot(dirname(resolve(pos[0])));
+        result = mergeScan(audit({ ...auditOpts(root, flags), history: false, ignoreProjectPolicy: true }), result);
+      }
       const out = flags.get("out");
       if (typeof out === "string") {
         writeOut(out, render(result, format as Format, false));
@@ -530,7 +591,8 @@ function main(): void {
       if (!pos[0]) fail("usage: vigilsutra image <image.tar> (make it with: docker save -o image.tar <name>)");
       const format = (flags.get("format") as string | undefined) ?? "text";
       if (!FORMATS.includes(format as Format)) fail(`unknown format "${format}"`);
-      const report = scanImage(pos[0], { noIntel: flags.has("no-intel"), advisories: !flags.has("no-advisories") });
+      const advFile = flags.get("advisories");
+      const report = scanImage(pos[0], { noIntel: flags.has("no-intel"), advisories: !flags.has("no-advisories"), advisoriesFile: typeof advFile === "string" ? resolve(advFile) : undefined });
       const sbomFile = flags.get("sbom");
       if (typeof sbomFile === "string") {
         writeOut(sbomFile, imageSbom(report, VERSION));
@@ -542,7 +604,7 @@ function main(): void {
         process.stderr.write(`Report written to ${out} (${report.result.summary.total} findings)\n`);
       } else {
         process.stdout.write(render(report.result, format as Format, color));
-        if (format === "text") process.stdout.write(`${plain(report.result.limitations[0])}\n${report.os.packages.length ? "Distribution packages are not matched against advisories.\n" : ""}`);
+        if (format === "text") process.stdout.write(`${plain(report.result.limitations[0])}\n`);
       }
       const dir = flags.get("report-dir");
       if (typeof dir === "string") writeReportFolder(resolve(dir), report.result, process.cwd());
@@ -553,30 +615,49 @@ function main(): void {
     }
     case "brief": {
       if (flags.has("since") || flags.has("staged")) fail("brief compares whole scans; --since and --staged would report everything else as gone");
+      const code = await runBrief(checkRoot(pos[0] ?? "."), flags);
+      if (code) process.exit(code);
+      return;
+    }
+    case "watch": {
+      const everyRaw = flags.get("every");
+      const maxRaw = flags.get("max-runs");
+      let runs = 1;
+      if (everyRaw !== undefined) {
+        if (typeof everyRaw !== "string" || !/^\d+$/.test(everyRaw) || Number(everyRaw) < 1 || Number(everyRaw) > 1440) fail("--every must be a whole number of minutes from 1 to 1440");
+        if (maxRaw === undefined) process.stderr.write("watch: one run. A sleeping process is a poor scheduler. Use --max-runs, or the CronJob and systemd timer in docs/response.md.\n");
+      }
+      if (maxRaw !== undefined) {
+        if (typeof maxRaw !== "string" || !/^\d+$/.test(maxRaw) || Number(maxRaw) < 1 || Number(maxRaw) > 100) fail("--max-runs must be a whole number from 1 to 100");
+        runs = Number(maxRaw);
+      }
       const root = checkRoot(pos[0] ?? ".");
-      const sbom = flags.get("inventory-from");
-      const given = typeof sbom === "string" ? componentsFromSbom(resolve(sbom), basename(sbom)) : undefined;
-      const baseline = flags.get("baseline");
-      const options = { ...auditOpts(root, flags), baselineFile: typeof baseline === "string" ? resolve(baseline) : undefined };
-      const result = audit(given ? { ...options, files: [], components: given.components, evidenceOnly: true, history: false } : options);
-      // A history of package results is meaningless when no packages were matched.
-      if (given && result.notAssessed.includes("vulnerability advisories")) fail("no advisory data was loaded, so the SBOM was not checked", 3);
-      const stateFlag = flags.get("state");
-      const file = resolve(typeof stateFlag === "string" ? stateFlag : join(root, ".vigilsutra", given ? "brief-sbom.json" : "brief.json"));
-      const base = typeof stateFlag === "string" ? process.cwd() : root;
-      refuseLinks(base, file);
-      const brief = makeBrief(result, readState(file), result.generatedAt);
-      if (gitTracks(file, createGitCache()) === true) brief.notes.push("The history file is tracked by git: whoever can commit can change what counts as new. Keep it outside the repository for a gate.");
-      if (given?.skipped) brief.notes.push(`${given.skipped} SBOM component(s) without a usable package URL were not checked.`);
-      const created = !existsSync(dirname(file));
-      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-      if (created && typeof stateFlag !== "string") writeFileSync(join(dirname(file), ".gitignore"), "# Local scan history.\n*\n");
-      writeFileSync(file, JSON.stringify(brief.state) + "\n", { mode: 0o600 });
-      const { state: _state, ...shown } = brief;
-      process.stdout.write(flags.get("format") === "json" ? JSON.stringify({ ...shown, ...(result.intel ? { intel: result.intel } : {}) }, null, 2) + "\n" : briefText(brief, result.intel));
-      const failOn = sev(flags.get("fail-on"));
-      if (failOn && [...brief.added, ...brief.changed].some((t) => SEVERITY_ORDER.indexOf(t.severity) >= SEVERITY_ORDER.indexOf(failOn))) process.exit(1);
-      if (failOn && result.scope.truncated) fail(`scan incomplete (${result.scope.truncatedReason}); --fail-on cannot pass.`, 3);
+      for (let i = 0; i < runs; i++) {
+        if (i > 0 && typeof everyRaw === "string") await new Promise((r) => setTimeout(r, Number(everyRaw) * 60 * 1000));
+        const code = await runBrief(root, flags);
+        if (code) process.exit(code);
+      }
+      return;
+    }
+    case "pwned": {
+      if (!pos[0]) fail("usage: vigilsutra pwned <range-file>  (the value is read from stdin and never printed)");
+      const range = readRegular(resolve(pos[0]), 64 * 1024 * 1024);
+      if (!range) fail("the range file could not be read, or is over 64 MB");
+      const chunks: Buffer[] = [];
+      for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const value = Buffer.concat(chunks).toString("utf8").replace(/\r?\n$/, "");
+      if (!value || value.length > 4096) fail(value ? "the value is longer than 4096 characters" : "no value on stdin");
+      process.stdout.write(pwned(value, range.toString("utf8")) + "\n");
+      return;
+    }
+    case "watch-org": {
+      if (!pos[0]) fail("usage: vigilsutra watch-org <org>");
+      try {
+        const names = await (await loadExtra("watch-org.mjs")).run!(pos[0]);
+        process.stdout.write(names.length ? names.join("\n") + "\n" : "No public repository was returned.\n");
+      } catch (e) {
+        fail((e as Error).message);
+      }
       return;
     }
     case "vex": {
@@ -904,7 +985,14 @@ function main(): void {
           process.stdout.write(`Copied intel bundle ${show(info)}`);
         } else if (sub === "trust") {
           process.stdout.write(`Trusted key ${trustKey(need("key.pem"))}. Only trust a key you got from the maintainer or your own team.\n`);
-        } else fail("usage: vigilsutra intel status | campaigns | import <bundle> | verify <bundle> | export <file> | trust <key.pem>");
+        } else if (sub === "sync") {
+          const out = flags.get("out");
+          if (typeof out !== "string") fail("usage: vigilsutra intel sync <directory-or-https-url> --out <file> [ecosystem...]");
+          const dest = resolve(out);
+          refuseLinks(process.cwd(), dest);
+          const info = await (await loadExtra("intel-sync.mjs")).sync!(need("directory or https URL"), dest, pos.slice(2));
+          process.stdout.write(`Wrote ${dest} (${info}). Use it with: vigilsutra audit --advisories "${dest}"\n`);
+        } else fail("usage: vigilsutra intel status | campaigns | import <bundle> | verify <bundle> | export <file> | trust <key.pem> | sync <directory> --out <file>");
       } catch (e) {
         fail((e as Error).message);
       }
@@ -1090,12 +1178,9 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   process.exit(process.exitCode ?? 0);
 });
 
-try {
-  main();
-} catch (e) {
+main().catch((e) => {
   const error = e as Error;
   if (process.argv.includes("--debug")) process.stderr.write(`${error.stack}\n`);
-  // A TypeError or similar is a defect in this tool, not in the request.
   const defect = error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError;
   fail(defect ? `internal error: ${error.message}. Run again with --debug and report it.` : error.message, defect ? 4 : 2);
-}
+});

@@ -1,4 +1,4 @@
-# Rules (version 1.20.0)
+# Rules (version 1.21.0)
 
 Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`. CWE ids are orientation only; no standards control mapping is asserted (mapping unverified).
 
@@ -17,6 +17,8 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-SECRET-025 | Shopify access token in source | high | high | potential | beta | SecretWatch | CWE-798 |
 | VS-SECRET-026 | Stripe webhook signing secret in source | high | high | potential | beta | SecretWatch | CWE-798 |
 | VS-SECRET-027 | Telegram bot token in source | high | high | potential | beta | SecretWatch | CWE-798 |
+| VS-SECRET-028 | Supabase secret key in source | high | high | potential | stable | SecretWatch | CWE-798 |
+| VS-SECRET-029 | Cloudflare API token in source | high | high | potential | stable | SecretWatch | CWE-798 |
 | VS-SECRET-013 | Password inside a URL | high | medium | potential | stable | SecretWatch | CWE-798 |
 | VS-SECRET-014 | Password in a netrc file | high | high | potential | stable | SecretWatch | CWE-798 |
 | VS-SECRET-001 | AWS access key ID in source | high | high | confirmed | stable | SecretWatch | CWE-798 |
@@ -82,6 +84,11 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-IAC-010 | Long-lived access key created by infrastructure code | medium | high | potential | beta | InfraGuard | CWE-798, CWE-522 |
 | VS-IAC-011 | Kubernetes API reachable from the internet | medium | medium | potential | beta | InfraGuard | CWE-284 |
 | VS-IAC-012 | Cloud resource allows every web origin | low | medium | potential | beta | InfraGuard | CWE-942 |
+| VS-IAC-014 | Cloud snapshot or machine image is public | high | medium | potential | stable | InfraGuard | CWE-284 |
+| VS-IAC-015 | Object versioning can be deleted without a second factor | medium | medium | potential | stable | InfraGuard | CWE-308 |
+| VS-IAC-016 | Workload uses the default service account | medium | medium | potential | stable | InfraGuard | CWE-250 |
+| VS-IAC-017 | Cloudflare firewall allows every address | medium | medium | potential | stable | InfraGuard | CWE-284 |
+| VS-IAC-018 | Warehouse grants access to every account | high | medium | potential | stable | InfraGuard | CWE-284 |
 | VS-CODE-013 | Request data reaches a shell or SQL call (Go, Java, Kotlin, PHP, Ruby, C#) | high | medium | potential | stable | CodeGuard | CWE-78, CWE-89 |
 | VS-CODE-001 | Dynamic code execution (eval / new Function / exec) | high | medium | potential | stable | CodeGuard | CWE-95 |
 | VS-CODE-002 | Shell command built from a dynamic string | high | medium | potential | stable | CodeGuard | CWE-78 |
@@ -114,6 +121,8 @@ Generated from the rule definitions by `node docs/gen-rules.mjs > docs/rules.md`
 | VS-SUPPLY-002 | Dependency version is a wildcard | medium | medium | potential | stable | SupplyWatch | CWE-829 |
 | VS-SUPPLY-003 | Install script downloads code | medium | medium | potential | stable | SupplyWatch | CWE-829 |
 | VS-SUPPLY-005 | Install script uses a worm-style loader or reads credential files | high | medium | potential | beta | SupplyWatch | CWE-506 |
+| VS-SUPPLY-007 | Installed package index looks replaced | high | low | potential | stable | SupplyWatch | CWE-506 |
+| VS-SUPPLY-008 | Dependency was published inside the minimum release age | medium | medium | potential | stable | SupplyWatch | CWE-829 |
 | VS-SUPPLY-006 | Installed package holds a file named by an attack campaign | high | low | potential | beta | SupplyWatch | CWE-506 |
 | VS-EOL-001 | Runtime, image or framework is past end of life | medium | medium | potential | beta | SupplyWatch | CWE-1104 |
 | VS-EOL-002 | Runtime, image or framework reaches end of life soon | low | medium | potential | beta | SupplyWatch | CWE-1104 |
@@ -250,6 +259,26 @@ A string with the format of a Telegram bot token is committed. The match proves 
 - **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
 - **False positives:** Revoked values and made-up examples that follow the real format.
 - **Maturity:** beta
+- **Reference:** https://cwe.mitre.org/data/definitions/798.html
+
+### VS-SECRET-028: Supabase secret key in source
+
+A string with the format of a Supabase secret key is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/798.html
+
+### VS-SECRET-029: Cloudflare API token in source
+
+A string with the format of a Cloudflare API token is committed. The match proves the format, not that it is still valid.
+
+- **Fix:** Treat the credential as compromised: revoke or rotate it at the issuer first, then remove it from the repository and load it from an environment variable or secret manager. Deleting it from the latest commit does not remove it from git history.
+- **Verify:** Re-run `vigilsutra audit` after removing the value; then confirm the credential was rotated at the issuer and review git history for earlier exposure.
+- **False positives:** Revoked values and made-up examples that follow the real format.
+- **Maturity:** stable
 - **Reference:** https://cwe.mitre.org/data/definitions/798.html
 
 ### VS-SECRET-013: Password inside a URL
@@ -917,6 +946,56 @@ A cross-origin rule of a bucket, API or function allows `*`.
 - **Maturity:** beta
 - **Reference:** https://cwe.mitre.org/data/definitions/942.html
 
+### VS-IAC-014: Cloud snapshot or machine image is public
+
+A snapshot, machine image or AMI is marked public, so anyone can copy the disk.
+
+- **Fix:** Keep the snapshot private. Share it only with the accounts that need it.
+- **Verify:** The snapshot or image is not listed as public.
+- **False positives:** A public image that is meant to be published, with no private data on the disk.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/284.html
+
+### VS-IAC-015: Object versioning can be deleted without a second factor
+
+Versioning is on, but MFA delete is off, so one stolen key can remove every version.
+
+- **Fix:** Set MFA delete to Enabled on the bucket that keeps the only copy.
+- **Verify:** Deleting a version asks for a second factor.
+- **False positives:** A bucket whose versions are not the only copy of the data.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/308.html
+
+### VS-IAC-016: Workload uses the default service account
+
+A workload uses the default compute service account, which is shared and often over-privileged.
+
+- **Fix:** Create a service account for this workload and grant it only the roles it needs.
+- **Verify:** The workload identity is a dedicated service account.
+- **False positives:** A name that happens to contain the same suffix and is not the default account.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/250.html
+
+### VS-IAC-017: Cloudflare firewall allows every address
+
+A Cloudflare rule allows traffic from every address.
+
+- **Fix:** List the addresses that need access, or use a block rule for the rest.
+- **Verify:** A request from an unlisted address is refused.
+- **False positives:** A public site that is meant to answer every address, with no admin path behind the rule.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/284.html
+
+### VS-IAC-018: Warehouse grants access to every account
+
+A BigQuery or Snowflake grant names every authenticated user, or every user.
+
+- **Fix:** Grant the dataset or warehouse to a named group.
+- **Verify:** An account outside the group cannot read the data.
+- **False positives:** A dataset that is published on purpose and holds no private rows.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/284.html
+
 ### VS-CODE-013: Request data reaches a shell or SQL call (Go, Java, Kotlin, PHP, Ruby, C#)
 
 A request value is placed into a command, evaluated code or SQL text on the same line, which allows command or SQL injection.
@@ -1236,6 +1315,26 @@ A package.json lifecycle script (preinstall, install, or postinstall) bootstraps
 - **False positives:** A build that installs its own pinned runtime, or a private tool that writes a registry setting on install.
 - **Maturity:** beta
 - **Reference:** https://cwe.mitre.org/data/definitions/506.html
+
+### VS-SUPPLY-007: Installed package index looks replaced
+
+With `--installed`, a package index.js is either at least 4 MB or one long line of symbols. Attackers have replaced a small index with a large obfuscated file.
+
+- **Fix:** Compare the file with the copy from the registry. Remove the package if they differ.
+- **Verify:** Re-run `vigilsutra audit --installed` after a clean install from the registry.
+- **False positives:** A package that ships a generated bundle as index.js on purpose.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/506.html
+
+### VS-SUPPLY-008: Dependency was published inside the minimum release age
+
+The policy sets supply.minReleaseAgeHours, and `.vigilsutra/publish-times.json` says this version was published more recently than that. The file is local. Nothing is downloaded.
+
+- **Fix:** Wait until the release is older than the policy, or pin a version you already reviewed.
+- **Verify:** The publish time in the local file is older than the policy allows. Re-run `vigilsutra audit`.
+- **False positives:** A clock skew, or a publish time copied from the wrong ecosystem.
+- **Maturity:** stable
+- **Reference:** https://cwe.mitre.org/data/definitions/829.html
 
 ### VS-SUPPLY-006: Installed package holds a file named by an attack campaign
 

@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.19.0 - 2026-12-10
+## 0.19.0 - 2026-12-14
 
 ### Read before upgrading
 
-- No finding, exit code or file format changes on purpose. There is one new command, `verify-install`, and the assistant server has one new read-only tool, `check_component`.
+- A git hook under `.git/hooks` that contains a command is now `VS-AGENT-005`. Sample hooks and the rest of `.git` stay unread. Exit codes are unchanged.
+- `exposure` JSON can include `assumeCompromised` when the git remote is on github.com, gitlab.com, or bitbucket.org. The secret value is still never printed.
+- `stack` can list a Gradle Java version and an `apache/kafka` image that 0.18.0 left out. Intel `latest.json` gains `ecosystemBytes`.
+- New command `verify-install`. The assistant server has one new read-only tool, `check_component`.
 - The long README text moved to `docs/reference.md`. Links to old README headings need updating.
 
 ### Changes
@@ -28,7 +31,7 @@
 - The docs site header and the landing hero use the light and dark horizontal logos.
 - `vatsalshah12` has write access. Invite 349632669 is accepted. That is not a second organization, an npm trusted publisher, or a second copy of the signing key. Continuity stays unmet.
 - Governance no longer treats `vatsalshah-ai` as the maintainer's own login. A shared name is not an identity. Continuity still has no documented second signing key.
-- Governance, the maintainer role, and the assurance case are written down. The OpenSSF Best Practices badge is linked from the README. The roadmap names 0.18.0 as the current release.
+- Governance, the maintainer role, and the assurance case are written down. The OpenSSF Best Practices badge is linked from the README. The roadmap names 0.19.0 as the current release. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured for this release.
 - The reusable workflow token can update the pull-request comment and the weekly issue. This repository calls that workflow on pull requests. Git history is left to the test workflow.
 - Short FAQ, glossary, role notes, a first-15-minute page, and troubleshooting are generated from `docs/gen-plain.mjs`. The same FAQ is in the README. Each answer is under 80 words. The docs site was not copied to shahvatsal.com.
 - Source files now carry a copyright line and `SPDX-License-Identifier: Apache-2.0`. A test fails if a new `.ts`, `.mjs`, or `.js` source file omits them.

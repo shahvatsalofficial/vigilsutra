@@ -36,7 +36,7 @@ const CPE: Record<string, string> = {
 /** Official image names (Docker Hub library) and the product each one holds. */
 const IMAGES: Record<string, string> = {
   node: "nodejs", python: "python", ruby: "ruby", php: "php", golang: "go", postgres: "postgresql", mysql: "mysql", mariadb: "mariadb", mongo: "mongodb",
-  redis: "redis", nginx: "nginx", rabbitmq: "rabbitmq", elasticsearch: "elasticsearch", debian: "debian", ubuntu: "ubuntu", alpine: "alpine-linux",
+  redis: "redis", nginx: "nginx", rabbitmq: "rabbitmq", elasticsearch: "elasticsearch", kafka: "apache-kafka", "apache/kafka": "apache-kafka", debian: "debian", ubuntu: "ubuntu", alpine: "alpine-linux",
   "eclipse-temurin": "eclipse-temurin", amazoncorretto: "amazon-corretto", sapmachine: "sapmachine", "azul/zulu-openjdk": "azul-zulu", "azul/zulu-openjdk-alpine": "azul-zulu"
 };
 
@@ -50,7 +50,7 @@ const FRAMEWORKS: Record<string, string> = {
 
 const ENGINES: Record<string, string> = { postgres: "postgresql", mysql: "mysql", mariadb: "mariadb", redis: "redis" };
 const TOOLS: Record<string, string> = { nodejs: "nodejs", node: "nodejs", python: "python", ruby: "ruby", php: "php", golang: "go", go: "go", postgres: "postgresql", redis: "redis" };
-const RUNTIME_FILES = new Set([".nvmrc", ".node-version", ".python-version", "runtime.txt", ".ruby-version", ".tool-versions", "Gemfile", "go.mod", "global.json", "package.json", "composer.json", "pom.xml", "Chart.yaml"]);
+const RUNTIME_FILES = new Set([".nvmrc", ".node-version", ".python-version", "runtime.txt", ".ruby-version", ".tool-versions", "Gemfile", "go.mod", "global.json", "package.json", "composer.json", "pom.xml", "build.gradle", "build.gradle.kts", "Chart.yaml"]);
 
 const wanted = {
   has: (name: string, rel: string): boolean => RUNTIME_FILES.has(name) || /^Dockerfile(\..+)?$|\.dockerfile$|\.(ya?ml|tf)$/i.test(name) || rel.startsWith(".github/workflows/")
@@ -144,6 +144,9 @@ function read(rel: string, text: string, add: Add, unknown: Unknown): void {
     if (typeof v === "string") runtime("php", v, lineOf('"php"'));
   } else if (name === "pom.xml") {
     each(/<(?:java\.version|maven\.compiler\.release)>\s*(\d[\d.]*)\s*</, (m, n) => add({ kind: "runtime", name: "java", version: m[1], line: n }));
+  } else if (name === "build.gradle" || name === "build.gradle.kts") {
+    each(/(?:sourceCompatibility|targetCompatibility|jvmTarget)\s*=\s*["']?(\d+(?:\.\d+)*)/, (m, n) => add({ kind: "runtime", name: "java", version: m[1], line: n }));
+    each(/JavaLanguageVersion\.of\(\s*(\d+)\s*\)/, (m, n) => add({ kind: "runtime", name: "java", version: m[1], line: n }));
   } else if (/^Dockerfile(\..+)?$|\.dockerfile$/i.test(name)) {
     const stages = new Set<string>();
     each(/^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?/i, (m, n) => {

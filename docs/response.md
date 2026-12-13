@@ -71,9 +71,44 @@ jobs:
       - run: vigilsutra brief . --fail-on high >> "$GITHUB_STEP_SUMMARY"
 ```
 
-Kubernetes `CronJob`: run the same command with a volume mounted for the history and `--state /state/brief.json`.
+Kubernetes CronJob. The history file lives on the volume. The image is one you build; this manifest does not pull a scanner image.
 
-systemd, in `vigilsutra-brief.service` plus a timer with `OnCalendar=daily`:
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vigilsutra-brief
+spec:
+  schedule: "17 6 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: brief
+              image: vigilsutra-brief:local
+              args: ["brief", "/work", "--state", "/state/brief.json", "--fail-on", "high"]
+              volumeMounts:
+                - { name: work, mountPath: /work, readOnly: true }
+                - { name: state, mountPath: /state }
+          volumes:
+            - { name: work, persistentVolumeClaim: { claimName: project } }
+            - { name: state, persistentVolumeClaim: { claimName: brief-state } }
+```
+
+systemd timer `vigilsutra-brief.timer` plus the service below:
+
+```ini
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+systemd, in `vigilsutra-brief.service`:
 
 ```ini
 [Service]

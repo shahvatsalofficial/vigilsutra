@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { packBundle } from "./intel-pack.mjs";
-import { isCurrent, parseCampaigns, parseEol, parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
+import { ecosystemBytes, isCurrent, parseCampaigns, parseEol, parseEpss, parseKev, splitByEcosystem } from "./intel-sources.mjs";
 
 const OSV = ["npm", "PyPI", "Go", "crates.io", "Packagist", "RubyGems", "Maven", "NuGet"];
 
@@ -106,7 +106,7 @@ try {
   writeFileSync(join(out, "intel-latest.tar.gz"), bundle);
   const sha256 = createHash("sha256").update(bundle).digest("hex");
   writeFileSync(join(out, "intel-latest.tar.gz.sha256"), `${sha256}  intel-latest.tar.gz\n`);
-  writeFileSync(join(out, "latest.json"), JSON.stringify({ generatedAt, sourcesTag: one("sources-tag") || undefined, dataSha256: dataHash, sha256, bytes: bundle.length, advisoryDate: db.generated, kevDate: kev.date, epssDate: epss.date, eolDate: eol.date, files: files.size }, null, 2) + "\n");
+  writeFileSync(join(out, "latest.json"), JSON.stringify({ generatedAt, sourcesTag: one("sources-tag") || undefined, dataSha256: dataHash, sha256, bytes: bundle.length, ecosystemBytes: ecosystemBytes(files), advisoryDate: db.generated, kevDate: kev.date, epssDate: epss.date, eolDate: eol.date, files: files.size }, null, 2) + "\n");
   console.log(`published ${files.size} files, ${(bundle.length / 1048576).toFixed(1)} MB, dated ${generatedAt}`);
 } finally {
   rmSync(work, { recursive: true, force: true });

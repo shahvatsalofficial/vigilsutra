@@ -28,6 +28,7 @@ const reveal = (s: string): string => s.replace(/[\u200b\u2060\u202a-\u202e\u206
 const decodeTags = (s: string): string => [...s.matchAll(/[\u{e0020}-\u{e007e}]/gu)].map((m) => String.fromCharCode(m[0].codePointAt(0)! - 0xe0000)).join("");
 
 const RISKY_HOOK = /\b(?:curl|wget|Invoke-WebRequest|iwr)\b|https?:\/\/|\bbun\b|\bbase64\b|\.(?:claude|vscode)[\\/][^\s"']*\.(?:[cm]?js|ts|py|sh|ps1)\b/i;
+const isGitHook = (path: string): boolean => /(^|\/)\.git\/hooks\/[^/]+$/.test(path) && !path.endsWith(".sample");
 
 /** Session-start hook commands worth reading. Other hook events run only while the agent is already working. */
 function sessionHooks(f: ScannedFile): Hit[] {
@@ -132,12 +133,12 @@ export const agentPrivacyRules: Rule[] = [
     confidence: "medium",
     status: "potential",
     cwe: ["CWE-829"],
-    description: "A VS Code task set to run on folder open, or a Claude Code session-start hook that downloads, decodes or runs a script from the project's own editor folders. Worms have planted both to start again each time a developer opens the project.",
+    description: "A VS Code task set to run on folder open, a Claude Code session-start hook, or a git hook script under .git/hooks. Worms have planted these so they start again when a developer opens the project or runs git.",
     remediation: "Read the command and the file it runs, and check who added it. Remove the entry if the team did not write it, then treat secrets on machines that opened the project as exposed.",
     falsePositives: "A task or hook the team wrote on purpose, such as starting a file watcher.",
     verification: "Entry removed or reviewed and accepted in a baseline.",
-    applies: (f) => /(^|\/)\.vscode\/tasks\.json$/.test(f.path) || /(^|\/)\.claude\/settings(\.local)?\.json$/.test(f.path),
-    check: (f) => (f.name === "tasks.json" ? lineRule(f, /"runOn"\s*:\s*"folderOpen"/, { skipComments: true }) : sessionHooks(f))
+    applies: (f) => /(^|\/)\.vscode\/tasks\.json$/.test(f.path) || /(^|\/)\.claude\/settings(\.local)?\.json$/.test(f.path) || isGitHook(f.path),
+    check: (f) => (isGitHook(f.path) ? lineRule(f, /\S/, { skipComments: true }).slice(0, 1) : f.name === "tasks.json" ? lineRule(f, /"runOn"\s*:\s*"folderOpen"/, { skipComments: true }) : sessionHooks(f))
   },
   {
     ...pv,

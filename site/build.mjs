@@ -281,7 +281,7 @@ function shell({ title, desc, body, current, url, extraHead = "", main = true })
 <link rel="canonical" href="${SITE}${url}">
 <meta name="author" content="Vatsal Shah"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0f6b52">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="${SITE}${url}">
-<meta property="og:image" content="${SITE}assets/brand/favicon-512.png"><meta property="og:image:alt" content="VigilSutra AI logo: a green shield with an eye"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="${SITE}assets/brand/favicon-512.png">
+<meta property="og:image" content="${SITE}assets/brand/social-card-og-1200x630.png"><meta property="og:image:alt" content="VigilSutra AI logo: a green shield with an eye"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${SITE}assets/brand/social-card-og-1200x630.png">
 <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml"><link rel="icon" href="assets/brand/favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
 <link rel="stylesheet" href="assets/style.css">${extraHead}
 <script>try{var t=localStorage.getItem("vs-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script></head>

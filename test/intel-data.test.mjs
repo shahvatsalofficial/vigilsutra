@@ -12,12 +12,22 @@ import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { packBundle } from "../scripts/intel-pack.mjs";
-import { isCurrent, parseEpss, parseKev, splitByEcosystem } from "../scripts/intel-sources.mjs";
+import { ecosystemBytes, isCurrent, parseEpss, parseKev, splitByEcosystem } from "../scripts/intel-sources.mjs";
 import { readBundle, keyId, advisoriesOf } from "../dist/intel.js";
 import { threatOf, threatFor } from "../dist/threat-data.js";
 import { threatGate } from "../dist/engine.js";
 
 const CLI = resolve("dist/cli.js");
+
+test("ecosystem shard sizes count only advisory files", () => {
+  const files = new Map([["advisories/npm.json.gz", Buffer.alloc(12)], ["kev.json", Buffer.alloc(99)], ["advisories/not a name.json.gz", Buffer.alloc(4)]]);
+  assert.deepEqual(ecosystemBytes(files), { npm: 12 });
+});
+
+test("ecosystem shard sizes count only advisory files", () => {
+  const files = new Map([["advisories/npm.json.gz", Buffer.alloc(12)], ["kev.json", Buffer.alloc(99)], ["advisories/not a name.json.gz", Buffer.alloc(4)]]);
+  assert.deepEqual(ecosystemBytes(files), { npm: 12 });
+});
 
 test("the known-exploited and score files are read strictly", () => {
   const kev = parseKev(JSON.stringify({ dateReleased: "2026-12-01T10:00:00Z", vulnerabilities: [{ cveID: "CVE-2021-44228" }, { cveID: "bad" }, { cveID: "CVE-2021-44228" }, {}] }));

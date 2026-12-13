@@ -20,5 +20,7 @@ export const TOKENS: { id: string; name: string; shape: RegExp; rotate: string; 
   { id: "VS-SECRET-024", name: "PyPI upload token", shape: /\b(pypi-AgE[A-Za-z0-9_-]{50,})/, rotate: "PyPI: remove the token, publish with a trusted publisher, and review recent releases." },
   { id: "VS-SECRET-025", name: "Shopify access token", shape: /\b(shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32})\b/, rotate: "Shopify: rotate the app credentials in the admin." },
   { id: "VS-SECRET-026", name: "Stripe webhook signing secret", shape: /\b(whsec_[A-Za-z0-9]{32,})\b/, rotate: "Stripe: roll the signing secret of the webhook endpoint." },
-  { id: "VS-SECRET-027", name: "Telegram bot token", shape: /\b(\d{8,10}:AA[A-Za-z0-9_-]{33})(?![A-Za-z0-9_-])/, rotate: "Telegram: revoke the token with BotFather." }
+  { id: "VS-SECRET-027", name: "Telegram bot token", shape: /\b(\d{8,10}:AA[A-Za-z0-9_-]{33})(?![A-Za-z0-9_-])/, rotate: "Telegram: revoke the token with BotFather." },
+  { id: "VS-SECRET-028", name: "Supabase secret key", shape: /\b(sb_secret_[A-Za-z0-9_-]{20,})\b/, rotate: "Supabase: revoke the secret key in the project API settings and create a new one." },
+  { id: "VS-SECRET-029", name: "Cloudflare API token", shape: /\b(?:CLOUDFLARE_API_TOKEN|CF_API_TOKEN)\b["']?\s*[:=]\s*["']?([A-Za-z0-9_-]{40})\b/, rotate: "Cloudflare: roll the API token and review the audit log." }
 ];

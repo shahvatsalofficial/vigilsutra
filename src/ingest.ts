@@ -9,7 +9,7 @@ import { readRegular } from "./read-regular.js";
 import { cleanText } from "./safe-text.js";
 import type { ScannedFile, ScanResult, Severity } from "./types.js";
 
-export const INGEST_TYPES = ["tfplan", "k8s", "sarif", "prowler"] as const;
+export const INGEST_TYPES = ["tfplan", "k8s", "sarif", "prowler", "helm", "scoutsuite", "steampipe"] as const;
 export type IngestType = (typeof INGEST_TYPES)[number];
 
 const MAX_INPUT = 64 * 1024 * 1024;
@@ -170,12 +170,62 @@ function sarifFindings(data: unknown): ImportedFinding[] {
       });
     }
   }
-  return out;
+  return uniqueImported(out);
+}
+
+function uniqueImported(items: ImportedFinding[]): ImportedFinding[] {
+  const seen = new Set<string>();
+  return items.filter((f) => {
+    const k = `${f.path}\0${f.excerpt}\0${f.title ?? ""}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+function scoutFindings(data: unknown): ImportedFinding[] {
+  if (!isObj(data) || !isObj(data.services)) throw new Error("not ScoutSuite JSON: no services object");
+  const out: ImportedFinding[] = [];
+  for (const [service, body] of Object.entries(data.services)) {
+    if (!isObj(body) || !isObj(body.findings)) continue;
+    for (const [id, finding] of Object.entries(body.findings)) {
+      if (!isObj(finding) || out.length >= MAX_OBJECTS) continue;
+      const flagged = list(finding.flagged_items).length + list(finding.items).length;
+      if (!flagged) continue;
+      const level = String(finding.level ?? "warning").toLowerCase();
+      out.push({
+        path: `${safeName(service)}/${safeName(id)}`,
+        line: 1,
+        severity: level === "danger" ? "high" : level === "warning" ? "medium" : "low",
+        title: `ScoutSuite: ${cleanText(finding.description, 160) || id}`,
+        excerpt: cleanText(id, 120),
+        note: cleanText(finding.rationale, 400)
+      });
+    }
+  }
+  return uniqueImported(out);
+}
+
+function steampipeFindings(data: unknown): ImportedFinding[] {
+  const rows = Array.isArray(data) ? data : isObj(data) && Array.isArray(data.rows) ? data.rows : undefined;
+  if (!rows || !rows.some((r) => isObj(r) && ("control_id" in r || "reason" in r) && "status" in r)) throw new Error("not Steampipe JSON: expected rows with control_id and status");
+  return uniqueImported(rows.filter(isObj).filter((r) => String(r.status).toLowerCase() === "alarm").slice(0, MAX_OBJECTS).map((r): ImportedFinding => {
+    const severity = String(r.severity ?? "high").toLowerCase();
+    const id = cleanText(r.control_id ?? r.reason, 120) || "control";
+    return {
+      path: cleanText(r.resource ?? r.dimensions, 300) || ".",
+      line: 1,
+      severity: severity === "critical" || severity === "high" || severity === "medium" || severity === "low" ? severity : "high",
+      title: `Steampipe: ${id}`,
+      excerpt: id,
+      note: cleanText(r.reason, 400)
+    };
+  }));
 }
 
 function prowlerFindings(data: unknown): ImportedFinding[] {
   if (!Array.isArray(data) || (data.length && !data.some((d) => isObj(d) && "status_code" in d))) throw new Error("not Prowler OCSF output: expected a JSON list of findings with status_code (prowler -M json-ocsf)");
-  return data.filter(isObj).filter((d) => d.status_code === "FAIL").slice(0, MAX_OBJECTS).map((d): ImportedFinding => {
+  return uniqueImported(data.filter(isObj).filter((d) => d.status_code === "FAIL").slice(0, MAX_OBJECTS).map((d): ImportedFinding => {
     const info = isObj(d.finding_info) ? d.finding_info : {};
     const resource = list(d.resources).find(isObj) as Obj | undefined;
     const meta = isObj(d.metadata) ? d.metadata : {};
@@ -189,14 +239,17 @@ function prowlerFindings(data: unknown): ImportedFinding[] {
       excerpt: check,
       note: cleanText(d.status_detail ?? info.desc, 400)
     };
-  });
+  }));
 }
 
 const ORIGIN: Record<IngestType, string> = {
   tfplan: "Resolved values of a Terraform plan, written out as one file per resource under plan/. Line numbers refer to that rendering, not to your source.",
   k8s: "Objects exported from a cluster, written out as one file per object under cluster/. Line numbers refer to that rendering. Secret values were not read.",
-  sarif: "Results imported from a SARIF file made by another tool. VigilSutra did not check them.",
-  prowler: "Failed checks imported from Prowler output. VigilSutra did not check them."
+  helm: "Helm output converted to a JSON list of Kubernetes objects. Same rendering as k8s. Secret values were not read.",
+  sarif: "Results imported from a SARIF file made by another tool. VigilSutra did not check them. Duplicate rows were dropped.",
+  prowler: "Failed checks imported from Prowler output. VigilSutra did not check them. Duplicate rows were dropped.",
+  scoutsuite: "Flagged ScoutSuite findings. VigilSutra did not re-check them. Duplicate rows were dropped.",
+  steampipe: "Steampipe rows whose status is alarm. VigilSutra did not re-check them. Duplicate rows were dropped."
 };
 
 /** Judges an export the user already has. Nothing is contacted and nothing in the file is run. */
@@ -207,8 +260,8 @@ export function ingest(file: string, type: IngestType): ScanResult {
   const text = raw[0] === 0xff && raw[1] === 0xfe ? raw.toString("utf16le") : raw.toString("utf8");
   const data = parsed(text.replace(/^\ufeff/, ""));
   if (data === undefined) throw new Error("the file is not JSON");
-  const files = type === "tfplan" ? planFiles(data) : type === "k8s" ? clusterFiles(data) : [];
-  const imported = type === "sarif" ? sarifFindings(data) : type === "prowler" ? prowlerFindings(data) : undefined;
+  const files = type === "tfplan" ? planFiles(data) : type === "k8s" || type === "helm" ? clusterFiles(data) : [];
+  const imported = type === "sarif" ? sarifFindings(data) : type === "prowler" ? prowlerFindings(data) : type === "scoutsuite" ? scoutFindings(data) : type === "steampipe" ? steampipeFindings(data) : undefined;
   const result = audit({ root: dirname(abs), files, imported, evidenceOnly: true, history: false, advisories: false, ignoreProjectPolicy: true });
   if (files.length >= MAX_OBJECTS || (imported?.length ?? 0) >= MAX_OBJECTS) {
     result.scope.truncated = true;
@@ -216,4 +269,23 @@ export function ingest(file: string, type: IngestType): ScanResult {
   }
   result.limitations.unshift(ORIGIN[type]);
   return result;
+}
+
+/** Audit findings stay. Ingest rows with the same rule, path, line and excerpt are not added again. */
+export function mergeScan(base: ScanResult, extra: ScanResult): ScanResult {
+  const keys = new Set(base.findings.map((f) => `${f.ruleId}\0${f.path}\0${f.startLine}\0${f.excerpt}`));
+  const added = extra.findings.filter((f) => !keys.has(`${f.ruleId}\0${f.path}\0${f.startLine}\0${f.excerpt}`));
+  const findings = base.findings.concat(added);
+  const bySeverity = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+  const byStatus: Record<string, number> = {};
+  for (const f of findings) {
+    bySeverity[f.severity]++;
+    byStatus[f.status] = (byStatus[f.status] ?? 0) + 1;
+  }
+  return {
+    ...base,
+    findings,
+    summary: { ...base.summary, total: findings.length, bySeverity, byStatus },
+    limitations: [...new Set([...extra.limitations, ...base.limitations])]
+  };
 }

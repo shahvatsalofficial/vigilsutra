@@ -69,6 +69,9 @@ test("the inventory lists runtimes, images, services, actions and what it could 
   assert.equal(find(stack.items, "logo"), undefined, "image: in unrelated YAML is not an image");
   assert.deepEqual(stack.notIdentified.map((u) => u.text).sort(), ["${BASE}", "redis"]);
   const bom = JSON.parse(spawnSync(process.execPath, [CLI, "stack", dir, "--format", "cyclonedx"], { encoding: "utf8" }).stdout);
+  const again = JSON.parse(spawnSync(process.execPath, [CLI, "stack", dir, "--format", "cyclonedx"], { encoding: "utf8" }).stdout);
+  assert.equal(bom.serialNumber, again.serialNumber);
+  assert.match(bom.serialNumber, /^urn:uuid:[0-9a-f-]{36}$/);
   const purls = bom.components.map((c) => c.purl);
   for (const purl of ["pkg:docker/mongo@4.4", "pkg:generic/nodejs@18.17.0", "pkg:github/actions/checkout@v4"]) assert.ok(purls.includes(purl), purl);
 });

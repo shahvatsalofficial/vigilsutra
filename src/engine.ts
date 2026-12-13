@@ -4,7 +4,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { ALL_RULES, CWE_NOTE, RULES_VERSION, findRule, maturityOf } from "./rules/index.js";
 import { ROTATION } from "./rules/secrets.js";
@@ -28,7 +28,7 @@ import { stamp } from "./clock.js";
 import { keepSuppressed, type Suppressed } from "./suppressed.js";
 import { SEVERITY_ORDER, type Finding, type Hit, type Rule, type ScanResult, type AppliedWaiver, type ScannedFile, type Severity } from "./types.js";
 
-export const VERSION = "0.19.0";
+export const VERSION = "0.20.0";
 
 /** Per rule, per file. Keeps one noisy file from producing an unbounded report. */
 export const MAX_PER_RULE_PER_FILE = 200;
@@ -449,7 +449,7 @@ export function audit(opts: AuditOptions): ScanResult {
     for (const m of shown) {
       const name = `${m.component.name}@${m.component.version}`;
       // The ids are part of the identity, so an advisory published later reopens an accepted package.
-      const finding = toFinding(advRule, { path: m.component.path }, { line: 1, excerpt: `${name} ${m.info.ids.join(" ")}`, severity: m.severity, note: packageNote(m) }, 0);
+      const finding = toFinding(advRule, { path: m.component.path }, { line: 1, excerpt: `${name} ${m.info.ids.join(" ")}`, severity: m.severity, note: packageNote(m), ...(m.info.withdrawn ? { confidence: "low" as const } : {}) }, 0);
       finding.dependency = m.info;
       // Earlier versions wrote one finding per advisory. A baseline that accepted all of them still covers the package.
       earlier.set(finding, m.info.ids.map((id) => fingerprint({ ...advRule, version: "1.0.0" }, m.component.path, { line: 1, excerpt: `${name} ${id}` }, 0, [])));
@@ -457,14 +457,68 @@ export function audit(opts: AuditOptions): ScanResult {
     }
   }
 
+  const young = findRule("VS-SUPPLY-008");
+  const timesFile = join(root, ".vigilsutra", "publish-times.json");
+  if (policy.minReleaseAgeHours && young && !disabled.has(young.id) && !opts.components) {
+    let table: Record<string, unknown> = {};
+    let usable = false;
+    try {
+      const raw = readFileSync(timesFile);
+      if (raw.length > 1024 * 1024) extraNotes.push("publish-times.json is over 1 MB, so minimum release age was not checked.");
+      else {
+        const parsed = JSON.parse(raw.toString("utf8")) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          table = parsed as Record<string, unknown>;
+          usable = true;
+        } else extraNotes.push("publish-times.json was not an object, so minimum release age was not checked.");
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") extraNotes.push("publish-times.json could not be read, so minimum release age was not checked.");
+    }
+    const now = Date.parse(stamp());
+    const skippedTimes = makeIgnoreMatcher(policy.ignore.slice(DEFAULT_POLICY.ignore.length));
+    let aged = 0;
+    if (!usable) table = {};
+    for (const c of usable ? readComponents(root, skippedTimes) : []) {
+      if (aged >= 100) break;
+      const published = table[`${c.ecosystem}|${c.name}|${c.version}`];
+      if (typeof published !== "string") continue;
+      const at = Date.parse(published);
+      if (!Number.isFinite(at)) continue;
+      const ageH = (now - at) / 3600000;
+      if (ageH < 0 || ageH >= policy.minReleaseAgeHours) continue;
+      aged++;
+      findings.push(toFinding(young, { path: c.path }, { line: 1, excerpt: `${c.name}@${c.version}`, note: `Policy supply.minReleaseAgeHours is ${policy.minReleaseAgeHours}. This release is ${ageH.toFixed(1)} hour(s) old, from the local publish-times file.`, confidence: "medium", severity: "medium" }, 0));
+    }
+  }
+
   if (opts.installed) {
     const found = installedPackages(root, deadline);
     const checks = rules.filter((r) => r.id === "VS-SUPPLY-003" || r.id === "VS-SUPPLY-005");
     const named = findRule("VS-SUPPLY-006");
+    const blob = findRule("VS-SUPPLY-007");
     for (const { manifest, names } of found.packages) {
       for (const rule of checks) for (const [i, hit] of rule.check(manifest).entries()) findings.push(toFinding(rule, manifest, hit, i));
-      if (!named || disabled.has(named.id)) continue;
       const folder = manifest.path.slice(0, -"/package.json".length);
+      if (blob && !disabled.has(blob.id) && names.has("index.js")) {
+        const rel = `${folder}/index.js`;
+        try {
+          const st = statSync(join(root, rel));
+          if (st.isFile() && st.size >= 4_000_000) {
+            findings.push(toFinding(blob, { path: rel }, { line: 1, excerpt: `index.js is ${st.size} bytes`, note: "A package index this large often replaces a small file. Open it before install scripts run.", confidence: "low" }, 0));
+          } else if (st.isFile() && st.size >= 1500 && st.size <= 200_000) {
+            const text = readFileSync(join(root, rel), "utf8");
+            const lines = text.split("\n");
+            const at = lines.findIndex((l) => l.length > 1500);
+            const line = at >= 0 ? lines[at] : "";
+            const symbols = line.replace(/[A-Za-z0-9_\s]/g, "").length;
+            if (line && symbols >= line.length * 0.25) findings.push(toFinding(blob, { path: rel }, { line: at + 1, excerpt: "long obfuscated line", note: "The package index is one long line of symbols. Compare it with the copy published to the registry.", confidence: "low" }, 0));
+          }
+        } catch {
+          /* unreadable */
+        }
+      }
+      if (!named || disabled.has(named.id)) continue;
       for (const c of campaigns) for (const file of c.files ?? []) {
         if (names.has(file)) findings.push(toFinding(named, { path: `${folder}/${file}` }, { line: 1, excerpt: `${file} (campaign ${c.id})`, note: `Listed by campaign "${c.name}": ${c.reference ?? "no reference"}` }, 0));
       }

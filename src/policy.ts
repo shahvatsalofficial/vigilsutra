@@ -34,6 +34,8 @@ export interface Policy {
   eolFail?: boolean;
   /** Days a finding of each severity may stay open; used by `evidence`. */
   sla?: Partial<Record<Severity, number>>;
+  /** Hours a newly published release must age before it is quiet. Needs `.vigilsutra/publish-times.json`. */
+  minReleaseAgeHours?: number;
   /** Honour `vigilsutra-ignore` comments. Off by default: a pull request could add one. */
   allowInlineIgnores?: boolean;
   /** Where the policy came from; reported so a hostile project policy cannot silently narrow a scan. */
@@ -105,7 +107,7 @@ export function parsePolicy(text: string): Partial<Policy> {
       out[kv[1]] = stripQuotes(kv[2].trim());
     }
   }
-  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme", "eol.warnDays", "eol.fail", "sla.critical", "sla.high", "sla.medium", "sla.low"]);
+  const known = new Set(["ignore", "maxFileSize", "maxFiles", "timeLimitMs", "failOn", "disableRules", "waivers", "version", "allowInlineIgnores", "report.theme", "eol.warnDays", "eol.fail", "sla.critical", "sla.high", "sla.medium", "sla.low", "supply.minReleaseAgeHours"]);
   for (const k of Object.keys(out)) if (!known.has(k)) throw new Error(`.vigilsutra.yml: unknown key "${k}"`);
   const p: Partial<Policy> = {};
   if (Array.isArray(out.ignore)) p.ignore = out.ignore;
@@ -121,6 +123,11 @@ export function parsePolicy(text: string): Partial<Policy> {
   if (typeof out.allowInlineIgnores === "string") {
     if (!["true", "false"].includes(out.allowInlineIgnores)) throw new Error(`.vigilsutra.yml: allowInlineIgnores must be true or false`);
     p.allowInlineIgnores = out.allowInlineIgnores === "true";
+  }
+  const age = out["supply.minReleaseAgeHours"];
+  if (age !== undefined) {
+    if (typeof age !== "string" || !/^\d{1,4}$/.test(age) || Number(age) === 0) throw new Error(".vigilsutra.yml: supply.minReleaseAgeHours must be a whole number of hours from 1 to 9999");
+    p.minReleaseAgeHours = Number(age);
   }
   const warn = out["eol.warnDays"];
   if (warn !== undefined) {

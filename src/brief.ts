@@ -134,6 +134,28 @@ export function makeBrief(result: ScanResult, before: BriefState | undefined, no
   return { first: !before, ...(before ? { since: before.updatedAt } : {}), added: added.sort(order), changed: changed.sort(order), fixed, open: count, ...(days.length ? { meanDaysToFix: Math.round((days.reduce((a, b) => a + b, 0) / days.length) * 10) / 10 } : {}), notes, state };
 }
 
+/** Bulletins whose service is in the inventory. Others are left out. The file is local. */
+export function bulletinsFor(services: string[], raw: string): string[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw) as unknown;
+  } catch {
+    return [];
+  }
+  const items = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items) ? (data as { items: unknown[] }).items : [];
+  const have = new Set(services.map((s) => s.toLowerCase()).filter(Boolean));
+  const lines: string[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const service = String((item as { service?: unknown }).service ?? "").toLowerCase();
+    if (!have.has(service)) continue;
+    const id = cleanText(String((item as { id?: unknown }).id ?? ""), 40);
+    const title = cleanText(String((item as { title?: unknown }).title ?? ""), 160);
+    if (id && title) lines.push(`Bulletin ${id} applies because ${service} is in the inventory: ${title}`);
+  }
+  return lines.slice(0, 20);
+}
+
 export function briefText(b: Brief, intel?: ScanResult["intel"]): string {
   const line = (t: Tracked & { why?: string }): string => `  ${t.severity.toUpperCase().padEnd(9)}${t.ruleId} ${cleanText(t.title, 120)}  ${cleanText(t.path, 160)}${t.why ? `  (${t.why})` : t.malicious ? "  (malicious)" : t.exploited ? "  (known exploited)" : ""}`;
   const out = [intel ? `Advisory data: ${intel.source}, ${intel.generatedAt.slice(0, 10)}` : "Advisory data: none used"];

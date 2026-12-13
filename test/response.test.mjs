@@ -19,7 +19,7 @@ import { answer, checkComponent, checkPackage } from "../dist/lookup.js";
 import { handler } from "../dist/mcp.js";
 import { audit } from "../dist/engine.js";
 import { buildEvidence, frameworks } from "../dist/evidence.js";
-import { imageSbom, parseDpkg, scanImage } from "../dist/image.js";
+import { imageSbom, parseDpkg, parseRpm, scanImage } from "../dist/image.js";
 
 const CLI = resolve("dist/cli.js");
 const temp = () => mkdtempSync(join(tmpdir(), "vs-response-"));
@@ -332,7 +332,8 @@ test("an image shows secrets in deleted layers, its packages and its user", () =
   assert.ok(report.result.findings.some((f) => f.ruleId === "VS-DOCKER-001"));
   assert.ok(report.result.findings.some((f) => f.dependency?.name === "lodash"));
   assert.doesNotMatch(JSON.stringify(report.result), new RegExp(key));
-  assert.ok(report.result.notAssessed.includes("distribution package vulnerabilities"));
+  assert.ok(report.result.limitations.some((l) => /apk, deb or rpm/.test(l)));
+  assert.ok(!report.result.notAssessed.includes("distribution package vulnerabilities"));
   const sbom = JSON.parse(imageSbom(report, "0"));
   assert.ok(sbom.components.some((c) => c.purl === "pkg:apk/alpine/musl@1.2.5-r0"));
   assert.equal(run(["image", file, "--fail-on", "high"]).status, 1);
@@ -348,6 +349,33 @@ test("debian packages are read, a named user passes, and other files are refused
   const plainTar = join(temp(), "x.tar");
   writeFileSync(plainTar, tar([["a", "b"]]));
   assert.throws(() => scanImage(plainTar), /not a `docker save`/);
+});
+
+test("ubuntu and rpm images are read, and an advisory row can match a distribution package", () => {
+  assert.deepEqual(parseRpm("Name: bash\nVersion: 5.2\nRelease: 1\n"), [{ type: "rpm", name: "bash", version: "5.2-1" }]);
+  assert.deepEqual(parseRpm("curl 8.5.0-1\n"), [{ type: "rpm", name: "curl", version: "8.5.0-1" }]);
+  assert.deepEqual(parseRpm("Name\0"), []);
+  const ubuntu = scanImage(image([tar([
+    ["etc/os-release", 'PRETTY_NAME="Ubuntu 24.04"\n'],
+    ["var/lib/dpkg/status", "Package: bash\nStatus: install ok installed\nVersion: 5.2-1\n"]
+  ])], { User: "app" }), { advisories: false });
+  assert.match(ubuntu.os.distribution, /Ubuntu/);
+  assert.equal(ubuntu.os.packages[0].type, "deb");
+  assert.match(imageSbom(ubuntu, "0"), /pkg:deb\/ubuntu\/bash@5.2-1/);
+  const rpmImage = scanImage(image([tar([
+    ["etc/os-release", 'PRETTY_NAME="Fedora Linux 40"\n'],
+    ["var/lib/rpm/manifest", "curl 8.5.0-1\n"]
+  ])], { User: "app" }), { advisories: false });
+  assert.deepEqual(rpmImage.os.packages, [{ type: "rpm", name: "curl", version: "8.5.0-1" }]);
+  const sqlite = scanImage(image([tar([["var/lib/rpm/rpmdb.sqlite", "not-a-database"]])], { User: "app" }), { advisories: false });
+  assert.ok(sqlite.result.limitations.some((l) => /sqlite database is not opened/.test(l)));
+  const db = join(temp(), "db.json");
+  writeFileSync(db, JSON.stringify({ generated: "2026-12-14", packages: { "apk\u0000musl": [{ id: "ALPINE-1", introduced: "0", fixed: "9", severity: "high" }] } }));
+  const matched = scanImage(image([tar([
+    ["etc/os-release", 'PRETTY_NAME="Alpine Linux v3.20"\n'],
+    ["lib/apk/db/installed", "P:musl\nV:1.2.5-r0\n"]
+  ])], { User: "app" }), { advisoriesFile: db, noIntel: true });
+  assert.ok(matched.result.findings.some((f) => f.dependency?.name === "musl" && f.dependency.ids.includes("ALPINE-1")));
 });
 
 test("the language server marks the edited line, explains it and clears on close", () => {

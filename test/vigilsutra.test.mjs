@@ -940,7 +940,7 @@ test("worded versions of Maven, RubyGems, NuGet and Composer compare correctly",
   assert.equal(hit("gem", "r", "5.0.0"), 0);
 });
 
-test("the snapshot builder leaves out withdrawn advisories", () => {
+test("the snapshot builder keeps a withdrawn advisory and marks it", () => {
   // A zip with stored entries, which is enough for the builder's reader.
   const zip = (files) => {
     const local = [], central = [];
@@ -962,7 +962,10 @@ test("the snapshot builder leaves out withdrawn advisories", () => {
   writeFileSync(join(root, "a.zip"), zip({ "KEPT.json": doc("KEPT"), "GONE.json": doc("GONE", { withdrawn: "2026-01-01T00:00:00Z" }) }));
   const r = spawnSync(process.execPath, [join(root, "scripts/build.mjs"), join(root, "a.zip")], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, "advisories/db.json"), "utf8")).packages), ["nuget\0kept"]);
+  const packages = JSON.parse(readFileSync(join(root, "advisories/db.json"), "utf8")).packages;
+  assert.equal(packages["nuget\0kept"][0].id, "KEPT");
+  assert.equal(packages["nuget\0kept"][0].withdrawn, undefined);
+  assert.equal(packages["nuget\0gone"][0].withdrawn, true);
 });
 
 test("each database engine family has a vulnerable and a clean case", () => {
@@ -985,7 +988,13 @@ test("each database engine family has a vulnerable and a clean case", () => {
     ["supabase", "VS-DB-006", "m.sql", "ALTER TABLE t DISABLE ROW LEVEL SECURITY;", "ALTER TABLE t ENABLE ROW LEVEL SECURITY;"],
     ["kafka", "VS-DB-004", "client.properties", "security.protocol=PLAINTEXT", "security.protocol=SASL_SSL"],
     ["rabbitmq", "VS-DB-005", "r.env", "RABBITMQ_DEFAULT_PASS=guest", "RABBITMQ_DEFAULT_PASS=${RABBIT_SECRET}"],
-    ["etcd", "VS-DB-003", "run.sh", "etcd --listen-client-urls http://0.0.0.0:2379", "etcd --listen-client-urls https://10.0.0.1:2379"]
+    ["etcd", "VS-DB-003", "run.sh", "etcd --listen-client-urls http://0.0.0.0:2379", "etcd --listen-client-urls https://10.0.0.1:2379"],
+    ["mariadb", "VS-DB-005", "m.env", "MARIADB_ROOT_PASSWORD=mariadb", "MARIADB_ROOT_PASSWORD=${DB_SECRET}"],
+    ["valkey", "VS-DB-003", "valkey.conf", "bind-address = 0.0.0.0", "bind-address = 127.0.0.1"],
+    ["opensearch", "VS-DB-003", "opensearch.yml", "network.host: 0.0.0.0", "network.host: _site_"],
+    ["sqlite", "VS-DB-007", "sqlite.sql", "PRAGMA key = '';", "PRAGMA key = '${SQLITE_KEY}';"],
+    ["snowflake", "VS-DB-005", "s.env", "SNOWFLAKE_PASSWORD=snowflake", "SNOWFLAKE_PASSWORD=${SNOWFLAKE_SECRET}"],
+    ["bigquery", "VS-IAC-018", "b.tf", "resource \"google_bigquery_dataset_iam_member\" \"p\" {\n  member = \"allAuthenticatedUsers\"\n}", "resource \"google_bigquery_dataset_iam_member\" \"p\" {\n  member = \"user:a@example.com\"\n}"]
   ];
   const ids = (name, text) => audit({ root: project({ [name]: text + "\n" }), noAdvisories: true }).findings.map((f) => f.ruleId);
   for (const [engine, rule, name, bad, good] of families) {

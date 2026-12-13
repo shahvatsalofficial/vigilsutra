@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stamp } from "./clock.js";
 
 export interface Component {
-  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven" | "nuget" | "generic" | "docker" | "github";
+  ecosystem: "npm" | "pypi" | "golang" | "cargo" | "composer" | "gem" | "maven" | "nuget" | "generic" | "docker" | "github" | "apk" | "deb" | "rpm";
   name: string;
   version: string;
   path: string;
@@ -261,9 +261,8 @@ export function readComponents(root: string, skip: (rel: string) => boolean = ()
   return out;
 }
 
-/** Random by default; derived from the content when SOURCE_DATE_EPOCH asks for reproducible output. */
+/** Derived from the content, so the same packages always get the same CycloneDX serial. */
 function serial(components: Component[], version: string): string {
-  if (!process.env.SOURCE_DATE_EPOCH) return randomUUID();
   const h = createHash("sha256").update(JSON.stringify([version, components])).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }

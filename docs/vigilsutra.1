@@ -62,7 +62,8 @@ Commands:
       \-\-previous <file>   Report that holds the fingerprint (default vigilsutra\-report/results.json)
       \-\-disclose          Print a private note to send the credential's owner; it never includes the value
       \-\-format <f>        text (default) or json
-  ingest <file> \-\-type <t>  Judge an export you already have: tfplan, k8s, sarif or prowler
+  ingest <file> \-\-type <t>  Judge an export you already have: tfplan, k8s, helm, sarif, prowler, scoutsuite or steampipe
+      \-\-with\-audit        Also audit the folder that holds the file, and drop ingest rows already found
       \-\-format <f>        Any audit format; \-\-out <file> writes it to a file
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above this severity
   image <image.tar>       Check a "docker save" file offline: secrets per layer, root user, language packages
@@ -71,6 +72,12 @@ Commands:
       \-\-fail\-on <sev>     Exit 1 if any finding is at/above this severity; exit 3 if not all of it was read
       \-\-no\-intel          Use the advisory snapshot shipped with the package
   brief [path]            What is new or worse since the last run, from a local history file
+      \-\-notify\-url <url>  POST finding counts only. Off unless you set this
+  watch [path]            Same comparison as brief. One run unless you set a repeat
+      \-\-every <minutes>   From 1 to 1440. Without \-\-max\-runs, one run and a note to use cron
+      \-\-max\-runs <n>      Stop after n runs (1 to 100)
+  pwned <range\-file>      Hash stdin locally and look it up in a file you supply. The value is not printed
+  watch\-org <org>         List public repository names. Needs GITHUB_TOKEN. Uses the network
       \-\-state <file>      History file (default <path>/.vigilsutra/brief.json)
       \-\-inventory\-from <sbom.json>  Check the packages of a CycloneDX SBOM instead of scanning the project
       \-\-fail\-on <sev>     Exit 1 only if something new or worse is at/above this severity
@@ -118,6 +125,8 @@ Commands:
   intel verify <bundle>   Check a bundle without installing it
   intel export <file>     Copy the installed bundle for another machine
   intel trust <key.pem>   Trust one more Ed25519 public key for bundles
+  intel sync <directory>  Build a snapshot from OSV zip files you already downloaded. Nothing is downloaded
+      \-\-out <file>        Where to write the snapshot. Pass ecosystem names after the directory to keep only those
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
       \-\-sha256 <hex>      Expected SHA\-256 of the file

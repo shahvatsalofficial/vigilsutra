@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.20.0 - 2026-12-14
+
+### Read before upgrading
+
+- CycloneDX serial numbers are a hash of the package list. The same packages always get the same serial.
+- A withdrawn advisory is kept and shown at info severity and low confidence. It is not treated as active malware.
+- `supply.minReleaseAgeHours` in `.vigilsutra.yml` flags a release whose time in the local file `.vigilsutra/publish-times.json` is younger than that. Nothing is downloaded.
+- Nine new rules (version 1.21.0): `VS-IAC-014` to `VS-IAC-018`, `VS-SECRET-028`, `VS-SECRET-029`, `VS-SUPPLY-007`, `VS-SUPPLY-008`. `--fail-on medium` can newly fail.
+- `watch-org` and `--notify-url` use the network. `audit` and `intel sync` do not. `intel sync` reads zip files you already have. `--notify-url` sends finding counts only.
+- An image's distribution packages are compared when the advisory data has rows for apk, deb, or rpm.
+
+### Changes
+
+- `sbom` and `stack --format cyclonedx` use a content hash for `serialNumber` on every run.
+- The advisory builder keeps a withdrawn OSV document and sets `withdrawn`. `audit` shows it at info / low confidence.
+- `audit --installed` flags a package `index.js` that is at least 4 MB, or one long line of symbols (`VS-SUPPLY-007`).
+- Minimum release age reads a local publish-times file (`VS-SUPPLY-008`).
+- New cloud rules: public snapshot, MFA delete off, default compute service account, a Cloudflare rule that allows every address, and a BigQuery or Snowflake grant to every account.
+- `VS-SECRET-028` matches a Supabase `sb_secret_` key. `VS-SECRET-029` matches a Cloudflare API token assignment.
+- Database fixtures now cover MariaDB, Valkey, OpenSearch, SQLite, Snowflake, and BigQuery.
+- `image` reads an Ubuntu dpkg status and a text RPM list at `var/lib/rpm/manifest`. An RPM sqlite database is still not opened. Distribution packages are passed to advisory matching.
+- `ingest` accepts `helm`, `scoutsuite`, and `steampipe`. Duplicate imported rows are dropped. `--with-audit` keeps audit findings and drops an ingest row with the same rule, path, line, and excerpt.
+- `brief` prints a bulletin only when its service is in the stack inventory. The bulletin file is `.vigilsutra/bulletins.json`.
+- `watch` repeats `brief`. `--every` is minutes. Without `--max-runs`, it runs once and points at the CronJob and systemd timer.
+- `pwned` hashes stdin with SHA-256 and looks for that hash in a local range file. The value is not printed. It does not download a breach list.
+- `intel sync <directory> --out <file>` builds a snapshot from OSV zip files already on disk. Extra words keep those ecosystems only. The download stays in the GitHub intel workflow.
+- `watch-org <org>` lists public repository names when `GITHUB_TOKEN` or `GH_TOKEN` is set. With no token, nothing is contacted.
+- Text reports add a one-line why and one suppress line.
+- The NodeGoat check in the tests is a lockfile of the same shape, using lodash 4.17.15, which the shipped snapshot already matches. It is not a clone of the NodeGoat repository and it is not a recall number.
+- Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured. Git tags are not signed. The npm publish path still uses the Sigstore build attestation.
+
 ## 0.19.0 - 2026-12-14
 
 ### Read before upgrading

@@ -19,10 +19,10 @@ VigilSutra reads configuration, compose files, manifests, templates and migratio
 | DynamoDB | no | no | no | Recovery off (VS-IAC-008) |
 | Cosmos DB | public network (Terraform) | no | no | |
 | Firestore, Realtime Database, Supabase | no | no | no | Open access rules (006) |
-| Snowflake, BigQuery | open ranges (VS-IAC-001) | no | no | Public principals (VS-IAC-005) |
+| Snowflake, BigQuery | open ranges (VS-IAC-001) | no | Snowflake default password (005) | Public principals (VS-IAC-018) |
 | Kafka | published port | yes | no | Plaintext client (004) |
 | RabbitMQ | yes | no | yes | |
 | etcd | yes | yes | no | |
-| SQLite | not applicable | not applicable | not applicable | No network server |
+| SQLite | not applicable | not applicable | not applicable | Empty `PRAGMA key` (007). No network server |
 
 Credentials inside connection URLs are reported by `VS-SECRET-013` for any engine. Public cloud databases and unencrypted storage are `VS-IAC-004` and `VS-IAC-007`.

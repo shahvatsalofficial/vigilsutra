@@ -58,12 +58,15 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
   return components.flatMap((component) => {
     const matches = matchAdvisories([component], db);
     if (!matches.length) return [];
-    const ids = [...new Set(matches.map((m) => m.advisory.id))].sort();
-    const worst = Math.max(...matches.map((m) => SEVERITY_ORDER.indexOf(m.advisory.severity)));
+    const withdrawnOnly = matches.every((m) => m.advisory.withdrawn);
+    const live = withdrawnOnly ? matches : matches.filter((m) => !m.advisory.withdrawn);
+    const ids = [...new Set(live.map((m) => m.advisory.id))].sort();
+    const worst = Math.max(...live.map((m) => SEVERITY_ORDER.indexOf(m.advisory.severity)));
     const devOnly = component.scope === "excluded";
-    const malicious = ids.some((id) => MALICIOUS.test(id));
+    const malicious = !withdrawnOnly && ids.some((id) => MALICIOUS.test(id));
     // Development tools do not ship, so their findings rank one level lower. Malware runs wherever it is installed.
-    const severity: Severity = malicious ? "critical" : SEVERITY_ORDER[devOnly ? Math.max(Math.min(worst, 1), worst - 1) : worst];
+    // A publisher retraction is kept and shown, but it is not an active malicious package.
+    const severity: Severity = withdrawnOnly ? "info" : malicious ? "critical" : SEVERITY_ORDER[devOnly ? Math.max(Math.min(worst, 1), worst - 1) : worst];
     const fixedIn = fixFor(component, matches, db);
     const risk = threat ? threatFor(matches.map((m) => m.advisory), threat) : undefined;
     const chain = chains.get(`${component.ecosystem}\0${component.name}@${component.version}`);
@@ -78,6 +81,7 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
           advisories: matches.map((m) => ({ id: m.advisory.id, severity: MALICIOUS.test(m.advisory.id) ? ("critical" as const) : m.advisory.severity, ...(m.advisory.fixed ? { fixed: m.advisory.fixed } : {}), ...(m.advisory.aliases?.length ? { aliases: m.advisory.aliases } : {}) })),
           ids,
           ...(malicious ? { malicious: true } : {}),
+          ...(withdrawnOnly ? { withdrawn: true } : {}),
           ...(risk?.exploited ? { exploited: true } : {}),
           ...(risk?.epss !== undefined ? { epss: risk.epss } : {}),
           ...(risk?.percentile !== undefined ? { epssPercentile: risk.percentile } : {}),
@@ -95,9 +99,11 @@ export function packageMatches(components: Component[], db: AdvisoryDb, threat?:
 
 export function packageNote({ info }: PackageMatch): string {
   const count = `${info.ids.length} recorded advisor${info.ids.length === 1 ? "y" : "ies"}.`;
-  const fix = info.malicious
-    ? "Reported as malicious: remove it, and treat secrets on any machine that installed it as exposed."
-    : info.fixedIn ? `All are fixed in ${info.fixedIn}.` : "No single recorded version fixes all of them.";
+  const fix = info.withdrawn
+    ? "Withdrawn by the publisher. Confidence is low, and it is not treated as an active malicious package."
+    : info.malicious
+      ? "Reported as malicious: remove it, and treat secrets on any machine that installed it as exposed."
+      : info.fixedIn ? `All are fixed in ${info.fixedIn}.` : "No single recorded version fixes all of them.";
   const listed = info.exploited ? `On the known-exploited list${info.kevDue ? `, remediation due ${info.kevDue}` : ""}${info.ransomware ? ", used by ransomware" : ""}.` : "";
   const rank = info.epssPercentile !== undefined ? ` (percentile ${Math.floor(info.epssPercentile * 100)})` : "";
   const use = [listed, info.epss !== undefined ? `Exploit probability ${(info.epss * 100).toFixed(1)}%${rank}.` : "", info.devOnly ? "Development dependency only." : "", info.direct ? "Direct dependency." : "", info.introducedBy ? `Introduced by ${info.introducedBy.join(" > ")}.` : ""];

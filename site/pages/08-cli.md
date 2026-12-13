@@ -119,7 +119,7 @@ pipeline
 | Git objects under `.git` (without running `git`) unless `--no-history` | A pre-commit hook from `init --hook` |
 | Its own bundled advisory snapshot | Edited files only from `fix --apply` |
 
-`audit` and the other read-only commands make no network requests and run no subprocesses. `intel sync` contacts the network only when the argument is an https URL. `watch-org` contacts GitHub only when `GITHUB_TOKEN` or `GH_TOKEN` is set. `brief --notify-url` and `watch --notify-url` POST finding counts only.
+`audit` and `intel sync` make no network requests. `intel sync` reads zip files you already downloaded. `watch-org` contacts GitHub only when `GITHUB_TOKEN` or `GH_TOKEN` is set. `brief --notify-url` and `watch --notify-url` POST finding counts only.
 
 ## Schedule, notify, and local pwned check
 

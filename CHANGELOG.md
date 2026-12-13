@@ -8,7 +8,7 @@
 - A withdrawn advisory is kept and shown at info severity and low confidence. It is not treated as active malware.
 - `supply.minReleaseAgeHours` in `.vigilsutra.yml` flags a release whose time in the local file `.vigilsutra/publish-times.json` is younger than that. Nothing is downloaded.
 - Nine new rules (version 1.21.0): `VS-IAC-014` to `VS-IAC-018`, `VS-SECRET-028`, `VS-SECRET-029`, `VS-SUPPLY-007`, `VS-SUPPLY-008`. `--fail-on medium` can newly fail.
-- `intel sync` with an https URL, `watch-org`, and `--notify-url` use the network. `audit` does not. `--notify-url` sends finding counts only.
+- `watch-org` and `--notify-url` use the network. `audit` and `intel sync` do not. `intel sync` reads zip files you already have. `--notify-url` sends finding counts only.
 - An image's distribution packages are compared when the advisory data has rows for apk, deb, or rpm.
 
 ### Changes
@@ -25,7 +25,7 @@
 - `brief` prints a bulletin only when its service is in the stack inventory. The bulletin file is `.vigilsutra/bulletins.json`.
 - `watch` repeats `brief`. `--every` is minutes. Without `--max-runs`, it runs once and points at the CronJob and systemd timer.
 - `pwned` hashes stdin and looks for that hash in a local range file. The value is not printed.
-- `intel sync <dir-or-url> --out <file>` builds a snapshot from local OSV zips, or downloads one https URL. Extra words keep those ecosystems only.
+- `intel sync <directory> --out <file>` builds a snapshot from OSV zip files already on disk. Extra words keep those ecosystems only. The download stays in the GitHub intel workflow.
 - `watch-org <org>` lists public repository names when `GITHUB_TOKEN` or `GH_TOKEN` is set. With no token, nothing is contacted.
 - Text reports add a one-line why and one suppress line.
 - The NodeGoat check in the tests is a lockfile of the same shape, using lodash 4.17.15, which the shipped snapshot already matches. It is not a clone of the NodeGoat repository and it is not a recall number.

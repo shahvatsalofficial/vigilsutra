@@ -459,20 +459,27 @@ export function audit(opts: AuditOptions): ScanResult {
 
   const young = findRule("VS-SUPPLY-008");
   const timesFile = join(root, ".vigilsutra", "publish-times.json");
-  if (policy.minReleaseAgeHours && young && !disabled.has(young.id) && !opts.components && existsSync(timesFile)) {
+  if (policy.minReleaseAgeHours && young && !disabled.has(young.id) && !opts.components) {
     let table: Record<string, unknown> = {};
+    let usable = false;
     try {
-      if (statSync(timesFile).size > 1024 * 1024) throw new Error("too large");
-      const parsed = JSON.parse(readFileSync(timesFile, "utf8")) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) table = parsed as Record<string, unknown>;
-      else extraNotes.push("publish-times.json was not an object, so minimum release age was not checked.");
-    } catch {
-      extraNotes.push("publish-times.json could not be read, so minimum release age was not checked.");
+      const raw = readFileSync(timesFile);
+      if (raw.length > 1024 * 1024) extraNotes.push("publish-times.json is over 1 MB, so minimum release age was not checked.");
+      else {
+        const parsed = JSON.parse(raw.toString("utf8")) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          table = parsed as Record<string, unknown>;
+          usable = true;
+        } else extraNotes.push("publish-times.json was not an object, so minimum release age was not checked.");
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") extraNotes.push("publish-times.json could not be read, so minimum release age was not checked.");
     }
     const now = Date.parse(stamp());
     const skippedTimes = makeIgnoreMatcher(policy.ignore.slice(DEFAULT_POLICY.ignore.length));
     let aged = 0;
-    for (const c of readComponents(root, skippedTimes)) {
+    if (!usable) table = {};
+    for (const c of usable ? readComponents(root, skippedTimes) : []) {
       if (aged >= 100) break;
       const published = table[`${c.ecosystem}|${c.name}|${c.version}`];
       if (typeof published !== "string") continue;

@@ -1,6 +1,6 @@
 # After the scan: exposed secrets, exports, daily briefs, questions, VEX and evidence
 
-An audit reads the files you point at and does not contact anything. Three commands are the exception, and only when you ask: `intel sync` with an https URL, `watch-org` with a token, and `watch --notify-url` or `brief --notify-url`. The notify request sends finding counts, not file contents or secret values. Nothing in an input file is run.
+An audit reads the files you point at and does not contact anything. `intel sync` also stays on disk: it reads zip files you already downloaded. Two commands use the network, and only when you ask: `watch-org` with a token, and `watch --notify-url` or `brief --notify-url`. The notify request sends finding counts, not file contents or secret values. Nothing in an input file is run.
 
 ## An exposed credential
 

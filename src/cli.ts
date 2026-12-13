@@ -170,7 +170,7 @@ Commands:
   intel verify <bundle>   Check a bundle without installing it
   intel export <file>     Copy the installed bundle for another machine
   intel trust <key.pem>   Trust one more Ed25519 public key for bundles
-  intel sync <dir-or-url> Build a snapshot from local OSV zips, or download one https URL. Uses the network only for an https URL
+  intel sync <directory>  Build a snapshot from OSV zip files you already downloaded. Nothing is downloaded
       --out <file>        Where to write the snapshot. Pass ecosystem names after the directory to keep only those
   advisories status [file]      Date, age and ecosystems of an advisory snapshot
   advisories verify <file>      Check a snapshot you obtained yourself; nothing is downloaded
@@ -987,10 +987,10 @@ async function main(): Promise<void> {
           process.stdout.write(`Trusted key ${trustKey(need("key.pem"))}. Only trust a key you got from the maintainer or your own team.\n`);
         } else if (sub === "sync") {
           const out = flags.get("out");
-          if (typeof out !== "string") fail("usage: vigilsutra intel sync <directory-or-https-url> --out <file> [ecosystem...]");
+          if (typeof out !== "string") fail("usage: vigilsutra intel sync <directory> --out <file> [ecosystem...]");
           const dest = resolve(out);
           refuseLinks(process.cwd(), dest);
-          const info = await (await loadExtra("intel-sync.mjs")).sync!(need("directory or https URL"), dest, pos.slice(2));
+          const info = await (await loadExtra("intel-sync.mjs")).sync!(need("directory"), dest, pos.slice(2));
           process.stdout.write(`Wrote ${dest} (${info}). Use it with: vigilsutra audit --advisories "${dest}"\n`);
         } else fail("usage: vigilsutra intel status | campaigns | import <bundle> | verify <bundle> | export <file> | trust <key.pem> | sync <directory> --out <file>");
       } catch (e) {

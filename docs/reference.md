@@ -129,7 +129,7 @@ Exit codes: `0` ok · `1` findings at or above `--fail-on` (or new findings in `
 | AI agents: prompt-injection phrases, disabled approvals, unpinned MCP servers | `VS-AGENT-001..003` | **Implemented** |
 | Privacy signals (PII in logs, trackers), missing `SECURITY.md` | `VS-PRIV-001..002`, `VS-PROC-001` | **Implemented** |
 | Manifest checks and an offline advisory snapshot (npm, PyPI, Go, Cargo, Composer, RubyGems, Maven, NuGet; built 2026-11-29) | `VS-SUPPLY-001..004` | **Implemented**. The snapshot is not a live feed. `--no-advisories` skips the match |
-| Container image tarballs; Language Server for editors | | **Implemented** (`image`, `lsp`). Distribution packages are not matched against advisories; no VS Code extension |
+| Container image tarballs; Language Server for editors | | **Implemented** (`image`, `lsp`, `editors/vscode`). Distribution packages are not matched against advisories. A fresh VS Code window was not opened |
 | SARIF 2.1.0, JSON, Markdown, HTML, baselines, verify, dated waivers | | **Implemented** |
 | Terraform plan and Kubernetes JSON exports; SARIF and Prowler results | `VS-EXT-001` for other tools' results | **Implemented** (`ingest`). Other tools' results are not re-checked |
 | Exposed-secret guidance, daily brief, local questions, MCP server, VEX, evidence bundles | | **Implemented** ([details](response.md)). No notifications are sent |
@@ -230,7 +230,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.22.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.23.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](ci-cd.md).
@@ -242,7 +242,7 @@ Everything here can be re-run; the full evidence index is [docs/assurance](assur
 | Check | Result |
 |---|---|
 | Automated tests (`npm test`) | 349 tests: **347 passed, 0 failed, 2 skipped** (both need symlinks, which this Windows machine cannot create; Linux CI runs them). 0.17.0 source, Windows 11, Node 24.15, 2026-12-06 |
-| Test coverage | **96.01 % lines, 80.98 % branches, 95.98 % functions** of the compiled `dist/` on 2026-12-08 at `4586d93` (version 0.18.0). Not remeasured for 0.20.0, 0.21.0, or 0.22.0. Node reports lines, not a separate statement column ([details](assurance/coverage.md)) |
+| Test coverage | **96.01 % lines, 80.98 % branches, 95.98 % functions** of the compiled `dist/` on 2026-12-08 at `4586d93` (version 0.18.0). Not remeasured for 0.20.0, 0.21.0, 0.22.0, or 0.23.0. Node reports lines, not a separate statement column ([details](assurance/coverage.md)) |
 | CI | GitHub Actions on Ubuntu and Windows, Node 20, 22, 24 and 26. macOS is not in the required matrix and is run only by hand: hosted `macos-latest` jobs were queued and cancelled with zero steps, so they failed the check before any test ran. The suite is plain Node with no native addon. Linux also runs an audit inside a network namespace with no network |
 | Offline claim | Runtime test blocks network, DNS and subprocess APIs and fails if any attempt is made ([how](assurance/offline-verification.md)) |
 | Fuzzing / ReDoS | Every shipped rule, 16 adversarial shapes, 12 file kinds, under 1,500 ms per 1,000-line file. The 94 ms figure is from 2026-11-01 and was not re-measured as a leaderboard ([details](assurance/fuzzing.md)) |

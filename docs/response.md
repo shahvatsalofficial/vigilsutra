@@ -200,4 +200,4 @@ Neovim:
 vim.lsp.start({ name = "vigilsutra", cmd = { "vigilsutra", "lsp" }, root_dir = vim.fn.getcwd() })
 ```
 
-Any editor with a generic LSP client can start the same command. There is no VS Code extension yet and no quick fixes.
+Any editor with a generic LSP client can start the same command. `editors/vscode` starts that server, shows diagnostics, and offers Explain. A VS Code window was not opened for this release.

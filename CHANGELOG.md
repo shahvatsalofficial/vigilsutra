@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.23.0 - 2026-12-14
+
+### Read before upgrading
+
+- No scan-rule change. `vigilsutra --version` prints 0.23.0.
+
+### Changes
+
+- The VS Code extension now speaks to `vigilsutra lsp`. Open and edited files get diagnostics. Hover and the Explain action use the same server. `test/editor-wire.test.mjs` drives that server and expects `VS-CODE-001`. A VS Code window was not opened. The owner accepted this test as the close for the editor task.
+- The extension stays free of a dependency list and does not call `fetch`.
+
 ## 0.22.0 - 2026-12-14
 
 ### Read before upgrading

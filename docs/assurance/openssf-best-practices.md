@@ -10,7 +10,7 @@ Project [17570](https://www.bestpractices.dev/en/projects/17570). Fetched 2026-1
 
 This page is evidence for the form. It is not the badge. The form is filled by the project owner. Nothing below was submitted from this repository.
 
-Scorecard was 6.8 on 2026-12-08. It was not remeasured for 0.20.0, 0.21.0, 0.22.0, 0.23.0, or 0.24.0.
+Scorecard floor is 7.2 from the public result on 2026-12-14 (commit `c0f8326`). A drop fails. A score of 8 or higher is not required. See [scorecard.md](../scorecard.md).
 
 ## What blocks an award
 
@@ -22,7 +22,7 @@ These stay unmet. Do not tick them.
 |---|---|---|
 | `access_continuity` | Silver MUST | [GOVERNANCE.md](../../GOVERNANCE.md) says continuity is unmet. No second npm publisher is recorded. A write login with a similar name is not a second organization. |
 | `regression_tests_added50` | Silver MUST | The ratio of bug fixes in the last six months that added a regression test was not counted. |
-| `test_statement_coverage80` | Silver MUST | The last line-coverage run is 96.01% lines and 80.98% branches on 2026-12-08, commit `4586d93`, version 0.18.0. Node reports lines, not a separate statement column. It was not remeasured for 0.20.0, 0.21.0, 0.22.0, 0.23.0, or 0.24.0. |
+| `test_statement_coverage80` | Silver MUST | The last line-coverage run is 96.01% lines and 80.98% branches on 2026-12-08, commit `4586d93`, version 0.18.0. Node reports lines, not a separate statement column. It was not remeasured for 0.20.0, 0.21.0, 0.22.0, 0.23.0, 0.24.0, or 0.25.0. |
 | `bus_factor` | Silver SHOULD, Gold MUST | Same reason as continuity. A SHOULD does not by itself block Silver. It does block Gold. |
 | `version_tags_signed` | Silver SUGGESTED | Git tags are not signed. The release signature is the Sigstore build attestation in [releasing.md](../releasing.md). |
 | Every Gold MUST | Gold | Not claimed. Includes a second independent reviewer, required two-person review, 2FA evidence, an independent security review, 90% statement coverage, and a third-party reproducible build. |
@@ -55,10 +55,10 @@ Suggested answer Met, except the three in the table above.
 | `documentation_architecture` | [README](../../README.md) section "How it works" |
 | `documentation_security` | [security-model.md](../security-model.md), [threat-model.md](../threat-model.md), [assurance-case.md](assurance-case.md) |
 | `documentation_quick_start` | [README](../../README.md) section "Run it in 60 seconds" |
-| `documentation_current` | README status, CHANGELOG, and this page match 0.24.0. The coverage figure is still the 2026-12-08 run. |
+| `documentation_current` | README status, CHANGELOG, and this page match 0.25.0. The coverage figure is still the 2026-12-08 run. |
 | `documentation_achievements` | [CHANGELOG.md](../../CHANGELOG.md). No badge is claimed that the form has not awarded. |
 | `sites_password_security` | The docs site and the npm page do not accept a password. If the form allows N/A, use N/A. |
-| `maintenance_or_update` | [SECURITY.md](../../SECURITY.md) response targets and releases through 0.24.0. The repository is not a year old. Do not claim a year of history. |
+| `maintenance_or_update` | [SECURITY.md](../../SECURITY.md) response targets and releases through 0.25.0. The repository is not a year old. Do not claim a year of history. |
 | `vulnerability_report_credit` | [SECURITY.md](../../SECURITY.md). A reporter who wants credit is named. One who does not is left unnamed. |
 | `vulnerability_response_process` | Acknowledge in 7 days, confirm or reject in 14. No fixed fix time. [SECURITY.md](../../SECURITY.md) |
 | `coding_standards` | [CONTRIBUTING.md](../../CONTRIBUTING.md) |

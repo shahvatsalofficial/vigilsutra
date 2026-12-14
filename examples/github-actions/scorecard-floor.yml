@@ -1,0 +1,38 @@
+# Copy of .github/workflows/scorecard.yml.
+# Weekly and on every push to main. Uploads SARIF. Fails when the score drops
+# below docs/scorecard-floor.json. An equal score passes. A higher score passes.
+# A score of 8 or higher is not required. This job grades this repository.
+# It does not scan your private code and it does not send that code anywhere.
+name: scorecard
+on:
+  push:
+    branches: [main]
+  branch_protection_rule:
+  schedule:
+    - cron: "30 1 * * 6"
+permissions: read-all
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.json
+          results_format: json
+          publish_results: false
+      - name: Fail if the score dropped below the committed floor
+        run: node scripts/scorecard-floor.mjs results.json
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif

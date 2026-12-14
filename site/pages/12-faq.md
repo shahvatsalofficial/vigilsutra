@@ -1,4 +1,4 @@
-<!--meta nav="FAQ" group="Trust" desc="Twenty-five short answers. Each answer is under 80 words. The same text is in the README."-->
+<!--meta nav="FAQ" group="Trust" desc="Short answers. Each answer is under 80 words. The same text is in the README."-->
 # FAQ
 
 <p class="lead">Short answers. The same words are in the README. The questions work with JavaScript turned off.</p>
@@ -116,6 +116,11 @@
 <details class="q">
 <summary>Is this a compliance certificate?</summary>
 <p>No. It does not claim a standard, a law, or an audit badge. CWE numbers are labels to help you read. They are not a control mapping. The tool is not legal advice.</p>
+</details>
+
+<details class="q">
+<summary>What does the Scorecard badge mean?</summary>
+<p>The badge at the top of the README grades this repository. It does not grade your code. On 14 December 2026 the grade was 7.2. A weekly job fails if the grade or a named check goes down. A higher grade is fine. Eight is not required. Your own scan does not call that job.</p>
 </details>
 
 <details class="q">

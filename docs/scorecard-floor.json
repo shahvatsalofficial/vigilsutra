@@ -1,0 +1,27 @@
+{
+  "minScore": 7.2,
+  "commit": "c0f83260d605c7daf5356c6438435f0f7371565a",
+  "date": "2026-12-14T19:33:57Z",
+  "source": "https://api.securityscorecards.dev/projects/github.com/shahvatsalofficial/vigilsutra",
+  "policy": "Fail when the overall score or any named check drops below this floor. A later public result may match the floor or go higher. Raise these numbers when a later public result is higher. Never lower them to make CI green. A score of 8 or higher is not required.",
+  "checks": {
+    "Binary-Artifacts": 10,
+    "Branch-Protection": -1,
+    "CI-Tests": 10,
+    "CII-Best-Practices": 2,
+    "Code-Review": 0,
+    "Contributors": 0,
+    "Dangerous-Workflow": 10,
+    "Dependency-Update-Tool": 10,
+    "Fuzzing": 0,
+    "License": 10,
+    "Maintained": 0,
+    "Packaging": 10,
+    "Pinned-Dependencies": 8,
+    "SAST": 10,
+    "Security-Policy": 10,
+    "Signed-Releases": 8,
+    "Token-Permissions": 9,
+    "Vulnerabilities": 10
+  }
+}

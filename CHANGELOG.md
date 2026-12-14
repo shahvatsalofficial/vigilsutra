@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.0 - 2026-12-15
+
+### Read before upgrading
+
+- No scan-rule change. `vigilsutra --version` prints 0.25.0.
+
+### Changes
+
+- OpenSSF Scorecard floor is locked at 7.2, the public result on 2026-12-14 for commit `c0f8326`. The weekly workflow uploads SARIF and fails if the overall score or any named check drops. An equal or higher score passes. A score of 8 or higher is not required. Gold is not claimed. See `docs/scorecard.md` and `examples/github-actions/scorecard-floor.yml`.
+- shahvatsal.com was not updated.
+
 ## 0.24.0 - 2026-12-15
 
 ### Read before upgrading

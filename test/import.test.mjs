@@ -242,7 +242,7 @@ test("when the token cannot write, the text goes to the job summary and the job 
 });
 
 /** The workflow files this project offers to others. */
-const OFFERED = [".github/workflows/reusable-vigilsutra.yml", "examples/github-actions/vigilsutra-weekly.yml", "examples/github-actions/vigilsutra-action-comment.yml", "action.yml"];
+const OFFERED = [".github/workflows/reusable-vigilsutra.yml", "examples/github-actions/vigilsutra-weekly.yml", "examples/github-actions/vigilsutra-action-comment.yml", "examples/github-actions/scorecard-floor.yml", "action.yml"];
 
 test("offered workflows pin every third-party action to a commit and declare permissions", () => {
   for (const file of OFFERED) {

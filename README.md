@@ -25,9 +25,9 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.24.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured.
+> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.25.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor is 7.2 from the public result on 2026-12-14. A drop fails. A score of 8 is not required.
 
-**Contents:** [What it is](#what-it-is-and-who-it-is-for) · [Run it](#run-it-in-60-seconds) · [What it checks](#what-it-checks) · [How it works](#how-it-works) · [Trust](#why-you-can-trust-it) · [CI](#use-it-in-ci) · [Reports](#reports) · [Limits](#limitations-please-read) · [FAQ](#faq) · [Contributing](#contributing-security-license)
+**Contents:** [What it is](#what-it-is-and-who-it-is-for) · [Run it](#run-it-in-60-seconds) · [What it checks](#what-it-checks) · [How it works](#how-it-works) · [Trust](#why-you-can-trust-it) · [Scorecard](#scorecard-floor) · [CI](#use-it-in-ci) · [Reports](#reports) · [Limits](#limitations-please-read) · [FAQ](#faq) · [Contributing](#contributing-security-license)
 
 ## What it is and who it is for
 
@@ -113,10 +113,15 @@ your folder ──► read-only scan ──► findings (redacted) ──► rep
 | Hostile repositories cannot steer it | Symlinks are not followed, report HTML is escaped with a strict policy, instructions inside scanned files are only findings |
 | Releases are verifiable | npm provenance, SBOM, `SHA256SUMS` and a signed build attestation ([how to check](docs/releasing.md#verify-a-download)). Git tags are not signed. |
 | OpenSSF Best Practices | Form [17570](https://www.bestpractices.dev/en/projects/17570) is in progress. Gold is not claimed. |
+| Scorecard floor | Public grade 7.2 on 2026-12-14. The weekly job fails if the grade or a named check drops. A higher grade passes. 8 is not required. [Floor](docs/scorecard.md). |
 | Logo | The Drive kit, on this page and on GitHub Pages. Rules: [brand](docs/brand.md). |
 | No fake certainty | Pattern matches are `potential`; only conclusive evidence is `confirmed`; no "secure" or "compliant" verdicts |
 
 Evidence with dates and caveats: [docs/assurance](docs/assurance/README.md). Models: [security](docs/security-model.md), [threat](docs/threat-model.md), [privacy](docs/privacy-model.md), [PRIVACY.md](PRIVACY.md).
+
+## Scorecard floor
+
+The badge at the top grades this repository. It does not grade the folder you scan. On 2026-12-14 the public grade was **7.2**. A weekly job fails if that grade, or any named check, goes down. A higher grade is allowed. A grade of 8 is not required. Copy [examples/github-actions/scorecard-floor.yml](examples/github-actions/scorecard-floor.yml). The numbers and the open checks are in [docs/scorecard.md](docs/scorecard.md). Your scan does not call Scorecard and does not send your code anywhere.
 
 ## Use it in CI
 
@@ -133,7 +138,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.24.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.25.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 - **One pull request comment**, edited on each push: set `comment: "true"` on the Action. **One line** for many repositories: the [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run), plus a weekly template.
@@ -180,6 +185,7 @@ Short answers; each is under 80 words. The same words, a glossary and a troubles
 <details><summary>The command was not found. What now?</summary>The shell cannot see the program. Use npx vigilsutra so npm runs it. Or install Node.js 20 or newer and open a new terminal. On a git hook, the hook may have a shorter PATH than your terminal.</details>
 <details><summary>Does it follow links on Windows?</summary>No. It does not follow file links. That is on purpose, so a link cannot make the scan read a file outside the folder you named.</details>
 <details><summary>Is this a compliance certificate?</summary>No. It does not claim a standard, a law, or an audit badge. CWE numbers are labels to help you read. They are not a control mapping. The tool is not legal advice.</details>
+<details><summary>What does the Scorecard badge mean?</summary>The badge at the top of the README grades this repository. It does not grade your code. On 14 December 2026 the grade was 7.2. A weekly job fails if the grade or a named check goes down. A higher grade is fine. Eight is not required. Your own scan does not call that job.</details>
 <details><summary>Who maintains it?</summary>Vatsal Shah maintains it. The license is Apache-2.0. There is no warranty. Report a product bug with a GitHub issue. Report a vulnerability in this tool through SECURITY.md.</details>
 <details><summary>What will it not change on disk?</summary>A normal scan only writes the report folder, and that folder is gitignored. vigilsutra fix prints a preview and writes nothing until you pass --apply. It never deletes a secret. It never rewrites a key into a safe value.</details>
 

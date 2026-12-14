@@ -122,6 +122,11 @@ This file is the copy for a third page. shahvatsal.com was not updated from this
 </details>
 
 <details class="q">
+<summary>What does the Scorecard badge mean?</summary>
+<p>The badge at the top of the README grades this repository. It does not grade your code. On 14 December 2026 the grade was 7.2. A weekly job fails if the grade or a named check goes down. A higher grade is fine. Eight is not required. Your own scan does not call that job.</p>
+</details>
+
+<details class="q">
 <summary>Who maintains it?</summary>
 <p>Vatsal Shah maintains it. The license is Apache-2.0. There is no warranty. Report a product bug with a GitHub issue. Report a vulnerability in this tool through SECURITY.md.</p>
 </details>

@@ -43,6 +43,7 @@ export const FAQ = [
   ["The command was not found. What now?", "The shell cannot see the program. Use npx vigilsutra so npm runs it. Or install Node.js 20 or newer and open a new terminal. On a git hook, the hook may have a shorter PATH than your terminal."],
   ["Does it follow links on Windows?", "No. It does not follow file links. That is on purpose, so a link cannot make the scan read a file outside the folder you named."],
   ["Is this a compliance certificate?", "No. It does not claim a standard, a law, or an audit badge. CWE numbers are labels to help you read. They are not a control mapping. The tool is not legal advice."],
+  ["What does the Scorecard badge mean?", "The badge at the top of the README grades this repository. It does not grade your code. On 14 December 2026 the grade was 7.2. A weekly job fails if the grade or a named check goes down. A higher grade is fine. Eight is not required. Your own scan does not call that job."],
   ["Who maintains it?", "Vatsal Shah maintains it. The license is Apache-2.0. There is no warranty. Report a product bug with a GitHub issue. Report a vulnerability in this tool through SECURITY.md."],
   ["What will it not change on disk?", "A normal scan only writes the report folder, and that folder is gitignored. vigilsutra fix prints a preview and writes nothing until you pass --apply. It never deletes a secret. It never rewrites a key into a safe value."]
 ];
@@ -146,7 +147,7 @@ function faqBody() {
 }
 
 export function pageFaq() {
-  return `<!--meta nav="FAQ" group="Trust" desc="Twenty-five short answers. Each answer is under 80 words. The same text is in the README."-->
+  return `<!--meta nav="FAQ" group="Trust" desc="Short answers. Each answer is under 80 words. The same text is in the README."-->
 # FAQ
 
 <p class="lead">Short answers. The same words are in the README. The questions work with JavaScript turned off.</p>

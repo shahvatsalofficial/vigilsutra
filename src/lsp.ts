@@ -80,7 +80,7 @@ export function lspHandler(fallbackRoot: string): (message: Message) => object[]
           /* keep the folder the server was started for */
         }
       }
-      return reply({ result: { capabilities: { textDocumentSync: { openClose: true, change: 1 }, hoverProvider: true }, serverInfo: { name: "vigilsutra", version: VERSION } } });
+      return reply({ result: { capabilities: { textDocumentSync: { openClose: true, change: 1 }, hoverProvider: true, codeActionProvider: true }, serverInfo: { name: "vigilsutra", version: VERSION } } });
     }
     if (method === "shutdown") return reply({ result: null });
     if (typeof uri === "string") {
@@ -90,6 +90,11 @@ export function lspHandler(fallbackRoot: string): (message: Message) => object[]
         return typeof text === "string" ? [publish(uri, text)] : [];
       }
       if (method === "textDocument/didClose") return [publish(uri, null)];
+      if (method === "textDocument/codeAction") {
+        const line = Number(params.range?.start?.line) + 1;
+        const here = (open.get(uri) ?? []).filter((f) => line >= f.startLine && line <= f.endLine);
+        return reply({ result: here.map((f) => ({ title: `Explain ${f.ruleId}`, kind: "quickfix", command: { title: `Explain ${f.ruleId}`, command: "vigilsutra.explain", arguments: [f.ruleId] } })) });
+      }
       if (method === "textDocument/hover") {
         const line = Number(params.position?.line) + 1;
         const here = (open.get(uri) ?? []).filter((f) => line >= f.startLine && line <= f.endLine);

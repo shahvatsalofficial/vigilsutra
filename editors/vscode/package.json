@@ -1,0 +1,17 @@
+{
+  "name": "vigilsutra",
+  "displayName": "VigilSutra AI",
+  "description": "Offline findings while you edit. No telemetry and no network permission.",
+  "version": "0.22.0",
+  "publisher": "shahvatsalofficial",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.85.0" },
+  "extensionKind": ["workspace"],
+  "main": "./extension.mjs",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "vigilsutra.explain", "title": "VigilSutra: Explain rule" }
+    ]
+  }
+}

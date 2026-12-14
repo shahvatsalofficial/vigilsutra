@@ -31,6 +31,23 @@
         { "id": "8.6.2", "title": "No passwords hard coded in files or scripts", "categories": ["secrets"] }
       ],
       "cannotAssess": ["Cardholder data environment scope", "External and internal network scans and penetration tests", "Any requirement about running systems"]
+    },
+    "owasp": {
+      "name": "OWASP Top 10 2021, as supporting evidence only",
+      "controls": [
+        { "id": "A05", "title": "Security misconfiguration", "categories": ["iac", "containers", "cicd"] },
+        { "id": "A06", "title": "Vulnerable and outdated components", "categories": ["supply"] },
+        { "id": "A07", "title": "Identification and authentication failures", "categories": ["secrets"] }
+      ],
+      "cannotAssess": ["A running application", "The other Top 10 categories", "Any claim that a control is met"]
+    },
+    "cis": {
+      "name": "CIS Controls v8, as supporting evidence only",
+      "controls": [
+        { "id": "4", "title": "Secure configuration of enterprise assets and software", "categories": ["iac", "containers"] },
+        { "id": "16", "title": "Application software security", "categories": ["code", "secrets"] }
+      ],
+      "cannotAssess": ["The other CIS controls", "Whether a safeguard is implemented in the organisation", "Any claim that a control is met"]
     }
   }
 }

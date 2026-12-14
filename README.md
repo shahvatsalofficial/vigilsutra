@@ -24,7 +24,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.21.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured.
+> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.22.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured.
 
 **Contents:** [What it is](#what-it-is-and-who-it-is-for) · [Run it](#run-it-in-60-seconds) · [What it checks](#what-it-checks) · [How it works](#how-it-works) · [Trust](#why-you-can-trust-it) · [CI](#use-it-in-ci) · [Reports](#reports) · [Limits](#limitations-please-read) · [FAQ](#faq) · [Contributing](#contributing-security-license)
 
@@ -111,7 +111,8 @@ your folder ──► read-only scan ──► findings (redacted) ──► rep
 | Secrets never printed | A test plants secrets and asserts none appear in any output format |
 | Hostile repositories cannot steer it | Symlinks are not followed, report HTML is escaped with a strict policy, instructions inside scanned files are only findings |
 | Releases are verifiable | npm provenance, SBOM, `SHA256SUMS` and a signed build attestation ([how to check](docs/releasing.md#verify-a-download)). Git tags are not signed. |
-| OpenSSF Best Practices | Form [17570](https://www.bestpractices.dev/en/projects/17570) is in progress. Evidence and the unmet Silver lines: [openssf-best-practices.md](docs/assurance/openssf-best-practices.md). Gold is not claimed. |
+| OpenSSF Best Practices | Form [17570](https://www.bestpractices.dev/en/projects/17570) is in progress. Gold is not claimed. |
+| Logo | The Drive kit, on this page and on GitHub Pages. Rules: [brand](docs/brand.md). |
 | No fake certainty | Pattern matches are `potential`; only conclusive evidence is `confirmed`; no "secure" or "compliant" verdicts |
 
 Evidence with dates and caveats: [docs/assurance](docs/assurance/README.md). Models: [security](docs/security-model.md), [threat](docs/threat-model.md), [privacy](docs/privacy-model.md), [PRIVACY.md](PRIVACY.md).
@@ -131,7 +132,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.21.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.22.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 - **One pull request comment**, edited on each push: set `comment: "true"` on the Action. **One line** for many repositories: the [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run), plus a weekly template.

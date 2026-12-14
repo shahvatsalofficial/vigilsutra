@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0 - 2026-12-15
+
+### Read before upgrading
+
+- No scan-rule change. `vigilsutra --version` prints 0.24.0.
+
+### Changes
+
+- `benchmarks/pins.json` records the v0.1.0 study commits for NodeGoat, Juice Shop, and DVWA. `benchmarks/score.mjs` scores expected file:line rows and refuses a `labelledBy` that names an assistant or the maintainer. No independent human label file was added. No recall number is published for those three repositories.
+- The weekly secret-benchmark workflow fails when VigilSutra recall or precision on the synthetic secret corpus drops below 0.95. The README badge points at that workflow. The badge is not a NodeGoat, Juice Shop, or DVWA score.
+
 ## 0.23.0 - 2026-12-14
 
 ### Read before upgrading

@@ -28,7 +28,7 @@ Full dev SBOM of 0.1.0: [sbom-full-dev.cdx.json](sbom-full-dev.cdx.json). All li
 | GitHub Actions pinned to commit SHAs | yes, all workflows |
 | Dependabot version updates | configured weekly for Actions, Docker and npm |
 | Workflow permissions | read-only by default; write permissions only on the jobs that need them |
-| OpenSSF Scorecard | 6.8 written on 2026-12-08. Not remeasured for 0.23.0 |
+| OpenSSF Scorecard | 6.8 written on 2026-12-08. Not remeasured for 0.24.0 |
 | OpenSSF Best Practices | [project 17570](https://www.bestpractices.dev/en/projects/17570), in progress on 2026-12-14 (passing 93%, silver 0%). Not awarded. Gold not claimed. [openssf-best-practices.md](openssf-best-practices.md) |
 | npm provenance (attestation linking the package to this repository and workflow) | published from GitHub Actions with Trusted Publishing; check with `npm audit signatures`. Versions 0.1.0 and 0.1.1 were uploaded by hand and have none |
 | Reproducible package | from 0.17.0 the release job packs twice and requires identical files; a rebuild by a third party has not been verified |

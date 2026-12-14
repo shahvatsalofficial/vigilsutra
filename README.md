@@ -13,6 +13,7 @@ Open-source, **offline-first security and privacy auditor** for your codebase, w
 Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform misconfigurations, injection patterns and unsafe AI-agent setups, then writes **redacted, evidence-based reports** in SARIF, JSON, Markdown and HTML.
 
 [![CI](https://github.com/shahvatsalofficial/vigilsutra/actions/workflows/test.yml/badge.svg)](https://github.com/shahvatsalofficial/vigilsutra/actions/workflows/test.yml)
+[![Secret corpus benchmark](https://github.com/shahvatsalofficial/vigilsutra/actions/workflows/benchmark-secrets.yml/badge.svg)](https://github.com/shahvatsalofficial/vigilsutra/actions/workflows/benchmark-secrets.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/shahvatsalofficial/vigilsutra/badge)](https://scorecard.dev/viewer/?uri=github.com/shahvatsalofficial/vigilsutra)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17570/badge)](https://www.bestpractices.dev/en/projects/17570)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -24,7 +25,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.23.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured.
+> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.24.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. Scorecard was 6.8 on 2026-12-08 and was not remeasured.
 
 **Contents:** [What it is](#what-it-is-and-who-it-is-for) · [Run it](#run-it-in-60-seconds) · [What it checks](#what-it-checks) · [How it works](#how-it-works) · [Trust](#why-you-can-trust-it) · [CI](#use-it-in-ci) · [Reports](#reports) · [Limits](#limitations-please-read) · [FAQ](#faq) · [Contributing](#contributing-security-license)
 
@@ -132,7 +133,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.23.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.24.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 - **One pull request comment**, edited on each push: set `comment: "true"` on the Action. **One line** for many repositories: the [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run), plus a weekly template.

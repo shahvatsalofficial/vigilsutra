@@ -2,6 +2,27 @@
 
 ClickUp task `14yh2xk1r32` needs an independent human to label findings at file:line on pinned commits of OWASP/NodeGoat, juice-shop/juice-shop, and digininja/DVWA.
 
-`benchmarks/labels-v0.1.0.json` and the holdout files were labeled by the maintainer's AI assistant. They are disclosed as such in `docs/assurance/benchmark.md`. They do **not** satisfy this task.
+`benchmarks/pins.json` records the three commits from the v0.1.0 study in `docs/assurance/benchmark.md`. A pin is not a recall number.
 
-Do not invent human labels. Invite an external reviewer, pin the three commits, write one ground-truth file per repo, then score recall and precision per rule in CI.
+`benchmarks/labels-v0.1.0.json` and the holdout files were labeled by the maintainer's AI assistant. `benchmarks/score.mjs` rejects that `labelledBy` text. Those files do not satisfy this task.
+
+## How to add a label file
+
+Open a pull request that adds `benchmarks/labels/<repo>.json`:
+
+```json
+{
+  "labelledBy": "Your name, and that you are not the maintainer",
+  "commit": "the pin from benchmarks/pins.json",
+  "closed": false,
+  "expected": [
+    { "repo": "OWASP/NodeGoat", "path": "app.js", "line": 10, "ruleId": "VS-CODE-001" }
+  ]
+}
+```
+
+`labelledBy` must not say assistant, AI, Claude, or maintainer. `closed: true` means the list is the whole set, so extra findings count as false positives. Leave `closed` false when the list is only the issues you checked.
+
+`node --input-type=module` can call `scoreFindings` from `benchmarks/score.mjs` against a scan of that same commit. This repository does not publish a recall number for these three repos until that file exists.
+
+The weekly secret-benchmark workflow fails when VigilSutra recall or precision on the synthetic secret corpus drops below 0.95. That corpus is made-up credentials. It is not NodeGoat, Juice Shop, or DVWA.

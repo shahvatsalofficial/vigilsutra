@@ -28,3 +28,4 @@ VigilSutra matches dependencies against advisories that are shipped inside the p
 - The tool is useful with no network at all, and the offline guarantee is unchanged.
 - Whoever signs bundles holds a private key; losing it means shipping a new trusted key.
 - A bundle is only as good as the data put into it. The signature proves who made it and that it is unchanged, not that the data is right.
+- Related decision in a sibling product: [PramanaSutra AI ADR 0001, offline intel boundary](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/docs/decisions/0001-intel-offline-boundary.md). PramanaSutra reads a bundle file and checks an Ed25519 signature you supply, and has no sync command. It is a separate bundle format and not Sigstore. This link records the relationship. It does not make the two formats interchangeable.

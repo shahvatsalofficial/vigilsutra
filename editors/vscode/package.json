@@ -2,7 +2,7 @@
   "name": "vigilsutra",
   "displayName": "VigilSutra AI",
   "description": "Offline findings while you edit. No telemetry and no network permission.",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "publisher": "shahvatsalofficial",
   "license": "Apache-2.0",
   "engines": { "vscode": "^1.85.0" },

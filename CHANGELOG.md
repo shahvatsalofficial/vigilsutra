@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.22.0 - 2026-12-14
+
+### Read before upgrading
+
+- `evidence --framework` accepts `owasp` and `cis` as well as `soc2`, `iso27001`, and `pci`. Each bundle still says it is not a certification.
+- No scan-rule change. `vigilsutra --version` prints 0.22.0.
+
+### Changes
+
+- The language server offers an Explain code action for a finding on the current line.
+- `editors/vscode` is an editor extension with no dependency list and no network call. A fresh VS Code window was not opened in this release.
+- `packaging/` holds Homebrew, winget, and Scoop files for 0.22.0. They are not submitted to those stores. There is no single-file binary. The Docker image stays local and non-root.
+- `assets/brand/` includes the Drive social preview and the 256 and 1024 mark images. The SVG logos were already the Drive files. See `docs/brand.md`.
+- Gold is not claimed. Scorecard 6.8 on 2026-12-08 was not remeasured.
+
 ## 0.21.0 - 2026-12-14
 
 ### Read before upgrading

@@ -307,7 +307,7 @@ const EXAMPLES: Record<string, string[]> = {
   waivers: ["vigilsutra waivers ."],
   "publish-check": ["vigilsutra publish-check", "vigilsutra publish-check . --target docker"],
   advisories: ["vigilsutra advisories status", "vigilsutra advisories verify db.json.gz --sha256 <hex>"],
-  "verify-install": ["vigilsutra verify-install vigilsutra-0.21.0.tgz --sums SHA256SUMS"],
+  "verify-install": ["vigilsutra verify-install vigilsutra-0.22.0.tgz --sums SHA256SUMS"],
   init: ["vigilsutra init . --hook"],
   adapters: ["vigilsutra adapters list"]
 };

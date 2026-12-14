@@ -271,6 +271,13 @@ test("a skipped advisory match is no evidence, and every mapped category exists"
   assert.match(evidence.controls.find((c) => c.id === "A.8.8").evidence, /not run/);
   const known = new Set(result.categoriesAssessed);
   for (const f of Object.values(frameworks())) for (const c of f.controls) for (const k of c.categories) assert.ok(known.has(k), `${c.id} ${k}`);
+  assert.ok(frameworks().owasp && frameworks().cis);
+  const ext = JSON.parse(readFileSync("editors/vscode/package.json", "utf8"));
+  assert.equal(ext.dependencies, undefined);
+  assert.equal(/\bfetch\s*\(/.test(readFileSync("editors/vscode/extension.mjs", "utf8")), false);
+  const version = JSON.parse(readFileSync("package.json", "utf8")).version;
+  assert.match(readFileSync("packaging/scoop/vigilsutra.json", "utf8"), new RegExp(version));
+  assert.match(readFileSync("packaging/homebrew/vigilsutra.rb", "utf8"), new RegExp(version));
 });
 
 test("the package keeps no runtime dependencies and no install scripts", () => {
@@ -387,6 +394,7 @@ test("the language server marks the edited line, explains it and clears on close
     { method: "initialized", params: {} },
     { method: "textDocument/didOpen", params: { textDocument: { uri, text: "// é\neval(userInput)\n" } } },
     { id: 2, method: "textDocument/hover", params: { textDocument: { uri }, position: { line: 1, character: 0 } } },
+    { id: 5, method: "textDocument/codeAction", params: { textDocument: { uri }, range: { start: { line: 1, character: 0 }, end: { line: 1, character: 4 } } } },
     { method: "textDocument/didChange", params: { textDocument: { uri }, contentChanges: [{ text: "const a = 1;\n" }] } },
     { id: 3, method: "workspace/unknown" },
     { id: 4, method: "shutdown" },
@@ -399,6 +407,8 @@ test("the language server marks the edited line, explains it and clears on close
   assert.equal(first.params.diagnostics.find((d) => d.code === "VS-CODE-001").range.start.line, 1);
   assert.equal(second.params.diagnostics.length, 0);
   assert.match(messages.find((m) => m.id === 2).result.contents.value, /VS-CODE-001[\s\S]*Fix/);
+  assert.equal(messages.find((m) => m.id === 1).result.capabilities.codeActionProvider, true);
+  assert.equal(messages.find((m) => m.id === 5).result[0].command.command, "vigilsutra.explain");
   assert.equal(messages.find((m) => m.id === 3).error.code, -32601);
 });
 

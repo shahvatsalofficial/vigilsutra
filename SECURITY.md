@@ -18,7 +18,7 @@ Expect an acknowledgement within 7 days and a confirm-or-reject within 14. This 
 
 ## Disclosure
 
-Please keep a report private until a fixed release is out. The fix is then described in the changelog and in [docs/security-advisories.md](docs/security-advisories.md).
+Please keep a report private until a fixed release is out. The fix is then described in the changelog and in [docs/security-advisories.md](docs/security-advisories.md). A reporter who wants credit is named there. A reporter who does not is left unnamed.
 
 ## Scope
 

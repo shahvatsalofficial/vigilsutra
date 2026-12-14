@@ -5,7 +5,7 @@
 
 {{stats}}
 
-> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.20.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
+> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.21.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
 
 ## Accuracy on real code
 
@@ -54,7 +54,8 @@ Measured on a GitHub Linux runner in the 0.1.x study. The largest repository, Dj
 | Offline test | The CLI runs with network and subprocess calls blocked and fails if any is attempted |
 | Linux network-namespace step | CI runs the audit where no network interface exists |
 | Fuzz and ReDoS tests | Hostile input cannot hang or crash the rules (two real slow patterns were found and fixed) |
-| CodeQL and OpenSSF Scorecard | Independent static analysis and a public supply-chain score on the project itself |
+| CodeQL and OpenSSF Scorecard | Independent static analysis, and a public supply-chain score. Scorecard was 6.8 on 2026-12-08 and was not remeasured |
+| OpenSSF Best Practices | Form 17570 is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. The evidence list is `docs/assurance/openssf-best-practices.md` in the repository |
 | Matrix CI | Ubuntu and Windows on Node 20, 22, 24 and 26 gate every change. macOS is run only by hand and does not block, because GitHub's macOS runners are often queued for hours |
 | Signed releases | Published from GitHub Actions with provenance, so the package links to the source it was built from |
 
@@ -62,6 +63,7 @@ Measured on a GitHub Linux runner in the 0.1.x study. The largest repository, Dj
 
 - **Recall.** No ground truth exists for how many real problems are missed. Do not read a clean report as "secure".
 - **Independent review.** The code has had the maintainer's review and CodeQL, not an outside security reviewer.
+- **OpenSSF badges.** The Best Practices form is not a passing badge, not a silver badge, and not gold. Continuity is unmet, the regression-test ratio was not counted, and coverage was not remeasured after 2026-12-08.
 - **Independent labels.** The benchmark labels are public in the repository so anyone can disagree.
 - **Languages.** Code rules cover JavaScript, TypeScript and Python only.
 - **Freshness.** Advisory matches use a dated snapshot, not a live feed.

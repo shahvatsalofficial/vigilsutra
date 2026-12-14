@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0 - 2026-12-14
+
+### Read before upgrading
+
+- No scan behavior change. `vigilsutra --version` prints 0.21.0.
+
+### Changes
+
+- The OpenSSF Best Practices status is written in `docs/assurance/openssf-best-practices.md`. The form is project 17570. On 2026-12-14 it was in progress: passing 93%, silver 0%. Neither badge is awarded. Gold is not claimed.
+- Silver stays unmet. Continuity is unmet in `GOVERNANCE.md`. The six-month regression-test ratio was not counted. Line coverage was not remeasured after the 2026-12-08 run (96.01% lines, 80.98% branches, version 0.18.0).
+- `SECURITY.md` says a reporter who wants credit is named, and one who does not is left unnamed.
+- `CONTRIBUTING.md` asks for a `Signed-off-by` line (Developer Certificate of Origin).
+- Docs that still said Scorecard 6.6, or that there was no Best Practices badge, now point at the form and at the 6.8 score written on 2026-12-08. That score was not remeasured.
+
 ## 0.20.0 - 2026-12-14
 
 ### Read before upgrading

@@ -16,6 +16,7 @@ Everything on this page can be re-run. Where something has **not** been verified
 | Name conflicts | Preliminary search, **not clearance**: [trademark-search.md](trademark-search.md) | |
 | How vulnerabilities are handled | [SECURITY.md](../../SECURITY.md) and the public ledger [security-advisories.md](../security-advisories.md) | |
 | Assurance case | Threat model, trust boundary, secure design, and the weaknesses that are still open: [assurance-case.md](assurance-case.md) | read it |
+| OpenSSF Best Practices | Form 17570 is in progress. Passing and Silver are not awarded. Gold is not claimed: [openssf-best-practices.md](openssf-best-practices.md) | read it |
 
 ## What is deliberately not claimed
 

@@ -230,7 +230,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.20.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.21.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](ci-cd.md).
@@ -242,13 +242,13 @@ Everything here can be re-run; the full evidence index is [docs/assurance](assur
 | Check | Result |
 |---|---|
 | Automated tests (`npm test`) | 349 tests: **347 passed, 0 failed, 2 skipped** (both need symlinks, which this Windows machine cannot create; Linux CI runs them). 0.17.0 source, Windows 11, Node 24.15, 2026-12-06 |
-| Test coverage | **96.64 % lines, 81.07 % branches, 96.10 % functions** of the compiled `dist/`, same run. Branch coverage is lowest in the command-line and lookup code ([details](assurance/coverage.md)) |
+| Test coverage | **96.01 % lines, 80.98 % branches, 95.98 % functions** of the compiled `dist/` on 2026-12-08 at `4586d93` (version 0.18.0). Not remeasured for 0.20.0 or 0.21.0. Node reports lines, not a separate statement column ([details](assurance/coverage.md)) |
 | CI | GitHub Actions on Ubuntu and Windows, Node 20, 22, 24 and 26. macOS is not in the required matrix and is run only by hand: hosted `macos-latest` jobs were queued and cancelled with zero steps, so they failed the check before any test ran. The suite is plain Node with no native addon. Linux also runs an audit inside a network namespace with no network |
 | Offline claim | Runtime test blocks network, DNS and subprocess APIs and fails if any attempt is made ([how](assurance/offline-verification.md)) |
 | Fuzzing / ReDoS | Every shipped rule, 16 adversarial shapes, 12 file kinds, under 1,500 ms per 1,000-line file. The 94 ms figure is from 2026-11-01 and was not re-measured as a leaderboard ([details](assurance/fuzzing.md)) |
 | Real-world accuracy | The v0.1.0 study ran on **18 public repositories** (Juice Shop, NodeGoat, TerraGoat, Kubernetes Goat, Django, Prometheus and more). 240 findings labeled in three samples: false-positive share **18 %** with the released rules, **10 %** after round 1, **0 of 32** on a final untouched sample (95 % upper bound about 9 %). That study was **not** re-run for any release after 0.1.x ([method and caveats](assurance/benchmark.md)) |
 | Compared with other tools | Same commits through Gitleaks and Semgrep. Gitleaks finds more secret types; Semgrep covers code VigilSutra does not; overlap is small. Use them together ([results](assurance/benchmark.md#comparison-with-other-open-source-scanners)) |
-| Independent static analysis | GitHub CodeQL (`security-extended`) runs on pushes and pull requests; on 2026-12-06 it had raised 20 alerts and none was open. OpenSSF Scorecard result is public: 6.6 / 10 on 2026-12-05 (weak spots: no required code review, repository age, no fuzzing integration or OpenSSF best-practices badge) |
+| Independent static analysis | GitHub CodeQL (`security-extended`) runs on pushes and pull requests. OpenSSF Scorecard was 6.8 on 2026-12-08 and was not remeasured. The Best Practices form is project 17570, in progress, not awarded. See [openssf-best-practices.md](assurance/openssf-best-practices.md). Gold is not claimed. |
 | Supply chain | Zero runtime dependencies, an SBOM, checksums and attestation attached to releases from 0.17.0, `npm audit` 0 vulnerabilities on 2026-12-06, Actions pinned to SHAs ([details](assurance/supply-chain.md)) |
 | Security review | Internal review of 2026-11-01 with ten fixes, each with a test ([details](assurance/internal-review.md)), plus CodeQL since. **Not independent**; [reviewers wanted](assurance/REVIEW-REQUEST.md) |
 | Speed | 18 repositories (up to 5,600 files) scanned on a Linux runner; Django in about 1.3 s |

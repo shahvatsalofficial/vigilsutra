@@ -33,7 +33,7 @@ VigilSutra AI is an open-source, offline security and privacy auditor for codeba
 | "awesome" lists: awesome-security, awesome-devsecops, awesome-static-analysis, awesome-claude-code, awesome-mcp | Open a pull request following each list's format |
 | Claude Code / agent-skills communities | Share the skills in `agents/` |
 | GitHub: social preview image (1280x640) in repository settings, Discussions on, "good first issue" labels | Settings, owner action |
-| OpenSSF: Scorecard badge once its first run is public | Workflow is in place |
+| OpenSSF Scorecard and Best Practices | Scorecard badge is public. Best Practices project 17570 is in progress, not Silver, not Gold. See [assurance/openssf-best-practices.md](assurance/openssf-best-practices.md) |
 
 ## Assets to create (owner)
 

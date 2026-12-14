@@ -1,0 +1,8 @@
+{
+  "note": "Commits already published in docs/assurance/benchmark.md from the v0.1.0 study. A pin is not a recall number. Independent human file:line labels for these commits are not in this repository.",
+  "repos": [
+    { "name": "OWASP/NodeGoat", "commit": "c5cb68a" },
+    { "name": "juice-shop/juice-shop", "commit": "717f5ef" },
+    { "name": "digininja/DVWA", "commit": "a1978a2" }
+  ]
+}

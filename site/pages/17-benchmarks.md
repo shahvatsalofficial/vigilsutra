@@ -36,4 +36,4 @@ A later run on the same machine fails the check when any repository is more than
 
 ## What is not here yet
 
-Labels made by an independent person on NodeGoat, Juice Shop and DVWA. The older labels were made by the maintainer's AI assistant, and the project says so.
+Labels made by an independent person on NodeGoat, Juice Shop and DVWA. The older labels were made by the maintainer's AI assistant, and the project says so. The weekly secret-benchmark job fails if VigilSutra recall or precision on the made-up secret set drops below 95%. That job is not a score for those three repositories.

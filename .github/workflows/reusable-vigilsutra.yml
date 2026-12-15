@@ -68,8 +68,6 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
     outputs:
       total: ${{ steps.result.outputs.total }}
       critical: ${{ steps.result.outputs.critical }}
@@ -98,6 +96,8 @@ jobs:
           fi
       - name: Import the hourly intel bundle
         if: inputs.intel
+        env:
+          VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
         run: |
           set -eu
           dir="$RUNNER_TEMP/vigilsutra-intel-download"
@@ -116,6 +116,7 @@ jobs:
           VS_FAIL: ${{ inputs.fail-on }}
           VS_HISTORY: ${{ inputs.history }}
           VS_INTEL: ${{ inputs.intel }}
+          VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
         run: |
           set -eu
           args=(audit "$VS_PATH" --fail-on "$VS_FAIL" --format sarif --out vigilsutra.sarif --report-dir vigilsutra-report --annotate)
@@ -151,6 +152,7 @@ jobs:
           VS_PATH: ${{ inputs.path }}
           VS_HISTORY: ${{ inputs.history }}
           VS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
         run: |
           marker='<!-- vigilsutra-pr-comment -->'
           hist=""; [ "$VS_HISTORY" = "true" ] || hist="--no-history"
@@ -172,6 +174,7 @@ jobs:
           VS_HISTORY: ${{ inputs.history }}
           VS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           VS_TOTAL: ${{ steps.result.outputs.total }}
+          VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
         run: |
           title='VigilSutra weekly audit'
           hist=""; [ "$VS_HISTORY" = "true" ] || hist="--no-history"

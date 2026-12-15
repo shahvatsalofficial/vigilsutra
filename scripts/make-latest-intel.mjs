@@ -7,7 +7,7 @@
 // already downloaded, builds one signed intel bundle and writes it with a small latest.json. No network here.
 // The signing key comes from the INTEL_SIGNING_KEY environment variable and is never printed.
 //
-//   node scripts/make-latest-intel.mjs --source-dir <folder> --out-dir intel-out [--previous latest.json] [--max-age-hours 12]
+//   node scripts/make-latest-intel.mjs --source-dir <folder> --out-dir intel-out [--previous latest.json] [--max-age-hours 1]
 //
 // With --check --previous latest.json --sources-tag <tag> it only prints "current" or "stale": whether the published
 // bundle was built from sources with the same change tags and is still young enough, so nothing need be downloaded.
@@ -15,7 +15,7 @@
 // <folder> holds <ecosystem>.zip (OSV) for each ecosystem below, kev.json (CISA), epss.csv.gz (FIRST) and
 // eol.json (endoflife.date).
 // Exit 0 with "unchanged" printed, and nothing written, when the data is the same as in --previous and that
-// bundle is younger than --max-age-hours, so the job does not publish identical files every hour.
+// bundle is younger than --max-age-hours. The default is 1 hour, so a quiet hour still republishes.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -35,7 +35,7 @@ const fail = (why) => {
   console.error(`make-latest-intel: ${why}`);
   process.exit(1);
 };
-const maxAgeHours = Number(one("max-age-hours") ?? 12);
+const maxAgeHours = Number(one("max-age-hours") ?? 1);
 const previous = () => {
   try {
     return JSON.parse(readFileSync(one("previous"), "utf8"));
@@ -47,7 +47,7 @@ if (has("check")) {
   console.log(isCurrent(previous(), one("sources-tag"), Date.now(), maxAgeHours) ? "current" : "stale");
   process.exit(0);
 }
-if (!has("out-dir") || !has("source-dir")) fail("usage: node scripts/make-latest-intel.mjs --source-dir <folder> --out-dir <folder> [--previous latest.json] [--max-age-hours 12]");
+if (!has("out-dir") || !has("source-dir")) fail("usage: node scripts/make-latest-intel.mjs --source-dir <folder> --out-dir <folder> [--previous latest.json] [--max-age-hours 1]");
 const key = process.env.INTEL_SIGNING_KEY;
 if (!key || !key.includes("PRIVATE KEY")) fail("INTEL_SIGNING_KEY is not set");
 

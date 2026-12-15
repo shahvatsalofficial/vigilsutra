@@ -1,10 +1,10 @@
 PackageIdentifier: VigilSutra.VigilSutra
-PackageVersion: 0.25.0
+PackageVersion: 0.26.0
 PackageName: VigilSutra AI
 License: Apache-2.0
 ShortDescription: Offline read-only security auditor
 Installers:
   - Architecture: x64
     InstallerType: portable
-    InstallerUrl: https://registry.npmjs.org/vigilsutra/-/vigilsutra-0.25.0.tgz
+    InstallerUrl: https://registry.npmjs.org/vigilsutra/-/vigilsutra-0.26.0.tgz
     InstallerSha256: ""

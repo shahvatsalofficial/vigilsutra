@@ -71,7 +71,7 @@ jobs:
           [ -n "$tags" ] && tag=$(printf '%s' "$tags" | sha256sum | cut -d' ' -f1)
           state=stale
           if [ -s previous/latest.json ] && [ -n "$tag" ]; then
-            state=$(node scripts/make-latest-intel.mjs --check --previous previous/latest.json --sources-tag "$tag")
+            state=$(node scripts/make-latest-intel.mjs --check --previous previous/latest.json --sources-tag "$tag" --max-age-hours 1)
           fi
           echo "sources: $state"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -93,7 +93,7 @@ jobs:
         run: |
           PREV=()
           [ -s previous/latest.json ] && PREV=(--previous previous/latest.json)
-          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out --sources-tag "$SOURCES_TAG" "${PREV[@]}" | tee build.log
+          node scripts/make-latest-intel.mjs --source-dir "$RUNNER_TEMP/intel-src" --out-dir intel-out --sources-tag "$SOURCES_TAG" --max-age-hours 1 "${PREV[@]}" | tee build.log
           if grep -q '^unchanged$' build.log; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - name: Check the bundle with the scanner before publishing
         if: steps.build.outputs.changed == 'true'
@@ -105,10 +105,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view intel-latest >/dev/null 2>&1 || gh release create intel-latest --title "Intel bundle (rolling)" --notes "Signed intel bundle, rebuilt every hour from OSV, CISA KEV, FIRST EPSS and endoflife.date. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/air-gap.md." --latest=false
+          gh release view intel-latest >/dev/null 2>&1 || gh release create intel-latest --title "Intel bundle (rolling)" --notes "Signed intel bundle, rebuilt every hour from OSV, CISA KEV, FIRST EPSS and endoflife.date. The GitHub Action downloads these files, checks them, and imports them before an audit. The audit command itself does not open a connection. See docs/intel-pipeline.md." --latest=false
           gh release upload intel-latest intel-out/intel-latest.tar.gz intel-out/intel-latest.tar.gz.sha256 --clobber
           # The release keeps the date it was first created, so the notes say when these files were built.
-          gh release edit intel-latest --latest=false --notes "Signed intel bundle from OSV, CISA KEV, FIRST EPSS, endoflife.date and the campaign list. Last built $(date -u '+%Y-%m-%d %H:%M UTC'). Rebuilt when a source changes; GitHub may delay the schedule by hours. Download intel-latest.tar.gz yourself, check it, then run: vigilsutra intel import intel-latest.tar.gz. The scanner never downloads it. See docs/intel-pipeline.md."
+          gh release edit intel-latest --latest=false --notes "Signed intel bundle from OSV, CISA KEV, FIRST EPSS, endoflife.date and the campaign list. Last built $(date -u '+%Y-%m-%d %H:%M UTC'). Rebuilt when a source changes, and again when the last build is an hour old. GitHub may delay the schedule. The GitHub Action downloads these files before an audit. The audit command itself does not open a connection. See docs/intel-pipeline.md."
       - name: Publish the data branch
         if: steps.build.outputs.changed == 'true'
         env:

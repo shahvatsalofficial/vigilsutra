@@ -1,6 +1,6 @@
 # The intel bundle
 
-The `intel` workflow (`.github/workflows/intel.yml`) builds a signed intel bundle about hourly from public data and publishes it. The scanner itself never contacts anything: you download the file with your own tool and import it.
+The `intel` workflow (`.github/workflows/intel.yml`) builds a signed intel bundle from public data and publishes it at least once an hour when the schedule runs. The audit command never contacts anything. The GitHub Action downloads the published files, checks them, and imports them before the scan. A local command still uses an imported bundle, or the snapshot shipped in the package.
 
 ## What users do
 
@@ -8,6 +8,8 @@ The `intel` workflow (`.github/workflows/intel.yml`) builds a signed intel bundl
 2. Check it: `sha256sum -c intel-latest.tar.gz.sha256`, then `vigilsutra intel verify intel-latest.tar.gz`. The maintainer key ships inside the package, so no `intel trust` is needed.
 3. `vigilsutra intel import intel-latest.tar.gz`. Audits then use it and work offline.
 4. Require fresh data: `vigilsutra audit . --max-intel-age 3d`. Block known-exploited and likely-exploited dependencies: `--fail-on-kev`, `--min-epss 0.1`. Block only those past CISA's remediation date: `--fail-on-overdue-kev`.
+
+The reusable workflow and `action.yml` do steps 1 to 3 before every audit unless `intel` is set to false. The scan then matches the bundle to the lockfiles in that folder. It does not download one ecosystem at a time: the signed file is one bundle, and the match uses only the packages the project has. `--max-intel-age 36h` fails the job when the published bundle is older than that, so a missed hourly run can still pass and a stale snapshot cannot.
 
 A dependency finding then says whether it is on the known-exploited list, CISA's remediation due date, whether CISA records ransomware use, and the exploit probability with its percentile. Findings are ordered known-exploited and malicious first, then by severity, then by probability.
 
@@ -28,8 +30,8 @@ The data is only matched by package name and version range. It is a snapshot mad
 ## Publishing rules
 
 - Scheduled four times an hour, and run by hand. GitHub does not guarantee scheduled runs and delays or drops them, so hours can pass between runs; check the build date in the release notes, or gate with `--max-intel-age`. Only on the real repository, never on a fork.
-- Before downloading, the job asks each source for its change tag (`ETag`). When every tag is the same as for the published bundle, and that bundle is under 12 hours old, the run stops there.
-- Publishes when the data or a source tag changed, or when the last bundle is older than 12 hours, so the date keeps moving.
+- Before downloading, the job asks each source for its change tag (`ETag`). When every tag is the same as for the published bundle, and that bundle is under 1 hour old, the run stops there.
+- Publishes when the data or a source tag changed, or when the last bundle is older than 1 hour, so the date keeps moving. GitHub can still delay a scheduled run.
 - Signs with the private key held in the `INTEL_SIGNING_KEY` secret of the `intel-signing` environment. Before publishing, the job runs `intel verify` on the file it made with the shipped key.
 - The `intel-latest` release is excluded from the npm publish workflow, and the `intel-data` branch is one force-pushed commit, so history does not grow.
 

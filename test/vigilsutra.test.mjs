@@ -119,7 +119,7 @@ test("the action reads the policy from the base commit", { skip: process.platfor
   writeFileSync(join(root, ".vigilsutra.yml"), "ignore:\n  - a.js\n");
   const script = readFileSync("action.yml", "utf8").replace(/\r/g, "").split("      run: |\n")[1].split("\n    - name:")[0].replace(/^ {8}/gm, "");
   const outputs = join(root, "..", "out.txt");
-  const run = (VS_BASE) => spawnSync(process.env.VS_BASH || "bash", ["-c", script], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_ACTION_PATH: resolve("."), VS_PATH: ".", VS_FAIL: "high", VS_HISTORY: "false", VS_BASE, GITHUB_OUTPUT: outputs } });
+  const run = (VS_BASE) => spawnSync(process.env.VS_BASH || "bash", ["-c", script], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_ACTION_PATH: resolve("."), VS_PATH: ".", VS_FAIL: "high", VS_HISTORY: "false", VS_INTEL: "false", VS_BASE, GITHUB_OUTPUT: outputs } });
   assert.equal(run("").status, 0);
   assert.equal(run(base).status, 1);
   assert.match(readFileSync(outputs, "utf8"), /^high=[1-9]/m);

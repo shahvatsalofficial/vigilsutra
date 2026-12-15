@@ -25,7 +25,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.25.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor is 7.2 from the public result on 2026-12-14. A drop fails. A score of 8 is not required.
+> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.26.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor is 7.2 from the public result on 2026-12-14. A drop fails. A score of 8 is not required.
 
 **Contents:** [What it is](#what-it-is-and-who-it-is-for) · [Run it](#run-it-in-60-seconds) · [What it checks](#what-it-checks) · [How it works](#how-it-works) · [Trust](#why-you-can-trust-it) · [Scorecard](#scorecard-floor) · [CI](#use-it-in-ci) · [Reports](#reports) · [Limits](#limitations-please-read) · [FAQ](#faq) · [Contributing](#contributing-security-license)
 
@@ -138,10 +138,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.25.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.26.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
-- **One pull request comment**, edited on each push: set `comment: "true"` on the Action. **One line** for many repositories: the [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run), plus a weekly template.
+- **Latest known vulnerabilities in CI:** the [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run) and the Action download the signed hourly intel bundle, check it, and import it before the scan. The scan matches that bundle to the lockfiles in the folder. The scan command does not open a connection. Set `intel: false` to use only the snapshot shipped in the package.
+- **One pull request comment**, edited on each push: set `comment: "true"` on the Action. **One line** for many repositories: the reusable workflow, plus a weekly template.
 - **GitLab, pre-commit, baselines, only-what-changed scans** and exit codes: [docs/ci-cd.md](docs/ci-cd.md).
 - **Moving from Gitleaks, detect-secrets or TruffleHog?** `vigilsutra import .gitleaks.toml` carries over what it can: [guide](docs/migrating.md).
 
@@ -169,6 +170,7 @@ Short answers; each is under 80 words. The same words, a glossary and a troubles
 <details><summary>What is a false positive?</summary>A false positive is a row that looks like a problem but is not one. A test password in a sample file is a common case. Read the line. If it is not a real secret, record a waiver with your name and a date. Do not delete a real key and call it fixed.</details>
 <details><summary>How do I fix the top three?</summary>Fix the first high row, then the next, then the next. For a setting, edit the file or preview with vigilsutra fix . For a leaked key, rotate it at the provider first. Then run vigilsutra verify against the earlier results file.</details>
 <details><summary>How do I use it in CI?</summary>Add a job that runs npx vigilsutra audit . --fail-on high. Pin the version. Give the job read access to the code. On a pull request you can also ask for one comment. The CI page shows a full example. A fork cannot post that comment.</details>
+<details><summary>Does CI see new vulnerabilities?</summary>Yes, when you use the GitHub Action. Before the scan it downloads the signed hourly file from this project, checks it, and imports it. The scan then matches that file to the lockfiles in your folder. The scan itself does not go online. A local command uses the copy shipped in the package until you import a newer file.</details>
 <details><summary>How do I report a bug?</summary>Open a GitHub issue and pick the form. Use a tiny example and fake values only. Never paste a real key. If the bug is in VigilSutra itself and an attacker could use it, follow SECURITY.md instead of a public issue.</details>
 <details><summary>Do I need an account or an API key?</summary>No. You need Node.js 20 or newer. There is no sign-in. The scan does not call an AI model. An AI assistant can run the command for you, but that part is optional.</details>
 <details><summary>Does it attack live systems?</summary>No. It only reads files you point it at. It does not log in to servers. It does not try passwords. It does not change a file unless you pass --apply to the fix command.</details>

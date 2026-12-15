@@ -21,6 +21,10 @@ inputs:
     description: On pull requests, keep ONE comment with the result and edit it on every push (true or false). The job needs pull-requests write permission; without it, and on pull requests from forks, the text goes to the job summary
     required: false
     default: "true"
+  intel:
+    description: Download the signed hourly intel bundle, check it, and import it before the audit (true or false). The audit command itself does not open a connection.
+    required: false
+    default: "true"
 outputs:
   total:
     description: Number of findings
@@ -47,13 +51,28 @@ runs:
         VS_HISTORY: ${{ inputs.history }}
         VS_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         VS_COMMENT: ${{ inputs.comment }}
+        VS_INTEL: ${{ inputs.intel }}
         VS_PR: ${{ github.event.pull_request.number }}
+        VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
         VS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         GH_TOKEN: ${{ github.token }}
       run: |
         set -eu
+        if [ "${VS_INTEL:-true}" = "true" ]; then
+          dir="${RUNNER_TEMP}/vigilsutra-intel-download"
+          mkdir -p "$dir"
+          base="https://github.com/shahvatsalofficial/vigilsutra/releases/download/intel-latest"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 120 -o "$dir/intel-latest.tar.gz.sha256" "$base/intel-latest.tar.gz.sha256"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 180 -o "$dir/intel-latest.tar.gz" "$base/intel-latest.tar.gz"
+          (cd "$dir" && sha256sum -c intel-latest.tar.gz.sha256)
+          node "$GITHUB_ACTION_PATH/dist/cli.js" intel verify "$dir/intel-latest.tar.gz"
+          node "$GITHUB_ACTION_PATH/dist/cli.js" intel import "$dir/intel-latest.tar.gz"
+        fi
         reports="$(mktemp -d)"
         common=(audit "$VS_PATH" --fail-on "$VS_FAIL")
+        if [ "${VS_INTEL:-true}" = "true" ]; then
+          common+=(--max-intel-age 36h)
+        fi
         if [ "$VS_HISTORY" != "true" ]; then
           common+=(--no-history)
         fi

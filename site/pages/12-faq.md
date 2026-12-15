@@ -39,6 +39,11 @@
 </details>
 
 <details class="q">
+<summary>Does CI see new vulnerabilities?</summary>
+<p>Yes, when you use the GitHub Action. Before the scan it downloads the signed hourly file from this project, checks it, and imports it. The scan then matches that file to the lockfiles in your folder. The scan itself does not go online. A local command uses the copy shipped in the package until you import a newer file.</p>
+</details>
+
+<details class="q">
 <summary>How do I report a bug?</summary>
 <p>Open a GitHub issue and pick the form. Use a tiny example and fake values only. Never paste a real key. If the bug is in VigilSutra itself and an attacker could use it, follow SECURITY.md instead of a public issue.</p>
 </details>

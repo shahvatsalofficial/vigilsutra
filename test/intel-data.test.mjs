@@ -173,10 +173,28 @@ test("splitting a table the size of the real one stays fast", () => {
   assert.ok(Date.now() - started < 30000, "linear, not quadratic");
 });
 
+test("CI loads the hourly bundle and the publisher refreshes it every hour", () => {
+  const intel = readFileSync(".github/workflows/intel.yml", "utf8");
+  const reusable = readFileSync(".github/workflows/reusable-vigilsutra.yml", "utf8");
+  const action = readFileSync("action.yml", "utf8");
+  assert.equal((intel.match(/--max-age-hours 1/g) || []).length, 2);
+  assert.match(readFileSync("scripts/make-latest-intel.mjs", "utf8"), /max-age-hours"\) \?\? 1\)/);
+  for (const text of [reusable, action]) {
+    assert.match(text, /releases\/download\/intel-latest/);
+    assert.match(text, /sha256sum -c intel-latest\.tar\.gz\.sha256/);
+    assert.match(text, /intel verify/);
+    assert.match(text, /intel import/);
+    assert.match(text, /--max-intel-age 36h/);
+    assert.match(text, /VIGILSUTRA_INTEL_DIR/);
+  }
+  assert.match(reusable, /default: true\n      node-version/);
+});
+
 test("a run is skipped only when every source tag matches and the bundle is young", () => {
   const now = Date.parse("2026-12-03T12:00:00Z");
   const previous = { sourcesTag: "abc", generatedAt: "2026-12-03T06:00:00Z" };
   assert.equal(isCurrent(previous, "abc", now, 12), true);
+  assert.equal(isCurrent(previous, "abc", now, 1), false);
   assert.equal(isCurrent(previous, "abd", now, 12), false);
   assert.equal(isCurrent(previous, "", now, 12), false);
   assert.equal(isCurrent({ generatedAt: previous.generatedAt }, undefined, now, 12), false);

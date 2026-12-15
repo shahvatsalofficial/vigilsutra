@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0 - 2026-12-16
+
+### Read before upgrading
+
+- No scan-rule change. `vigilsutra --version` prints 0.26.0.
+- The GitHub Action and the reusable workflow now download the signed hourly intel bundle before an audit. Set `intel: false` to keep the snapshot shipped in the package. A local `vigilsutra audit` still does not open a connection.
+
+### Changes
+
+- The intel job republishes when the last bundle is older than 1 hour, not 12. The files stay on the `intel-latest` release and the `intel-data` branch.
+- CI imports that bundle, checks the hash and the signature, and fails the audit when the bundle is older than 36 hours. The match uses the lockfiles in the folder.
+
 ## 0.25.0 - 2026-12-15
 
 ### Read before upgrading

@@ -2,10 +2,10 @@
 #
 #   jobs:
 #     audit:
-#       uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.18.0
+#       uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.26.0
 #       permissions: { contents: read, security-events: write, pull-requests: write, issues: write }
 #
-# It installs the published npm package (with its provenance), so the version below is the one that runs.
+# It installs the published npm package. Before that version exists on npm, this repository installs the checkout.
 name: VigilSutra audit (reusable)
 
 on:
@@ -36,9 +36,13 @@ on:
         type: boolean
         default: true
       version:
-        description: vigilsutra version from npm
+        description: vigilsutra version from npm. Before that version is published, this repository installs the checkout.
         type: string
-        default: "0.18.0"
+        default: "0.26.0"
+      intel:
+        description: Download the signed hourly intel bundle, check it, and import it before the audit
+        type: boolean
+        default: true
       node-version:
         description: Node.js version (20 or newer)
         type: string
@@ -64,6 +68,8 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      VIGILSUTRA_INTEL_DIR: ${{ runner.temp }}/vigilsutra-intel
     outputs:
       total: ${{ steps.result.outputs.total }}
       critical: ${{ steps.result.outputs.critical }}
@@ -79,18 +85,45 @@ jobs:
       - name: Install VigilSutra
         env:
           VS_VERSION: ${{ inputs.version }}
-        run: npm install --global --ignore-scripts "vigilsutra@${VS_VERSION}"
+        run: |
+          set -eu
+          if npm view "vigilsutra@${VS_VERSION}" version >/dev/null 2>&1; then
+            npm install --global --ignore-scripts "vigilsutra@${VS_VERSION}"
+          elif [ "$GITHUB_REPOSITORY" = "shahvatsalofficial/vigilsutra" ]; then
+            npm ci --ignore-scripts
+            npm install --global --ignore-scripts .
+          else
+            echo "vigilsutra@${VS_VERSION} is not on npm"
+            exit 1
+          fi
+      - name: Import the hourly intel bundle
+        if: inputs.intel
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/vigilsutra-intel-download"
+          mkdir -p "$dir"
+          base="https://github.com/shahvatsalofficial/vigilsutra/releases/download/intel-latest"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 120 -o "$dir/intel-latest.tar.gz.sha256" "$base/intel-latest.tar.gz.sha256"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 180 -o "$dir/intel-latest.tar.gz" "$base/intel-latest.tar.gz"
+          (cd "$dir" && sha256sum -c intel-latest.tar.gz.sha256)
+          vigilsutra intel verify "$dir/intel-latest.tar.gz"
+          vigilsutra intel import "$dir/intel-latest.tar.gz"
+          vigilsutra intel status
       - name: Audit
         id: audit
         env:
           VS_PATH: ${{ inputs.path }}
           VS_FAIL: ${{ inputs.fail-on }}
           VS_HISTORY: ${{ inputs.history }}
+          VS_INTEL: ${{ inputs.intel }}
         run: |
           set -eu
           args=(audit "$VS_PATH" --fail-on "$VS_FAIL" --format sarif --out vigilsutra.sarif --report-dir vigilsutra-report --annotate)
           if [ "$VS_HISTORY" != "true" ]; then
             args+=(--no-history)
+          fi
+          if [ "$VS_INTEL" = "true" ]; then
+            args+=(--max-intel-age 36h)
           fi
           status=0
           vigilsutra "${args[@]}" || status=$?

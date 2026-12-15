@@ -11,14 +11,14 @@ steps:
   - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
     with:
       node-version: 22
-  - run: npx --yes vigilsutra@0.25.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+  - run: npx --yes vigilsutra@0.26.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
   - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
     if: always()
     with:
       sarif_file: vigilsutra.sarif
 ```
 
-This repository also ships `action.yml`. After a release tag exists, a job can call `uses: shahvatsalofficial/vigilsutra@v0.25.0` instead of `npx`. The action runs `npm ci` inside the action directory, then writes `vigilsutra.sarif`.
+This repository also ships `action.yml`. After a release tag exists, a job can call `uses: shahvatsalofficial/vigilsutra@v0.26.0` instead of `npx`. The action runs `npm ci` inside the action directory, then writes `vigilsutra.sarif`.
 
 - In the Action, pull request and merge queue runs read `.vigilsutra.yml` from the base commit, so ignores, disabled rules and waivers added by the pull request have no effect until merged. If the base commit cannot be read, built-in defaults apply. Check out with `fetch-depth: 0` or keep the checkout credentials so the base commit can be fetched. Elsewhere, save the base copy and pass it: `git show origin/main:.vigilsutra.yml > /tmp/policy.yml`, then `--policy /tmp/policy.yml`.
 - The Action can upload the result itself: set `with: { upload: "true" }` and give the job `security-events: write`. It uploads even when the gate fails. It needs Node 20 or newer on the runner.
@@ -40,7 +40,7 @@ Set `comment: "true"` on the Action (and give the job `pull-requests: write`). V
 ```yaml
 jobs:
   vigilsutra:
-    uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.25.0
+    uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.26.0
     permissions:
       contents: read
       security-events: write
@@ -48,7 +48,7 @@ jobs:
       issues: write
 ```
 
-Inputs: `path`, `fail-on`, `history`, `upload`, `comment`, `issue`, `version`, `node-version`. Outputs: `total`, `critical`, `high`. It installs the published, provenance-signed npm package of the given version. The comment and the weekly issue need `pull-requests: write` and `issues: write` on the caller. This repository calls the workflow from `.github/workflows/audit.yml` on every pull request, with history off. On a scheduled run it keeps one open issue titled "VigilSutra weekly audit" up to date and closes it when the audit is clean. Copy [examples/github-actions/vigilsutra-weekly.yml](../examples/github-actions/vigilsutra-weekly.yml) for the weekly template. Both examples are checked by this repository's own tests.
+Inputs: `path`, `fail-on`, `history`, `upload`, `comment`, `issue`, `version`, `intel`, `node-version`. Outputs: `total`, `critical`, `high`. It installs the published, provenance-signed npm package of the given version. `intel` defaults to true: the job downloads `intel-latest` from this repository, checks the hash and the signature, and imports it before the scan. The scan matches that bundle to the lockfiles in the folder. The scan command does not open a connection. Set `intel: false` to use only the snapshot shipped in the package. The comment and the weekly issue need `pull-requests: write` and `issues: write` on the caller. This repository calls the workflow from `.github/workflows/audit.yml` on every pull request, with history off. On a scheduled run it keeps one open issue titled "VigilSutra weekly audit" up to date and closes it when the audit is clean. Copy [examples/github-actions/vigilsutra-weekly.yml](../examples/github-actions/vigilsutra-weekly.yml) for the weekly template. Both examples are checked by this repository's own tests.
 
 ## This repository's own checks
 

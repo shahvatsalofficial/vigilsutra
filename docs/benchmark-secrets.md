@@ -1,5 +1,7 @@
 # Secret detection benchmark
 
+Current release is 0.26.0. On 2026-12-16 a local recheck of VigilSutra 0.26.0 on this same corpus found 54, missed 0, and raised 0 false alarms (2284 ms on one Windows desktop). The other tools were not installed for that recheck. The table below is the 2026-12-09 Linux Actions run, when VigilSutra was 0.18.0. Do not compare the two times. The docs site page `site/pages/17-benchmarks.md` also lists misses, later improvements, and gaps that are still open.
+
 Run on 2026-12-09. Corpus: 114 small files (seed 1), 54 with a made-up credential in the documented shape of 18 kinds of real ones and 60 look-alikes that are not secrets (placeholders, hashes, ids, references to a secret store).
 
 | Tool | Version | Recall | Precision | F1 | Found | Missed | False alarms | Time |

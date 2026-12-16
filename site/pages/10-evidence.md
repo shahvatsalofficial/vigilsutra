@@ -66,7 +66,7 @@ Measured on a GitHub Linux runner in the 0.1.x study. The largest repository, Dj
 - **OpenSSF badges.** The Best Practices form is not a passing badge, not a silver badge, and not gold. Continuity is unmet, the regression-test ratio was not counted, and coverage was not remeasured after 2026-12-08.
 - **Independent labels.** The benchmark labels are public in the repository so anyone can disagree.
 - **Languages.** Code rules cover JavaScript, TypeScript and Python only.
-- **Freshness.** Advisory matches use a dated snapshot, not a live feed.
+- **Freshness.** From 0.26.0 the GitHub Action downloads the signed hourly intel bundle before the audit and matches it to the lockfiles. The audit command does not open a connection. A local audit uses the snapshot shipped in the package (dated 2026-11-29) until a newer file is imported. Pins older than v0.26.0 do not download the bundle.
 - **Trademark.** A quick search found no exact match for the name but registered marks with a similar stem exist. That is not a clearance.
 
 ## Re-run it yourself

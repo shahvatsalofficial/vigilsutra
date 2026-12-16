@@ -1,21 +1,21 @@
 <!--meta nav="Benchmark results" group="Trust" desc="Secret detection scores, the 2026-12-16 large-repo times, the 18-repo finding counts, and the limits this release does not publish."-->
 # Benchmark results
 
-Current release: **0.27.0**. The secret comparison table is the 2026-12-09 Linux run. The large-repo times and the 18-repo finding counts below were remeasured on 2026-12-16 with the 0.26.0 scanner. 0.27.0 does not change scan rules. None of these numbers is a score on your code. The audit command does not open a connection.
+Current release: **0.27.0**. The VigilSutra row in the secret table is that release. The other tools stay the 2026-12-09 Linux run. The large-repo times and the 18-repo finding counts below were remeasured on 2026-12-16. 0.27.0 does not change scan rules. None of these numbers is a score on your code. The audit command does not open a connection.
 
-## Recheck of 0.26.0
+## Recheck of 0.27.0
 
-On 2026-12-16, VigilSutra 0.26.0 was run on the same made-up secret set: 114 files, 54 secrets, 60 look-alikes. It found 54, missed 0, and raised 0 false alarms. Recall 100.0 %. Precision 100.0 %. That run was one Windows desktop and took 2284 ms. The 140 ms below is the older Linux Actions run, so the two times are not compared. Gitleaks, TruffleHog, Kingfisher, and detect-secrets were not installed for the recheck. Their rows stay on the 2026-12-09 run.
+On 2026-12-16, VigilSutra 0.27.0 was run on the same made-up secret set: 114 files, 54 secrets, 60 look-alikes. It found 54, missed 0, and raised 0 false alarms. Recall 100.0 %. Precision 100.0 %. That run was one Windows desktop and took 562 ms. An earlier pass the same day on 0.26.0 took 2284 ms and scored the same. The 140 ms figure is the older Linux Actions run of 0.18.0, so the times are not compared. Gitleaks, TruffleHog, Kingfisher, and detect-secrets were not installed for the recheck. Their rows stay on the 2026-12-09 run.
 
-0.25.0 and 0.26.0 did not change scan rules. 0.20.0 did add `VS-SECRET-028` (Supabase `sb_secret_`) and `VS-SECRET-029` (a Cloudflare API token assignment). This set does not contain those shapes, so the recheck does not prove the new rules.
+0.25.0, 0.26.0, and 0.27.0 did not change scan rules. 0.20.0 did add `VS-SECRET-028` (Supabase `sb_secret_`) and `VS-SECRET-029` (a Cloudflare API token assignment). This set does not contain those shapes, so the recheck does not prove the new rules.
 
 ## Finding made-up secrets
 
-Measured on 2026-12-09 in GitHub Actions on Linux. VigilSutra in that run was 0.18.0. A small set of 114 files. 54 hold a made-up secret in the shape of 18 kinds of real ones. 60 are look-alikes that are not secrets, such as placeholders, hashes and ids.
+VigilSutra in this table is 0.27.0, measured on 2026-12-16 on one Windows desktop. The other rows were measured on 2026-12-09 in GitHub Actions on Linux. A small set of 114 files. 54 hold a made-up secret in the shape of 18 kinds of real ones. 60 are look-alikes that are not secrets, such as placeholders, hashes and ids.
 
 | Tool | Version | Recall | Precision | Found | Missed | False alarms | Time |
 |---|---|---|---|---|---|---|---|
-| VigilSutra | 0.18.0 | 100.0 % | 100.0 % | 54 | 0 | 0 | 140 ms |
+| VigilSutra | 0.27.0 | 100.0 % | 100.0 % | 54 | 0 | 0 | 562 ms |
 | Gitleaks | 8.30.1 | 83.3 % | 93.8 % | 45 | 9 | 3 | 537 ms |
 | Kingfisher | 2.22.0 | 66.7 % | 100.0 % | 36 | 18 | 0 | 11340 ms |
 | TruffleHog | 3.100.1 | 50.0 % | 100.0 % | 27 | 27 | 0 | 2100 ms |
@@ -30,7 +30,7 @@ How to read it:
 
 ## What that 2026-12-09 run missed
 
-- VigilSutra 0.18.0 missed nothing in this set and raised no false alarm. The 0.26.0 recheck did the same.
+- VigilSutra 0.27.0 missed nothing in this set and raised no false alarm. The 0.18.0 Linux run and the 0.26.0 recheck did the same.
 - Gitleaks 8.30.1 missed anthropic-key, database-url-password, and telegram-bot-token. It raised a false alarm on public-key-id.
 - Kingfisher 2.22.0 missed anthropic-key, database-url-password, openai-key, private-key, telegram-bot-token, and twilio-key. No false alarm.
 - TruffleHog 3.100.1 missed anthropic-key, aws-access-key-id, google-api-key, openai-key, private-key, pypi-token, shopify-token, telegram-bot-token, and twilio-key. No false alarm.
@@ -77,7 +77,7 @@ The count went up because later releases added rules. A higher count is not a be
 
 ## What improved after the 2026-12-09 table
 
-- 0.20.0 added two secret rules and seven other rules. A gate at `--fail-on medium` can newly fail. The made-up secret recheck on 0.26.0 still found every file in this set.
+- 0.20.0 added two secret rules and seven other rules. A gate at `--fail-on medium` can newly fail. The made-up secret recheck on 0.27.0 still found every file in this set.
 - 0.24.0 records the v0.1.0 study commits for NodeGoat, Juice Shop, and DVWA. A weekly job fails if VigilSutra recall or precision on this made-up set drops below 95%. That job is not a score for those three repositories.
 - 0.25.0 locks the OpenSSF Scorecard floor at 7.2, the public result on 2026-12-14. A drop fails. A higher score passes. A score of 8 is not required. Gold is not claimed.
 - 0.26.0 makes the GitHub Action and the reusable workflow download the signed hourly intel bundle, check the hash and the signature, and import it before the audit. The audit then matches that bundle to the lockfiles in the folder. The audit command does not open a connection. Set `intel: false` to keep the snapshot shipped in the package. A local command still uses that snapshot, dated 2026-11-29, until a newer file is imported. Pins older than v0.26.0 do not download the bundle.

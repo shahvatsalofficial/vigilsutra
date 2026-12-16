@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.27.0 - 2026-12-16
+
+### Read before upgrading
+
+- No scan-rule change. `vigilsutra --version` prints 0.27.0.
+- A local `vigilsutra audit` still does not open a connection. The benchmark runner does use the network when it fetches a public repository. The scan after checkout does not.
+
+### Changes
+
+- The 18 study commits were scanned again on 2026-12-16 with history off. Finding counts are in `benchmarks/rescan-2026-12-16.json`. That file is not a recall number and not a false-positive rate.
+- Large-repo times on the same Windows desktop, same commits: tokio 16.7 s (892 files, 184 findings), Kubernetes 219.3 s (31085 files, 23389 findings), VS Code 238.1 s (22041 files, 1639 findings). A truncated VS Code run from the same day was discarded.
+- Line coverage on that scanner: 96.00% lines, 80.77% branches, 95.60% functions. 405 passed, 2 skipped, 0 failed. The 2026-12-08 figure stays in the history.
+- Recall on NodeGoat, Juice Shop, and DVWA is not published. No independent human label file was added. Gold is not claimed. The Scorecard floor stays 7.2. shahvatsal.com was not updated.
+
 ## 0.26.0 - 2026-12-16
 
 ### Read before upgrading

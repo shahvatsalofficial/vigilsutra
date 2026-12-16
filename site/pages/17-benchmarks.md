@@ -1,7 +1,7 @@
-<!--meta nav="Benchmark results" group="Trust" desc="Secret detection scores for VigilSutra 0.26.0 and the 2026-12-09 comparison, plus scan times, misses, and gaps that are still open."-->
+<!--meta nav="Benchmark results" group="Trust" desc="Secret detection scores, the 2026-12-16 large-repo times, the 18-repo finding counts, and the limits this release does not publish."-->
 # Benchmark results
 
-Current release: **0.26.0** (2026-12-16). The comparison table and the scan times are older runs. They stay in the repository so anyone can re-run them. None of these numbers is a score on your code.
+Current release: **0.27.0**. The secret comparison table is the 2026-12-09 Linux run. The large-repo times and the 18-repo finding counts below were remeasured on 2026-12-16 with the 0.26.0 scanner. 0.27.0 does not change scan rules. None of these numbers is a score on your code. The audit command does not open a connection.
 
 ## Recheck of 0.26.0
 
@@ -38,15 +38,42 @@ How to read it:
 
 ## Scan time on large repositories
 
-Shallow clones, read-only, on one Windows desktop. No run stopped early.
+Read-only, history off, on one Windows desktop. No run in this table stopped early.
 
 | Repository | Files | Time | Findings |
 |---|---|---|---|
-| tokio | 892 | 36.9 s | 184 |
-| Kubernetes | 31085 | 290.0 s | 23389 |
-| VS Code | 22037 | 346.2 s | 1635 |
+| tokio | 892 | 16.7 s | 184 |
+| Kubernetes | 31085 | 219.3 s | 23389 |
+| VS Code | 22041 | 238.1 s | 1639 |
 
-A later run on the same machine fails the check when any repository is more than 20% slower. A run on another machine is recorded and not compared. These times were not re-run for 0.26.0.
+Remeasured 2026-12-16 on one Windows desktop, Node v24.15.0, same commits as 2026-12-09. History was off. No run in this table stopped early. A later run on the same machine fails the check when any repository is more than 20% slower. A run on another machine is recorded and not compared. An earlier VS Code run the same day hit the 45-minute cap while other scans were still going. That truncated run was discarded. The row above is the idle re-run.
+
+## Same 18 commits, scanned again
+
+The labeled study from version 0.1.x is unchanged. On 2026-12-16 the 0.26.0 scanner read those same commits again, with history off and the project policy ignored. Nothing was executed. No run stopped early. These are finding counts, not recall, and not a false-positive rate. Desktop times are in `benchmarks/rescan-2026-12-16.json`. They are not the old CI times.
+
+| Repository | Files | Findings on 2026-12-16 | Findings in the 0.1.x study |
+|---|---|---|---|
+| juice-shop/juice-shop | 1174 | 258 | 221 |
+| OWASP/NodeGoat | 103 | 161 | 20 |
+| appsecco/dvna | 128 | 6 | 3 |
+| bridgecrewio/terragoat | 66 | 202 | 26 |
+| madhuakula/kubernetes-goat | 243 | 201 | 36 |
+| we45/Vulnerable-Flask-App | 18 | 37 | 20 |
+| digininja/DVWA | 233 | 55 | 20 |
+| expressjs/express | 216 | 22 | 1 |
+| pallets/flask | 231 | 18 | 4 |
+| psf/requests | 124 | 8 | 8 |
+| docker/awesome-compose | 447 | 268 | 36 |
+| actions/starter-workflows | 503 | 21 | 14 |
+| terraform-aws-modules/terraform-aws-vpc | 111 | 83 | 78 |
+| kubernetes/examples | 453 | 320 | 33 |
+| modelcontextprotocol/servers | 357 | 76 | 58 |
+| fastify/fastify | 397 | 25 | 22 |
+| django/django | 5707 | 207 | 191 |
+| prometheus/prometheus | 1713 | 87 | 23 |
+
+The count went up because later releases added rules. A higher count is not a better recall number.
 
 ## What improved after the 2026-12-09 table
 
@@ -54,14 +81,12 @@ A later run on the same machine fails the check when any repository is more than
 - 0.24.0 records the v0.1.0 study commits for NodeGoat, Juice Shop, and DVWA. A weekly job fails if VigilSutra recall or precision on this made-up set drops below 95%. That job is not a score for those three repositories.
 - 0.25.0 locks the OpenSSF Scorecard floor at 7.2, the public result on 2026-12-14. A drop fails. A higher score passes. A score of 8 is not required. Gold is not claimed.
 - 0.26.0 makes the GitHub Action and the reusable workflow download the signed hourly intel bundle, check the hash and the signature, and import it before the audit. The audit then matches that bundle to the lockfiles in the folder. The audit command does not open a connection. Set `intel: false` to keep the snapshot shipped in the package. A local command still uses that snapshot, dated 2026-11-29, until a newer file is imported. Pins older than v0.26.0 do not download the bundle.
+- 0.27.0 does not change scan rules. It records the 2026-12-16 remeasure: large-repo times, 18-repo finding counts, and line coverage. Recall is not published. Gold is not claimed. shahvatsal.com is not updated.
 
-## Gaps still open
+## Limits that stay
 
-- The 18-repository study (Juice Shop, NodeGoat, TerraGoat, Kubernetes Goat, Django, Prometheus, and the rest) was not re-run after version 0.1.x. Recall on NodeGoat, Juice Shop, and DVWA is unknown.
-- Those older labels were made by the maintainer's AI assistant, not by an independent person. No independent human label file was added.
-- This secret set is made up. Real code has other shapes. A clean row here is not proof a project is safe.
-- Gitleaks, TruffleHog, Kingfisher, and detect-secrets were not re-run on 2026-12-16.
-- Large-repository times were not re-run for 0.26.0.
-- Line coverage was not remeasured after 2026-12-08: 96.01% lines and 80.98% branches, version 0.18.0.
-- OpenSSF Best Practices passing is not awarded. Silver is not awarded. Gold is not claimed.
-- shahvatsal.com was not updated.
+- Recall on NodeGoat, Juice Shop, and DVWA is not published. The 2026-12-16 scan counted findings. It did not score missed issues. `benchmarks/labels/` has no independent human file. An assistant does not write `labelledBy`. The old labels were made by the maintainer's AI assistant, and the scorer rejects that.
+- This secret set is made up. A clean row here is not proof a project is safe. Gitleaks, TruffleHog, Kingfisher, and detect-secrets were not re-run on 2026-12-16.
+- Line coverage on 2026-12-16, Node v24.15.0, Windows, 0.26.0 scanner: 96.00% lines, 80.77% branches, 95.60% functions. 405 tests passed, 2 skipped, 0 failed. 0.27.0 does not change scan rules. The 2026-12-08 run (96.01% lines, 80.98% branches, version 0.18.0) stays in the history.
+- OpenSSF Best Practices passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor stays 7.2. A drop fails. A score of 8 is not required.
+- shahvatsal.com is a different site. This release updates the docs site in this repository. It does not update shahvatsal.com.

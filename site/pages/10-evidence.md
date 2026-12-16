@@ -5,7 +5,7 @@
 
 {{stats}}
 
-> **Important.** The accuracy and comparison numbers below come from a study on **version 0.1.x**. They were **not re-measured** for 0.3 through 0.26.0, which added rules. Recall (how many real problems are missed) was never measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat these as an honest first pass, not a verdict.
+> **Important.** The labeled accuracy numbers below come from a study on **version 0.1.x**. Finding counts on those same commits were scanned again on 2026-12-16. That rescan is not a new false-positive rate and not a recall number. Recall was not measured. The labels were assigned by the maintainer's AI assistant, not by an independent person. Treat the labeled samples as an honest first pass, not a verdict.
 
 ## Accuracy on real code
 
@@ -63,7 +63,7 @@ Measured on a GitHub Linux runner in the 0.1.x study. The largest repository, Dj
 
 - **Recall.** No ground truth exists for how many real problems are missed. Do not read a clean report as "secure".
 - **Independent review.** The code has had the maintainer's review and CodeQL, not an outside security reviewer.
-- **OpenSSF badges.** The Best Practices form is not a passing badge, not a silver badge, and not gold. Continuity is unmet, the regression-test ratio was not counted, and coverage was not remeasured after 2026-12-08.
+- **OpenSSF badges.** The Best Practices form is not a passing badge, not a silver badge, and not gold. Continuity is unmet. The regression-test ratio was not counted. Line coverage was remeasured on 2026-12-16: 96.00% lines, 80.77% branches, 95.60% functions. Gold is not claimed. shahvatsal.com was not updated.
 - **Independent labels.** The benchmark labels are public in the repository so anyone can disagree.
 - **Languages.** Code rules cover JavaScript, TypeScript and Python only.
 - **Freshness.** From 0.26.0 the GitHub Action downloads the signed hourly intel bundle before the audit and matches it to the lockfiles. The audit command does not open a connection. A local audit uses the snapshot shipped in the package (dated 2026-11-29) until a newer file is imported. Pins older than v0.26.0 do not download the bundle.

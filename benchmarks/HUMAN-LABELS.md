@@ -26,3 +26,7 @@ Open a pull request that adds `benchmarks/labels/<repo>.json`:
 `node --input-type=module` can call `scoreFindings` from `benchmarks/score.mjs` against a scan of that same commit. This repository does not publish a recall number for these three repos until that file exists.
 
 The weekly secret-benchmark workflow fails when VigilSutra recall or precision on the synthetic secret corpus drops below 0.95. That corpus is made-up credentials. It is not NodeGoat, Juice Shop, or DVWA.
+
+## Decision for 0.27.0
+
+The 2026-12-16 rescan counted findings on the pinned commits. It did not add a label file. Recall stays unpublished. An assistant must not fill `labelledBy`. ClickUp `14yh2xk1r32` stays unmet until an independent person opens the pull request above.

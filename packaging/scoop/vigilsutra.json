@@ -1,9 +1,9 @@
 {
-  "version": "0.26.0",
+  "version": "0.27.0",
   "description": "Offline read-only security auditor",
   "homepage": "https://github.com/shahvatsalofficial/vigilsutra",
   "license": "Apache-2.0",
   "depends": "nodejs",
-  "url": "https://registry.npmjs.org/vigilsutra/-/vigilsutra-0.26.0.tgz",
+  "url": "https://registry.npmjs.org/vigilsutra/-/vigilsutra-0.27.0.tgz",
   "bin": "vigilsutra"
 }

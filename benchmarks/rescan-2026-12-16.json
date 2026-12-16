@@ -1,0 +1,434 @@
+{
+  "generatedAt": "2026-12-16T15:26:23.792Z",
+  "tool": "vigilsutra",
+  "version": "0.26.0",
+  "flags": "history off, shipped snapshot not required, project policy ignored",
+  "repos": [
+    {
+      "name": "juice-shop/juice-shop",
+      "kind": "vulnerable-by-design",
+      "commit": "717f5efa886b0417eeecb52378b03cf10567b7e2",
+      "files": 1174,
+      "mib": 13.9,
+      "ms": 17579,
+      "truncated": false,
+      "skippedTooLarge": 2,
+      "total": 258,
+      "bySeverity": {
+        "critical": 3,
+        "high": 23,
+        "medium": 206,
+        "low": 23,
+        "info": 3
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "python",
+        "docker",
+        "terraform",
+        "github-actions",
+        "ai-agents"
+      ]
+    },
+    {
+      "name": "OWASP/NodeGoat",
+      "kind": "vulnerable-by-design",
+      "commit": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "files": 103,
+      "mib": 0.9,
+      "ms": 9619,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 161,
+      "bySeverity": {
+        "critical": 13,
+        "high": 41,
+        "medium": 63,
+        "low": 42,
+        "info": 2
+      },
+      "detected": [
+        "node",
+        "docker",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "appsecco/dvna",
+      "kind": "vulnerable-by-design",
+      "commit": "9ba473add536f66ac9007966acb2a775dd31277a",
+      "files": 128,
+      "mib": 0.9,
+      "ms": 1443,
+      "truncated": false,
+      "skippedTooLarge": 1,
+      "total": 6,
+      "bySeverity": {
+        "critical": 0,
+        "high": 1,
+        "medium": 3,
+        "low": 0,
+        "info": 2
+      },
+      "detected": [
+        "node",
+        "docker"
+      ]
+    },
+    {
+      "name": "bridgecrewio/terragoat",
+      "kind": "vulnerable-by-design",
+      "commit": "729f8da62c6a85ce4af5ad3d123de97776d954c4",
+      "files": 66,
+      "mib": 0.5,
+      "ms": 3289,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 202,
+      "bySeverity": {
+        "critical": 16,
+        "high": 79,
+        "medium": 69,
+        "low": 36,
+        "info": 2
+      },
+      "detected": [
+        "node",
+        "python",
+        "docker",
+        "terraform",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "madhuakula/kubernetes-goat",
+      "kind": "vulnerable-by-design",
+      "commit": "723a0db478f050d173d23b4ce5044b65bce0bdd0",
+      "files": 243,
+      "mib": 1.1,
+      "ms": 2385,
+      "truncated": false,
+      "skippedTooLarge": 9,
+      "total": 201,
+      "bySeverity": {
+        "critical": 5,
+        "high": 48,
+        "medium": 79,
+        "low": 54,
+        "info": 15
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "python",
+        "docker",
+        "kubernetes"
+      ]
+    },
+    {
+      "name": "we45/Vulnerable-Flask-App",
+      "kind": "vulnerable-by-design",
+      "commit": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "files": 18,
+      "mib": 0.1,
+      "ms": 114,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 37,
+      "bySeverity": {
+        "critical": 5,
+        "high": 17,
+        "medium": 7,
+        "low": 6,
+        "info": 2
+      },
+      "detected": [
+        "python",
+        "docker",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "digininja/DVWA",
+      "kind": "vulnerable-by-design",
+      "commit": "a1978a2fed195acd093010af6395f86a281537ca",
+      "files": 233,
+      "mib": 1,
+      "ms": 1514,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 55,
+      "bySeverity": {
+        "critical": 0,
+        "high": 1,
+        "medium": 14,
+        "low": 39,
+        "info": 1
+      },
+      "detected": [
+        "python",
+        "docker",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "expressjs/express",
+      "kind": "mainstream",
+      "commit": "1c6f1b0fe4000977b9a7b4f34097e4d527dd9824",
+      "files": 216,
+      "mib": 0.7,
+      "ms": 3419,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 22,
+      "bySeverity": {
+        "critical": 0,
+        "high": 0,
+        "medium": 21,
+        "low": 0,
+        "info": 1
+      },
+      "detected": [
+        "node",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "pallets/flask",
+      "kind": "mainstream",
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "files": 231,
+      "mib": 1.4,
+      "ms": 1140,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 18,
+      "bySeverity": {
+        "critical": 2,
+        "high": 7,
+        "medium": 7,
+        "low": 1,
+        "info": 1
+      },
+      "detected": [
+        "python",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "psf/requests",
+      "kind": "mainstream",
+      "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+      "files": 124,
+      "mib": 1.5,
+      "ms": 790,
+      "truncated": false,
+      "skippedTooLarge": 1,
+      "total": 8,
+      "bySeverity": {
+        "critical": 4,
+        "high": 4,
+        "medium": 0,
+        "low": 0,
+        "info": 0
+      },
+      "detected": [
+        "python",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "docker/awesome-compose",
+      "kind": "mainstream",
+      "commit": "30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562",
+      "files": 447,
+      "mib": 2.6,
+      "ms": 2482,
+      "truncated": false,
+      "skippedTooLarge": 1,
+      "total": 268,
+      "bySeverity": {
+        "critical": 14,
+        "high": 87,
+        "medium": 103,
+        "low": 29,
+        "info": 35
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "python",
+        "docker",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "actions/starter-workflows",
+      "kind": "mainstream",
+      "commit": "e3c451d60f119b71caebf13c98ac45da6e15b4b7",
+      "files": 503,
+      "mib": 1.4,
+      "ms": 1330,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 21,
+      "bySeverity": {
+        "critical": 0,
+        "high": 2,
+        "medium": 1,
+        "low": 17,
+        "info": 1
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "terraform-aws-modules/terraform-aws-vpc",
+      "kind": "mainstream",
+      "commit": "b3abd6df2ecf052451a361ed55b8f06f8742a795",
+      "files": 111,
+      "mib": 0.9,
+      "ms": 851,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 83,
+      "bySeverity": {
+        "critical": 0,
+        "high": 0,
+        "medium": 60,
+        "low": 22,
+        "info": 1
+      },
+      "detected": [
+        "terraform",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "kubernetes/examples",
+      "kind": "mainstream",
+      "commit": "22934a040acbb0c0aa103023ccbd871507bf17f6",
+      "files": 453,
+      "mib": 0.9,
+      "ms": 1355,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 320,
+      "bySeverity": {
+        "critical": 4,
+        "high": 18,
+        "medium": 45,
+        "low": 238,
+        "info": 15
+      },
+      "detected": [
+        "python",
+        "docker",
+        "kubernetes"
+      ]
+    },
+    {
+      "name": "modelcontextprotocol/servers",
+      "kind": "mainstream",
+      "commit": "194cc86e3ae6400958555bd4116849d822d69263",
+      "files": 357,
+      "mib": 4,
+      "ms": 2841,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 76,
+      "bySeverity": {
+        "critical": 0,
+        "high": 2,
+        "medium": 17,
+        "low": 50,
+        "info": 7
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "python",
+        "docker",
+        "github-actions",
+        "ai-agents"
+      ]
+    },
+    {
+      "name": "fastify/fastify",
+      "kind": "mainstream",
+      "commit": "5b9c009d9fc13d73bc48cf884778214402713739",
+      "files": 397,
+      "mib": 2.9,
+      "ms": 2299,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 25,
+      "bySeverity": {
+        "critical": 0,
+        "high": 8,
+        "medium": 12,
+        "low": 5,
+        "info": 0
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "django/django",
+      "kind": "mainstream",
+      "commit": "a05e16a7230fe33d3f43f4a3aaed103cebb42efc",
+      "files": 5707,
+      "mib": 37.1,
+      "ms": 41219,
+      "truncated": false,
+      "skippedTooLarge": 0,
+      "total": 207,
+      "bySeverity": {
+        "critical": 0,
+        "high": 65,
+        "medium": 69,
+        "low": 73,
+        "info": 0
+      },
+      "detected": [
+        "node",
+        "python",
+        "github-actions"
+      ]
+    },
+    {
+      "name": "prometheus/prometheus",
+      "kind": "mainstream",
+      "commit": "ef78ff64267724c8ecd1a1283cad49b365a8b67f",
+      "files": 1713,
+      "mib": 18.2,
+      "ms": 13371,
+      "truncated": false,
+      "skippedTooLarge": 2,
+      "total": 87,
+      "bySeverity": {
+        "critical": 8,
+        "high": 30,
+        "medium": 40,
+        "low": 7,
+        "info": 2
+      },
+      "detected": [
+        "node",
+        "typescript",
+        "python",
+        "docker",
+        "github-actions",
+        "kubernetes",
+        "ai-agents"
+      ]
+    }
+  ]
+}

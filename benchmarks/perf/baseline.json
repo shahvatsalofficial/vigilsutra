@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-09",
+  "date": "2026-12-16",
   "platform": "win32",
   "host": "desktop",
   "node": "v24.15.0",
@@ -10,20 +10,19 @@
       "repo": "https://github.com/tokio-rs/tokio.git",
       "commit": "feddb7f71e17f7506df1119f9be10f8fdff78ca6",
       "status": "ok",
-      "ms": 36897,
-      "warmMs": 9359,
+      "ms": 16686,
       "filesScanned": 892,
       "bytesScanned": 6727995,
       "findings": 184,
       "truncated": false,
-      "note": "ms is the first run. warmMs is a repeat after the files were already read. The gate uses ms."
+      "note": "ms is one idle run of the 0.26.0 scanner. The gate uses ms. A crowded run of VS Code the same day hit the time limit and was discarded."
     },
     {
       "id": "kubernetes",
       "repo": "https://github.com/kubernetes/kubernetes.git",
       "commit": "19e0a66977e5ce1d9df16fce3199cc2259d106b5",
       "status": "ok",
-      "ms": 289975,
+      "ms": 219274,
       "filesScanned": 31085,
       "bytesScanned": 253944723,
       "findings": 23389,
@@ -34,11 +33,12 @@
       "repo": "https://github.com/microsoft/vscode.git",
       "commit": "2db3061a722685fa020b841c4c7089d389f93400",
       "status": "ok",
-      "ms": 346174,
-      "filesScanned": 22037,
-      "bytesScanned": 295960654,
-      "findings": 1635,
-      "truncated": false
+      "ms": 238091,
+      "filesScanned": 22041,
+      "bytesScanned": 295962074,
+      "findings": 1639,
+      "truncated": false,
+      "note": "Idle re-run. An earlier run the same day was truncated at the time limit while other scans were running, and was not kept."
     }
   ]
 }

@@ -1,12 +1,12 @@
 # Secret detection benchmark
 
-Current release is 0.27.0. On 2026-12-16 a local recheck of VigilSutra 0.26.0 on this same corpus found 54, missed 0, and raised 0 false alarms (2284 ms on one Windows desktop). 0.27.0 does not change scan rules. The other tools were not installed for that recheck. The table below is the 2026-12-09 Linux Actions run, when VigilSutra was 0.18.0. Do not compare the two times. The docs site page `site/pages/17-benchmarks.md` lists misses, the 2026-12-16 remeasure, and the limits this release does not publish.
+Current release is 0.27.0. The VigilSutra row below is that release, run on 2026-12-16 on one Windows desktop: 54 found, 0 missed, 0 false alarms, 562 ms. An earlier pass the same day on 0.26.0, while other scans were running, took 2284 ms and scored the same. 0.27.0 does not change scan rules. The other tools were not installed for this recheck. Their rows stay the 2026-12-09 Linux Actions run. The old VigilSutra time on that run was 140 ms at version 0.18.0. Do not compare the times.
 
-Run on 2026-12-09. Corpus: 114 small files (seed 1), 54 with a made-up credential in the documented shape of 18 kinds of real ones and 60 look-alikes that are not secrets (placeholders, hashes, ids, references to a secret store).
+Corpus: 114 small files (seed 1), 54 with a made-up credential in the documented shape of 18 kinds of real ones and 60 look-alikes that are not secrets (placeholders, hashes, ids, references to a secret store). The VigilSutra row was remeasured on 2026-12-16. The other rows were run on 2026-12-09.
 
 | Tool | Version | Recall | Precision | F1 | Found | Missed | False alarms | Time |
 |---|---|---|---|---|---|---|---|---|
-| VigilSutra | 0.18.0 | 100.0 % | 100.0 % | 100.0 % | 54 | 0 | 0 | 140 ms |
+| VigilSutra | 0.27.0 | 100.0 % | 100.0 % | 100.0 % | 54 | 0 | 0 | 562 ms |
 | Gitleaks | 8.30.1 | 83.3 % | 93.8 % | 88.2 % | 45 | 9 | 3 | 537 ms |
 | TruffleHog | trufflehog 3.100.1 | 50.0 % | 100.0 % | 66.7 % | 27 | 27 | 0 | 2100 ms |
 | detect-secrets | 1.5.0 | 0.0 % | 100.0 % | 0.0 % | 0 | 54 | 0 | 342 ms |

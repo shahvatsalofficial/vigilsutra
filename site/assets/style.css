@@ -140,3 +140,9 @@ details.q p{padding:0 1rem 1rem;margin:0}
 
 .installbar{display:none}
 @media(max-width:640px){.installbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--shadow)}.installbar code{flex:1;overflow-x:auto;white-space:nowrap;font-family:var(--mono);font-size:.85rem}.installbar .copy{min-width:44px;min-height:44px;position:static}body{padding-bottom:4rem}}
+.consent{position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:80;max-width:36rem;margin:0 auto;padding:1rem 1.1rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);color:var(--text)}
+.consent[hidden]{display:none!important}
+.consent p{margin:.35rem 0;font-size:.92rem;line-height:1.45}
+.consent code{font-size:.82rem}
+.consent-actions{display:flex;gap:.55rem;justify-content:flex-end;margin-top:.75rem;flex-wrap:wrap}
+@media(max-width:640px){.consent{bottom:4.4rem}}

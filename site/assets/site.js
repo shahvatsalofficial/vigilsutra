@@ -3,12 +3,88 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* Theme toggle, copy buttons, mobile menu, client-side search, table-of-contents highlight. No dependencies. */
+/* Theme toggle, copy buttons, mobile menu, client-side search, table-of-contents highlight,
+   and consent-gated Google Tag Manager / Analytics. No build-time dependencies. */
 (function () {
   var root = document.documentElement;
   try { var t = localStorage.getItem("vs-theme"); if (t) root.setAttribute("data-theme", t); } catch (e) {}
 
+  var GTM_ID = "GTM-N3DMJQ2R";
+  var GA_ID = "G-5QPK77L9B6";
+  var CONSENT_KEY = "vs-docs-analytics";
+  var tagsLoaded = false;
+
+  function loadAnalytics() {
+    if (tagsLoaded) return;
+    tagsLoaded = true;
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { window.dataLayer.push(arguments); }
+    window.gtag = gtag;
+    gtag("js", new Date());
+    gtag("consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+    (function (w, d, s, l, i) {
+      w[l] = w[l] || [];
+      w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+      var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l !== "dataLayer" ? "&l=" + l : "";
+      j.async = true;
+      j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+      f.parentNode.insertBefore(j, f);
+    })(window, document, "script", "dataLayer", GTM_ID);
+    var ga = document.createElement("script");
+    ga.async = true;
+    ga.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+    document.head.appendChild(ga);
+    gtag("config", GA_ID, { anonymize_ip: true });
+  }
+
+  function hideConsent() {
+    var box = document.getElementById("consent");
+    if (box) box.hidden = true;
+  }
+
+  function showConsent() {
+    var box = document.getElementById("consent");
+    if (box) box.hidden = false;
+  }
+
+  function readConsent() {
+    try { return localStorage.getItem(CONSENT_KEY); } catch (e) { return null; }
+  }
+
+  function writeConsent(value) {
+    try { localStorage.setItem(CONSENT_KEY, value); } catch (e) {}
+  }
+
+  (function initConsent() {
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { window.dataLayer.push(arguments); }
+    window.gtag = gtag;
+    gtag("consent", "default", { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", wait_for_update: 500 });
+    var choice = readConsent();
+    if (choice === "accepted") {
+      loadAnalytics();
+      hideConsent();
+      return;
+    }
+    if (choice === "rejected") {
+      hideConsent();
+      return;
+    }
+    showConsent();
+  })();
+
   document.addEventListener("click", function (e) {
+    if (e.target.closest("#consent-accept")) {
+      writeConsent("accepted");
+      loadAnalytics();
+      hideConsent();
+      return;
+    }
+    if (e.target.closest("#consent-reject")) {
+      writeConsent("rejected");
+      hideConsent();
+      return;
+    }
     var b = e.target.closest(".copy");
     if (b) {
       var code = b.parentNode.querySelector("code").innerText;

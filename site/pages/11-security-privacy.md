@@ -31,14 +31,23 @@ redaction
 
 | Question | Answer |
 |---|---|
-| Does it collect data? | No telemetry, accounts, cloud storage or update checks |
-| Does it send data anywhere? | No. The scan makes no network request |
+| Does it collect data? | The CLI has no telemetry, accounts, cloud storage or update checks. The docs site is separate: see [Docs site analytics](#docs-site-analytics) |
+| Does it send data anywhere? | The scan makes no network request. The docs site loads Google tags only after you Accept |
 | What do the reports contain? | Relative file paths, line numbers, one-line excerpts with secrets removed, and rule text |
 | Is personal data exported? | No. Privacy rules report the kind and location, never the value |
 | What about AI assistants? | Optional and outside the CLI. The assistant's own data policy applies. Share `results.json` (already redacted), not your source |
 | Where do reports live? | Only where you write them. The report folder has its own `.gitignore` |
 
 > **Warning.** Reports can still reveal your project's structure (file paths). Do not publish them for private repositories, and keep CI artifact retention short.
+
+## Docs site analytics
+
+The GitHub Pages docs site is not the CLI. After you Accept the banner, this site loads:
+
+- Google Tag Manager container `GTM-N3DMJQ2R`
+- Google Analytics measurement id `G-5QPK77L9B6` for the stream at `https://shahvatsalofficial.github.io/vigilsutra/`
+
+Reject keeps those scripts off. Your choice is stored in `localStorage` under `vs-docs-analytics`. Clear site data or change that value to see the banner again. The VigilSutra npm package and `vigilsutra audit` still do not phone home.
 
 ## A hostile repository
 

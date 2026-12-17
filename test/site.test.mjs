@@ -22,9 +22,18 @@ test("docs site builds and every local link and anchor resolves", () => {
   }
 });
 
-test("docs site defaults to the light theme and makes no remote requests", () => {
+test("docs site defaults to the light theme and keeps Google tags consent-gated", () => {
   const css = readFileSync(join(root, "site/assets/style.css"), "utf8");
   assert.ok(!/prefers-color-scheme/.test(css), "dark mode must be opt-in");
   const html = readFileSync(join(root, "site/dist/index.html"), "utf8");
   assert.ok(!/(src|href)="https?:\/\/(?!github\.com|www\.npmjs\.com|shahvatsalofficial\.github\.io)/.test(html), "unexpected remote asset");
+  assert.match(html, /id="consent"/, "consent banner missing");
+  assert.match(html, /GTM-N3DMJQ2R/, "GTM id missing from consent copy");
+  assert.match(html, /G-5QPK77L9B6/, "GA measurement id missing from consent copy");
+  assert.doesNotMatch(html, /src="https:\/\/www\.googletagmanager\.com/, "GTM/GA must not load before consent");
+  const js = readFileSync(join(root, "site/assets/site.js"), "utf8");
+  assert.match(js, /GTM-N3DMJQ2R/);
+  assert.match(js, /G-5QPK77L9B6/);
+  assert.match(js, /vs-docs-analytics/);
+  assert.match(js, /loadAnalytics/);
 });

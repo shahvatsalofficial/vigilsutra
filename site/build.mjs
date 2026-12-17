@@ -292,7 +292,12 @@ function shell({ title, desc, body, current, url, extraHead = "", main = true })
 <a class="btn" href="${REPO}" rel="noopener noreferrer">GitHub</a><button class="btn" id="theme" type="button" aria-label="Toggle color theme">Theme</button></header>
 ${body}
 <div class="installbar"><code>npx vigilsutra audit .</code><button class="copy" type="button" aria-label="Copy install command">Copy</button></div>
-<footer class="site">VigilSutra AI v${VERSION} &middot; Apache-2.0 &middot; Created by Vatsal Shah. A pattern-based review aid, not a certification or legal advice.</footer>
+<footer class="site">VigilSutra AI v${VERSION} &middot; Apache-2.0 &middot; Created by Vatsal Shah. A pattern-based review aid, not a certification or legal advice. &middot; <a href="security-privacy.html#docs-site-analytics">Docs site privacy</a></footer>
+<div id="consent" class="consent" role="dialog" aria-labelledby="consent-title" aria-describedby="consent-text" hidden>
+<p id="consent-title"><strong>Optional analytics</strong></p>
+<p id="consent-text">This docs site can use Google Tag Manager (<code>GTM-N3DMJQ2R</code>) and Google Analytics (<code>G-5QPK77L9B6</code>) to count visits. The VigilSutra CLI still does not phone home. <a href="security-privacy.html#docs-site-analytics">Details</a>.</p>
+<div class="consent-actions"><button type="button" class="btn" id="consent-reject">Reject</button><button type="button" class="btn primary" id="consent-accept">Accept</button></div>
+</div>
 <script defer src="assets/site.js"></script></body></html>
 `;
 }

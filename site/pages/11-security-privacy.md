@@ -42,12 +42,16 @@ redaction
 
 ## Docs site analytics
 
-The GitHub Pages docs site is not the CLI. After you Accept the banner, this site loads:
+The GitHub Pages docs site is not the CLI. A cookie and analytics banner asks before anything loads.
+
+**If you Accept**, the site may set cookies and similar storage from Google, and it loads:
 
 - Google Tag Manager container `GTM-N3DMJQ2R`
-- Google Analytics measurement id `G-5QPK77L9B6` for the stream at `https://shahvatsalofficial.github.io/vigilsutra/`
+- Google Analytics measurement id `G-5QPK77L9B6` for the stream named VigilSutra at `https://shahvatsalofficial.github.io/vigilsutra/` (stream id `16573716165`)
 
-Reject keeps those scripts off. Your choice is stored in `localStorage` under `vs-docs-analytics`. Clear site data or change that value to see the banner again. The VigilSutra npm package and `vigilsutra audit` still do not phone home.
+**If you Reject**, those scripts stay off. No analytics cookies from this banner.
+
+Your choice is stored in this browser under `localStorage` key `vs-docs-analytics`. Clear site data for this origin, or delete that key, to see the banner again. The VigilSutra npm package and `vigilsutra audit` still do not phone home and do not use these cookies.
 
 ## A hostile repository
 

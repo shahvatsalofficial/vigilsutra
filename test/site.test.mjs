@@ -28,9 +28,13 @@ test("docs site defaults to the light theme and keeps Google tags consent-gated"
   const html = readFileSync(join(root, "site/dist/index.html"), "utf8");
   assert.ok(!/(src|href)="https?:\/\/(?!github\.com|www\.npmjs\.com|shahvatsalofficial\.github\.io)/.test(html), "unexpected remote asset");
   assert.match(html, /id="consent"/, "consent banner missing");
-  assert.match(html, /GTM-N3DMJQ2R/, "GTM id missing from consent copy");
-  assert.match(html, /G-5QPK77L9B6/, "GA measurement id missing from consent copy");
+  assert.match(html, /We use cookies/, "consent title missing");
+  assert.match(html, /Nothing is stored or sent until you Accept/, "consent plain-language copy missing");
   assert.doesNotMatch(html, /src="https:\/\/www\.googletagmanager\.com/, "GTM/GA must not load before consent");
+  assert.doesNotMatch(html, /id="consent"[\s\S]*GTM-N3DMJQ2R/, "banner must not dump the GTM id");
+  const privacy = readFileSync(join(root, "site/pages/11-security-privacy.md"), "utf8");
+  assert.match(privacy, /GTM-N3DMJQ2R/);
+  assert.match(privacy, /G-5QPK77L9B6/);
   const js = readFileSync(join(root, "site/assets/site.js"), "utf8");
   assert.match(js, /GTM-N3DMJQ2R/);
   assert.match(js, /G-5QPK77L9B6/);

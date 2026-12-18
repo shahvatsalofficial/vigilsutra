@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.27.1 - 2026-12-18
+
+### Read before upgrading
+
+- No scan-rule change. `vigilsutra --version` prints 0.27.1.
+- A local `vigilsutra audit` still does not open a connection. For fresh CVEs in CI, keep Action/reusable `intel: true` (default): the job downloads the signed `intel-latest` bundle that the hourly Actions job stores on GitHub. Local `npx` keeps the package snapshot until you run `vigilsutra intel import`.
+
+### Changes
+
+- CI: pin `github/codeql-action` from 4.39.5 to 4.39.7 (`536ab0cf…`) for GHSA-r4rr-x8p7-qv2x. Sync example Scorecard workflow. Scorecard-floor test now reads the upload-sarif pin from `.github/workflows/scorecard.yml` so Dependabot pin bumps stop failing on a hardcoded SHA.
+- CI: pin `actions/setup-node` from 7.1.0 to 7.2.0 across workflows (Dependabot pull request 88).
+- Docs site cookie consent copy stayed plain language from pull request 101; that was Pages-only and did not need an npm bump by itself.
+
 ## 0.27.0 - 2026-12-16
 
 ### Read before upgrading

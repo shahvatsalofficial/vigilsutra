@@ -30,3 +30,7 @@ The weekly secret-benchmark workflow fails when VigilSutra recall or precision o
 ## Decision for 0.27.0
 
 The 2026-12-16 rescan counted findings on the pinned commits. It did not add a label file. Recall stays unpublished. An assistant must not fill `labelledBy`. ClickUp `14yh2xk1r32` stays unmet until an independent person opens the pull request above.
+
+## Decision for 0.27.1
+
+No new label file. 0.27.1 only bumps CI `actions/setup-node` and the package version. Recall stays unpublished.

@@ -1,6 +1,6 @@
 # Secret detection benchmark
 
-Current release is 0.27.0. The VigilSutra row below is that release, run on 2026-12-16 on one Windows desktop: 54 found, 0 missed, 0 false alarms, 562 ms. An earlier pass the same day on 0.26.0, while other scans were running, took 2284 ms and scored the same. 0.27.0 does not change scan rules. The other tools were not installed for this recheck. Their rows stay the 2026-12-09 Linux Actions run. The old VigilSutra time on that run was 140 ms at version 0.18.0. Do not compare the times.
+Current release is 0.27.1. The VigilSutra row below is the 0.27.0 recheck (same scan rules), run on 2026-12-16 on one Windows desktop: 54 found, 0 missed, 0 false alarms, 562 ms. An earlier pass the same day on 0.26.0, while other scans were running, took 2284 ms and scored the same. 0.27.1 does not change scan rules. The other tools were not installed for this recheck. Their rows stay the 2026-12-09 Linux Actions run. The old VigilSutra time on that run was 140 ms at version 0.18.0. Do not compare the times.
 
 Corpus: 114 small files (seed 1), 54 with a made-up credential in the documented shape of 18 kinds of real ones and 60 look-alikes that are not secrets (placeholders, hashes, ids, references to a secret store). The VigilSutra row was remeasured on 2026-12-16. The other rows were run on 2026-12-09.
 

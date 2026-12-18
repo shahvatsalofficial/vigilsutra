@@ -227,10 +227,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.27.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.27.1 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
 More in [docs/ci-cd.md](ci-cd.md).
@@ -242,7 +242,7 @@ Everything here can be re-run; the full evidence index is [docs/assurance](assur
 | Check | Result |
 |---|---|
 | Automated tests (`npm test`) | 349 tests: **347 passed, 0 failed, 2 skipped** (both need symlinks, which this Windows machine cannot create; Linux CI runs them). 0.17.0 source, Windows 11, Node 24.15, 2026-12-06 |
-| Test coverage | **96.00 % lines, 80.77 % branches, 95.60 % functions** of the compiled `dist/` on 2026-12-16, Node v24.15.0, Windows, 0.26.0 scanner (405 passed, 2 skipped, 0 failed). 0.27.0 does not change scan rules. The 2026-12-08 run was 96.01 % lines and 80.98 % branches at `4586d93` (version 0.18.0). Node reports lines, not a separate statement column ([details](assurance/coverage.md)) |
+| Test coverage | **96.00 % lines, 80.77 % branches, 95.60 % functions** of the compiled `dist/` on 2026-12-16, Node v24.15.0, Windows, 0.26.0 scanner (405 passed, 2 skipped, 0 failed). 0.27.1 does not change scan rules. The 2026-12-08 run was 96.01 % lines and 80.98 % branches at `4586d93` (version 0.18.0). Node reports lines, not a separate statement column ([details](assurance/coverage.md)) |
 | CI | GitHub Actions on Ubuntu and Windows, Node 20, 22, 24 and 26. macOS is not in the required matrix and is run only by hand: hosted `macos-latest` jobs were queued and cancelled with zero steps, so they failed the check before any test ran. The suite is plain Node with no native addon. Linux also runs an audit inside a network namespace with no network |
 | Offline claim | Runtime test blocks network, DNS and subprocess APIs and fails if any attempt is made ([how](assurance/offline-verification.md)) |
 | Fuzzing / ReDoS | Every shipped rule, 16 adversarial shapes, 12 file kinds, under 1,500 ms per 1,000-line file. The 94 ms figure is from 2026-11-01 and was not re-measured as a leaderboard ([details](assurance/fuzzing.md)) |

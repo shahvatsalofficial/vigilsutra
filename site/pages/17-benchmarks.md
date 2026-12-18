@@ -1,13 +1,13 @@
 <!--meta nav="Benchmark results" group="Trust" desc="Secret detection scores, the 2026-12-16 large-repo times, the 18-repo finding counts, and the limits this release does not publish."-->
 # Benchmark results
 
-Current release: **0.27.0**. The VigilSutra row in the secret table is that release. The other tools stay the 2026-12-09 Linux run. The large-repo times and the 18-repo finding counts below were remeasured on 2026-12-16. 0.27.0 does not change scan rules. None of these numbers is a score on your code. The audit command does not open a connection.
+Current release: **0.27.1**. The VigilSutra row in the secret table is the 0.27.0 recheck (same scan rules). The other tools stay the 2026-12-09 Linux run. The large-repo times and the 18-repo finding counts below were remeasured on 2026-12-16. 0.27.1 does not change scan rules. None of these numbers is a score on your code. The audit command does not open a connection.
 
 ## Recheck of 0.27.0
 
 On 2026-12-16, VigilSutra 0.27.0 was run on the same made-up secret set: 114 files, 54 secrets, 60 look-alikes. It found 54, missed 0, and raised 0 false alarms. Recall 100.0 %. Precision 100.0 %. That run was one Windows desktop and took 562 ms. An earlier pass the same day on 0.26.0 took 2284 ms and scored the same. The 140 ms figure is the older Linux Actions run of 0.18.0, so the times are not compared. Gitleaks, TruffleHog, Kingfisher, and detect-secrets were not installed for the recheck. Their rows stay on the 2026-12-09 run.
 
-0.25.0, 0.26.0, and 0.27.0 did not change scan rules. 0.20.0 did add `VS-SECRET-028` (Supabase `sb_secret_`) and `VS-SECRET-029` (a Cloudflare API token assignment). This set does not contain those shapes, so the recheck does not prove the new rules.
+0.25.0, 0.26.0, 0.27.0, and 0.27.1 did not change scan rules. 0.20.0 did add `VS-SECRET-028` (Supabase `sb_secret_`) and `VS-SECRET-029` (a Cloudflare API token assignment). This set does not contain those shapes, so the recheck does not prove the new rules.
 
 ## Finding made-up secrets
 
@@ -82,11 +82,12 @@ The count went up because later releases added rules. A higher count is not a be
 - 0.25.0 locks the OpenSSF Scorecard floor at 7.2, the public result on 2026-12-14. A drop fails. A higher score passes. A score of 8 is not required. Gold is not claimed.
 - 0.26.0 makes the GitHub Action and the reusable workflow download the signed hourly intel bundle, check the hash and the signature, and import it before the audit. The audit then matches that bundle to the lockfiles in the folder. The audit command does not open a connection. Set `intel: false` to keep the snapshot shipped in the package. A local command still uses that snapshot, dated 2026-11-29, until a newer file is imported. Pins older than v0.26.0 do not download the bundle.
 - 0.27.0 does not change scan rules. It records the 2026-12-16 remeasure: large-repo times, 18-repo finding counts, and line coverage. Recall is not published. Gold is not claimed. shahvatsal.com is not updated.
+- 0.27.1 does not change scan rules. It bumps CI `actions/setup-node` to 7.2.0 and the package version. Recall is not published. Gold is not claimed. shahvatsal.com is not updated.
 
 ## Limits that stay
 
 - Recall on NodeGoat, Juice Shop, and DVWA is not published. The 2026-12-16 scan counted findings. It did not score missed issues. `benchmarks/labels/` has no independent human file. An assistant does not write `labelledBy`. The old labels were made by the maintainer's AI assistant, and the scorer rejects that.
 - This secret set is made up. A clean row here is not proof a project is safe. Gitleaks, TruffleHog, Kingfisher, and detect-secrets were not re-run on 2026-12-16.
-- Line coverage on 2026-12-16, Node v24.15.0, Windows, 0.26.0 scanner: 96.00% lines, 80.77% branches, 95.60% functions. 405 tests passed, 2 skipped, 0 failed. 0.27.0 does not change scan rules. The 2026-12-08 run (96.01% lines, 80.98% branches, version 0.18.0) stays in the history.
+- Line coverage on 2026-12-16, Node v24.15.0, Windows, 0.26.0 scanner: 96.00% lines, 80.77% branches, 95.60% functions. 405 tests passed, 2 skipped, 0 failed. 0.27.1 does not change scan rules. The 2026-12-08 run (96.01% lines, 80.98% branches, version 0.18.0) stays in the history.
 - OpenSSF Best Practices passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor stays 7.2. A drop fails. A score of 8 is not required.
 - shahvatsal.com is a different site. This release updates the docs site in this repository. It does not update shahvatsal.com.

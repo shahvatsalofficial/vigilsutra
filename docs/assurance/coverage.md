@@ -1,6 +1,6 @@
 # Test coverage
 
-Measured with Node's built-in coverage (`node --test --experimental-test-coverage`) over the compiled `dist/` of the whole suite, including code reached through the CLI subprocess tests. Node reports line coverage, not a separate statement column. 0.26.0 scanner, date 2026-12-16, Windows, Node v24.15.0. 0 failed. 0.27.0 changes the version constant and these docs. It does not change scan rules.
+Measured with Node's built-in coverage (`node --test --experimental-test-coverage`) over the compiled `dist/` of the whole suite, including code reached through the CLI subprocess tests. Node reports line coverage, not a separate statement column. 0.26.0 scanner, date 2026-12-16, Windows, Node v24.15.0. 0 failed. 0.27.1 changes the version constant and these docs. It does not change scan rules.
 
 | Metric | Value |
 |---|---|

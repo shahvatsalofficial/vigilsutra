@@ -85,10 +85,12 @@ test("committed floor is the 2026-12-14 public result and cannot be lowered in s
 test("the example workflow matches the repo workflow pins and the floor command", () => {
   const real = readFileSync(".github/workflows/scorecard.yml", "utf8");
   const example = readFileSync("examples/github-actions/scorecard-floor.yml", "utf8");
+  const codeql = real.match(/github\/codeql-action\/upload-sarif@([0-9a-f]{40})/);
+  assert.ok(codeql, "scorecard workflow must pin codeql-action/upload-sarif to a 40-char SHA");
   for (const pin of [
     "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     "ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5",
-    "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934",
+    `github/codeql-action/upload-sarif@${codeql[1]}`,
     "node scripts/scorecard-floor.mjs results.json",
     "results_format: sarif",
     "results_format: json"

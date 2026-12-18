@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     audit:
-#       uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.27.0
+#       uses: shahvatsalofficial/vigilsutra/.github/workflows/reusable-vigilsutra.yml@<commit sha> # v0.27.1
 #       permissions: { contents: read, security-events: write, pull-requests: write, issues: write }
 #
 # It installs the published npm package. Before that version exists on npm, this repository installs the checkout.
@@ -38,7 +38,7 @@ on:
       version:
         description: vigilsutra version from npm. Before that version is published, this repository installs the checkout.
         type: string
-        default: "0.27.0"
+        default: "0.27.1"
       intel:
         description: Download the signed hourly intel bundle, check it, and import it before the audit
         type: boolean
@@ -141,7 +141,7 @@ jobs:
           fi
       - name: Upload to code scanning
         if: ${{ always() && inputs.upload && hashFiles('vigilsutra.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: vigilsutra.sarif
       - name: Keep one pull request comment

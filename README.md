@@ -25,7 +25,7 @@ Finds hardcoded secrets, risky GitHub Actions, Docker / Kubernetes / Terraform m
 
 </div>
 
-> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.27.0**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor is 7.2 from the public result on 2026-12-14. A drop fails. A score of 8 is not required.
+> Created by **[Vatsal Shah](https://shahvatsal.com)**. Status: **v0.27.1**. Everything marked *Implemented* is covered by automated tests in this repo. Read the [limits](#limitations-please-read) before you rely on it. The [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17570) form is in progress. Passing is not awarded. Silver is not awarded. Gold is not claimed. The Scorecard floor is 7.2 from the public result on 2026-12-14. A drop fails. A score of 8 is not required.
 
 **Contents:** [What it is](#what-it-is-and-who-it-is-for) · [Run it](#run-it-in-60-seconds) · [What it checks](#what-it-checks) · [How it works](#how-it-works) · [Trust](#why-you-can-trust-it) · [Scorecard](#scorecard-floor) · [CI](#use-it-in-ci) · [Reports](#reports) · [Limits](#limitations-please-read) · [FAQ](#faq) · [Contributing](#contributing-security-license)
 
@@ -135,13 +135,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npx --yes vigilsutra@0.27.0 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
+      - run: npx --yes vigilsutra@0.27.1 audit . --format sarif --out vigilsutra.sarif --fail-on high --no-report
 ```
 
-- **Latest known vulnerabilities in CI:** the [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run) and the Action download the signed hourly intel bundle, check it, and import it before the scan. The scan matches that bundle to the lockfiles in the folder. The scan command does not open a connection. Set `intel: false` to use only the snapshot shipped in the package.
+- **Latest known vulnerabilities in CI:** the hourly `intel` workflow rebuilds a signed bundle from OSV, CISA KEV, FIRST EPSS and endoflife.date and stores it on the `intel-latest` release (and `intel-data` branch). The [reusable workflow](docs/ci-cd.md#reusable-workflow-and-weekly-run) and the Action download that bundle by default (`intel: true`), verify hash + signature, and import it before the scan. The scan matches that bundle to the lockfiles in the folder and does not open a connection. Local `npx vigilsutra audit` stays offline on the package snapshot until you `vigilsutra intel import` a downloaded bundle. Set `intel: false` to skip the download in CI.
 - **One pull request comment**, edited on each push: set `comment: "true"` on the Action. **One line** for many repositories: the reusable workflow, plus a weekly template.
 - **GitLab, pre-commit, baselines, only-what-changed scans** and exit codes: [docs/ci-cd.md](docs/ci-cd.md).
 - **Moving from Gitleaks, detect-secrets or TruffleHog?** `vigilsutra import .gitleaks.toml` carries over what it can: [guide](docs/migrating.md).

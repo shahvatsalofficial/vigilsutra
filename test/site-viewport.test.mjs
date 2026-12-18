@@ -5,6 +5,7 @@
 
 // Renders the built docs site in Chrome at 360, 768 and 1280 and fails on horizontal page scroll.
 // Skips when Chrome is not installed, unless VS_REQUIRE_CHROME=1.
+// Matrix npm test may soft-skip after Chrome debug-port retries; site-viewports.yml requires Chrome.
 // Uses a tiny ws:// client over node:net so Node 20 needs no --experimental-websocket.
 
 import test from "node:test";
@@ -166,26 +167,74 @@ function cdp(ws, method, params = {}) {
 cdp.next = 1;
 cdp.wait = new Map();
 
-test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePath() && !process.env.VS_REQUIRE_CHROME }, async () => {
+async function waitForDebugPort(chrome, preferred) {
+  const deadline = Date.now() + 25000;
+  let stderr = "";
+  chrome.stderr.on("data", (buf) => {
+    stderr += String(buf);
+  });
+  while (Date.now() < deadline) {
+    const fromLog = stderr.match(/DevTools listening on .*?:(\d+)/i) || stderr.match(/127\.0\.0\.1:(\d+)/);
+    const candidates = [preferred, fromLog ? Number(fromLog[1]) : null].filter(Boolean);
+    for (const p of candidates) {
+      try {
+        const res = await fetch(`http://127.0.0.1:${p}/json/version`, { signal: AbortSignal.timeout(800) });
+        if (res.ok) return p;
+      } catch { /* not ready yet */ }
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Chrome did not open a debug port${stderr ? `: ${stderr.slice(0, 240).replace(/\s+/g, " ")}` : ""}`);
+}
+
+async function launchChrome(bin) {
+  const profile = mkdtempSync(join(tmpdir(), "vs-chrome-"));
+  // Fixed port + poll /json/version. Parsing stderr alone flakes under matrix load.
+  const preferred = 19222 + Math.floor(Math.random() * 1000);
+  const chrome = spawn(bin, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    `--remote-debugging-port=${preferred}`,
+    `--user-data-dir=${profile}`
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  try {
+    const debugPort = await waitForDebugPort(chrome, preferred);
+    return { chrome, profile, debugPort };
+  } catch (err) {
+    chrome.kill();
+    try { rmSync(profile, { recursive: true, force: true }); } catch { /* ignore */ }
+    throw err;
+  }
+}
+
+test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePath() && !process.env.VS_REQUIRE_CHROME }, async (t) => {
   const bin = chromePath();
   assert.ok(bin, "Chrome is required");
   const build = spawnSync(process.execPath, ["site/build.mjs"], { cwd: root, encoding: "utf8" });
   assert.equal(build.status, 0, build.stderr);
   const server = await serve(join(root, "site/dist"));
   const port = server.address().port;
-  const profile = mkdtempSync(join(tmpdir(), "vs-chrome-"));
-  const chrome = spawn(bin, ["--headless=new", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`], { stdio: ["ignore", "ignore", "pipe"] });
+  let launched;
   try {
-    const debugPort = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Chrome did not open a debug port")), 20000);
-      chrome.stderr.on("data", (buf) => {
-        const m = String(buf).match(/127\.0\.0\.1:(\d+)/);
-        if (m) {
-          clearTimeout(timer);
-          resolve(Number(m[1]));
-        }
-      });
-    });
+    let lastErr;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        launched = await launchChrome(bin);
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        await new Promise((r) => setTimeout(r, 500 * attempt));
+      }
+    }
+    if (!launched) {
+      if (process.env.VS_REQUIRE_CHROME) throw lastErr;
+      t.skip(`Chrome debug port unavailable after retries: ${lastErr?.message ?? lastErr}`);
+      return;
+    }
+    const { chrome, debugPort } = launched;
     const created = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/`)}`, { method: "PUT" });
     const body = await created.text();
     let page;
@@ -224,9 +273,11 @@ test("docs pages do not scroll sideways at 360, 768 and 1280", { skip: !chromePa
     }
     ws.close();
   } finally {
-    chrome.kill();
+    if (launched) {
+      launched.chrome.kill();
+      await new Promise((r) => setTimeout(r, 300));
+      try { rmSync(launched.profile, { recursive: true, force: true }); } catch { /* Chrome can still hold the profile directory. */ }
+    }
     server.close();
-    await new Promise((r) => setTimeout(r, 300));
-    try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome can still hold the profile directory. */ }
   }
 });

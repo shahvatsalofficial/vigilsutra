@@ -139,12 +139,48 @@ export function problems() {
   return out;
 }
 
+const FAQ_GROUPS = [
+  ["Basics", ["What is VigilSutra?", "Do I need an account or an API key?", "Does it send my code anywhere?", "Does it attack live systems?"]],
+  ["Reading results", ["How do I read a result?", "What is a false positive?", "Why does a row say potential?", "What do the exit codes mean?"]],
+  ["Fixing and CI", ["How do I fix the top three?", "What do I do when it finds a key?", "How do I use it in CI?", "Does CI see new vulnerabilities?", "Can it comment on a pull request?", "How do I hide a finding I accept?", "Can I reuse a Gitleaks setup?"]],
+  ["Coverage and limits", ["What will it not find?", "Which files does it understand?", "Will it find a secret I already deleted?", "What does the secret benchmark measure?", "Is this a compliance certificate?", "What does the Scorecard badge mean?", "What will it not change on disk?"]],
+  ["Troubleshooting", ["Why did it scan zero files?", "The command was not found. What now?", "Does it follow links on Windows?", "How do I report a bug?", "Who maintains it?"]]
+];
+
 function details(q, a) {
-  return `<details class="q">\n<summary>${q}</summary>\n<p>${a}</p>\n</details>`;
+  return `<details class="q"><summary>${q}</summary><div class="q-body"><p>${a}</p></div></details>`;
+}
+
+function faqLookup() {
+  const map = new Map(FAQ);
+  const grouped = new Set(FAQ_GROUPS.flatMap(([, qs]) => qs));
+  for (const [q] of FAQ) {
+    if (!grouped.has(q)) throw new Error(`FAQ question missing from FAQ_GROUPS: ${q}`);
+  }
+  for (const q of grouped) {
+    if (!map.has(q)) throw new Error(`FAQ_GROUPS unknown question: ${q}`);
+  }
+  return map;
 }
 
 function faqBody() {
   return FAQ.map(([q, a]) => details(q, a)).join("\n\n");
+}
+
+function faqSiteBody() {
+  const map = faqLookup();
+  const groups = FAQ_GROUPS.map(([title, qs]) => {
+    const items = qs.map((q) => details(q, map.get(q))).join("\n");
+    return `<div class="faq-group" data-faq-group>\n<h2>${title}</h2>\n${items}\n</div>`;
+  }).join("\n");
+  return `<div class="faq-toolbar">
+<label class="visually-hidden" for="faq-filter">Filter questions</label>
+<input class="faq-filter" id="faq-filter" type="search" placeholder="Filter questions…" autocomplete="off" enterkeyhint="search">
+<span class="faq-count" id="faq-count" aria-live="polite"></span>
+</div>
+<div class="faq" id="faq">
+${groups}
+</div>`;
 }
 
 export function pageFaq() {
@@ -153,7 +189,7 @@ export function pageFaq() {
 
 <p class="lead">Short answers. The same words are in the README. The questions work with JavaScript turned off.</p>
 
-${faqBody()}
+${faqSiteBody()}
 `;
 }
 

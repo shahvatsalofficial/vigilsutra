@@ -149,4 +149,35 @@
     }, { rootMargin: "-10% 0px -80% 0px" });
     Object.keys(map).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
   }
+
+  // FAQ filter (works without JS for reading; filter is progressive enhancement)
+  var faqFilter = document.getElementById("faq-filter");
+  var faqRoot = document.getElementById("faq");
+  var faqCount = document.getElementById("faq-count");
+  if (faqFilter && faqRoot) {
+    var items = [].slice.call(faqRoot.querySelectorAll("details.q"));
+    var groups = [].slice.call(faqRoot.querySelectorAll("[data-faq-group]"));
+    function paintFaq() {
+      var q = faqFilter.value.toLowerCase().trim();
+      var shown = 0;
+      items.forEach(function (d) {
+        var text = (d.textContent || "").toLowerCase();
+        var hit = !q || text.indexOf(q) >= 0;
+        d.hidden = !hit;
+        if (hit) shown += 1;
+      });
+      groups.forEach(function (g) {
+        var any = [].some.call(g.querySelectorAll("details.q"), function (d) { return !d.hidden; });
+        g.hidden = !any;
+      });
+      if (faqCount) {
+        faqCount.textContent = q ? shown + " of " + items.length : items.length + " questions";
+      }
+    }
+    faqFilter.addEventListener("input", paintFaq);
+    paintFaq();
+  }
+
+  var article = document.querySelector("article");
+  if (article) article.classList.add("article-enter");
 })();

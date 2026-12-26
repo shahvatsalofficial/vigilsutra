@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-12-26T18:56:41.238Z",
+  "sourcesTag": "de5a5e751775a6b3046e804c1f06cdc821c2270f494e58587ff1847b62b75bd2",
+  "dataSha256": "6f919ef2e649044e608a6a962f61277a4ff484d623f030ac5171293a7b77dd57",
+  "sha256": "08fa5fde36318dbcda978baa1fab8a83c7896cbaf2bd2a8d8792012ef0a7030f",
+  "bytes": 8422658,
+  "ecosystemBytes": {
+    "cargo": 64127,
+    "composer": 180261,
+    "gem": 89569,
+    "golang": 221526,
+    "maven": 223962,
+    "npm": 2737170,
+    "nuget": 89722,
+    "pypi": 435963
+  },
+  "advisoryDate": "2026-12-26",
+  "kevDate": "2026-12-23",
+  "epssDate": "2026-12-26",
+  "eolDate": "2026-12-26",
+  "files": 12
+}

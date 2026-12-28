@@ -28,7 +28,7 @@ Copy this into the pull request of the release. Every box needs a link or a comm
 - [ ] `npm test`, self-audit, `publish-check`, `doctor --prove-offline` clean
 - [ ] Every required check green on the pull request, zero open code scanning alerts, zero unresolved conversations
 - [ ] After the release: `npm view vigilsutra version`, `npm audit signatures` in a clean install, `vigilsutra verify-install` on the tarball, `gh attestation verify`
-- [ ] ClickUp: comment on every task with analysis, what ran, test results and gaps; statuses honest
+- [ ] JIRA: comment on every `OSC` issue with analysis, what ran, test results and gaps; statuses honest. Do not use ClickUp.
 
 ## Verify a download
 
